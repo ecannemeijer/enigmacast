@@ -1661,7 +1661,7 @@ class RemoteDisplayViewModel @Inject constructor(
             return
         }
         numberJob = viewModelScope.launch {
-            delay(NUMBER_ENTRY_MS)
+            delay(NumberEntry.TIMEOUT_MS)
             applyNumber()
         }
     }
@@ -1936,7 +1936,6 @@ class RemoteDisplayViewModel @Inject constructor(
 private const val BANNER_VISIBLE_MS = 5_000L
 private const val OSD_ZAP_DEFER_MS = 3_000L
 private const val DETAILS_VISIBLE_MS = 12_000L
-private const val NUMBER_ENTRY_MS = 1_500L
 private const val NOW_EPG_CHECK_MS = 30_000L
 private const val NOTICE_MS = 2_500L
 private const val NOTICE_LONG_MS = 8_000L

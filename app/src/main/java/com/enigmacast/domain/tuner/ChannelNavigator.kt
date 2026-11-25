@@ -61,6 +61,10 @@ object ChannelNavigator {
 
 /** Collects digits typed on the remote; four digits or a pause ends the entry. */
 class NumberEntry(private val maxDigits: Int = 4) {
+    companion object {
+        /** Pause after the last digit before the number is applied, same on SAT-TV and IPTV. */
+        const val TIMEOUT_MS = 1_500L
+    }
     var digits: String = ""
         private set
 

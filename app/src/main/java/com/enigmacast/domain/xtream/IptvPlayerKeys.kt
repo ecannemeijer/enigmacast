@@ -17,6 +17,8 @@ sealed interface IptvKeyAction {
     data object Options : IptvKeyAction
     data object ChannelList : IptvKeyAction
     data object Pause : IptvKeyAction
+    /** A digit 0-9 typed on the remote, to zap by channel number in the current category. */
+    data class Digit(val digit: Int) : IptvKeyAction
     data object None : IptvKeyAction
 }
 
@@ -29,6 +31,10 @@ sealed interface IptvKeyAction {
  */
 object IptvPlayerKeys {
     fun action(keyCode: Int, bindings: Bindings, banner: Boolean, bannerFromZap: Boolean, vod: Boolean): IptvKeyAction {
+        if (com.enigmacast.domain.tuner.OwnTunerKeys.action(keyCode) == com.enigmacast.domain.tuner.OwnKeyAction.DIGIT) {
+            val digit = com.enigmacast.domain.tuner.OwnTunerKeys.digit(keyCode)
+            if (digit in 0..9) return IptvKeyAction.Digit(digit)
+        }
         if (keyCode == KeyEvent.KEYCODE_DPAD_DOWN && banner && !bannerFromZap) return IptvKeyAction.Options
         if (keyCode == KeyEvent.KEYCODE_DPAD_CENTER || keyCode == KeyEvent.KEYCODE_ENTER || keyCode == KeyEvent.KEYCODE_NUMPAD_ENTER) {
             // The same decision as the own tuner (BannerOk): a zap banner turns into the info banner first.

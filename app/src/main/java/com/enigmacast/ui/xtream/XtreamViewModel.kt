@@ -273,6 +273,14 @@ class XtreamViewModel @Inject constructor(
     var showPipPicker by mutableStateOf(false)
     var notice by mutableStateOf("")
         private set
+    /** Digits typed to zap by number in the current IPTV category; empty when none. */
+    var numberEntry by mutableStateOf("")
+        private set
+    /** Bumped when a number zap starts a channel, so the player can show the zap banner. */
+    var numberZapTick by mutableStateOf(0)
+        private set
+    private val numberDigits = com.enigmacast.domain.tuner.NumberEntry()
+    private var numberJob: Job? = null
     private var catchupDurationMs = 0L
     private var fallbackLatched = false
     private var catchupIndexStarted = false
@@ -371,6 +379,51 @@ class XtreamViewModel @Inject constructor(
         if (next > 0 && audioSync.passthroughActive.value == true) {
             showNotice(context.getString(com.enigmacast.R.string.quick_boost_passthrough))
         }
+    }
+
+    /** 1-based number of a live channel in its current category (the zap list, or the shown list). */
+    fun numberOf(item: XtreamItem): Int {
+        val list = when {
+            com.enigmacast.domain.xtream.IptvZapList.holds(zapItems, item) -> zapItems
+            else -> items
+        }
+        return com.enigmacast.domain.xtream.IptvChannelNumbers.numberOf(list, item)
+    }
+
+    /** Zap to the live channel with this 1-based number in the current category. */
+    fun zapNumber(number: Int): Boolean {
+        val list = zapItems.ifEmpty { items }
+        val target = com.enigmacast.domain.xtream.IptvChannelNumbers.byNumber(list, number) ?: return false
+        play(target)
+        numberZapTick++
+        return true
+    }
+
+    fun pushDigit(digit: Int) {
+        if (playing?.item?.section != XtreamSection.LIVE) return
+        val complete = numberDigits.push(digit)
+        numberEntry = numberDigits.digits
+        numberJob?.cancel()
+        if (complete) {
+            applyNumber()
+            return
+        }
+        numberJob = viewModelScope.launch {
+            delay(com.enigmacast.domain.tuner.NumberEntry.TIMEOUT_MS)
+            applyNumber()
+        }
+    }
+
+    fun cancelNumberEntry() {
+        numberJob?.cancel()
+        numberDigits.clear()
+        numberEntry = ""
+    }
+
+    private fun applyNumber() {
+        val number = numberDigits.take() ?: return
+        numberEntry = ""
+        if (!zapNumber(number)) showNotice(context.getString(R.string.notice_number_not_in_list, number))
     }
 
     /**
@@ -1615,9 +1668,10 @@ class XtreamViewModel @Inject constructor(
             merged.variants.forEach { (key, list) -> channelVariants[list.first().providerId + "#" + key] = list }
             merged.rows
         } else raw
-        return com.enigmacast.domain.xtream.ChannelVariants.arrange(
+        val arranged = com.enigmacast.domain.xtream.ChannelVariants.arrange(
             rows, hiddenCategories.hiddenChannels(source).keys, hiddenCategories.order(source, category.id),
         )
+        return com.enigmacast.domain.xtream.IptvChannelNumbers.numbered(arranged)
     }
 
     /** The quality variants of [item] (two or more), or empty. */
@@ -1666,7 +1720,10 @@ class XtreamViewModel @Inject constructor(
         if (index < 0) return
         val to = (index + step).coerceIn(0, items.lastIndex)
         if (to == index) return
-        items = items.toMutableList().apply { add(to, removeAt(index)) }
+        items = com.enigmacast.domain.xtream.IptvChannelNumbers.numbered(items.toMutableList().apply { add(to, removeAt(index)) })
+        if (com.enigmacast.domain.xtream.IptvZapList.sameCategory(category, zapCategory)) {
+            zapItems = items
+        }
     }
 
     fun commitMove() {

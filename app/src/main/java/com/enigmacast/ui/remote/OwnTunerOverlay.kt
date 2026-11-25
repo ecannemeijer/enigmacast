@@ -173,16 +173,10 @@ fun OwnTunerOverlay(
             )
         }
         if (ui.numberEntry.isNotEmpty()) {
-            Text(
+            NumberEntryOsd(
                 ui.numberEntry,
-                color = EnigmaColors.Accent,
-                fontSize = 56.sp,
-                fontWeight = FontWeight.Bold,
-                modifier = Modifier
-                    .align(Alignment.TopEnd)
-                    .padding(32.dp)
-                    .background(scrim, skinShape(12.dp)).glassSheen(skinShape(12.dp))
-                    .padding(horizontal = 24.dp, vertical = 8.dp),
+                scrim,
+                modifier = Modifier.align(Alignment.TopEnd).padding(32.dp),
             )
         }
         if (ui.notice.isNotEmpty()) {

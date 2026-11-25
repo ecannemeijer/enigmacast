@@ -407,6 +407,7 @@ fun XtreamScreen(
                 model.returnToPlayingLive()
                 openRequest++
             }
+            model.numberEntry.isNotEmpty() -> model.cancelNumberEntry()
             // The info bar (OSD) up: Back only closes it and the channel stays full screen. Back on
             // the bare picture opens the TV guide on this channel (the channel list stays on Left).
             // Without the guide (Premium) the page closes as before.
@@ -597,6 +598,7 @@ fun XtreamScreen(
                     IptvKeyAction.Pause -> if (repeat == 0 && com.enigmacast.domain.player.PauseKeys.toggles(code, model.playerState.playbackState == "READY" && !model.playerState.playing)) {
                         model.togglePause(); showBanner(fromZap = false)
                     }
+                    is IptvKeyAction.Digit -> if (repeat == 0 && playingLive()) model.pushDigit(action.digit) else return@onPreviewKeyEvent false
                     IptvKeyAction.None -> return@onPreviewKeyEvent false
                 }
                 true
@@ -638,6 +640,12 @@ fun XtreamScreen(
                 onDismiss = { model.showPipPicker = false },
             )
         }
+        val numberLook by model.osdLook.collectAsStateWithLifecycle()
+        com.enigmacast.ui.remote.NumberEntryOsd(
+            model.numberEntry,
+            EnigmaColors.scrim(numberLook.second),
+            modifier = Modifier.align(Alignment.TopEnd).padding(32.dp),
+        )
         if (model.notice.isNotBlank()) {
             Text(
                 model.notice,
@@ -732,7 +740,8 @@ fun XtreamScreen(
         model.playing?.let { playing ->
             var now by remember { mutableStateOf(System.currentTimeMillis()) }
             // Wakes right at the end too, so the bar is gone exactly when Back stops treating it as shown.
-            LaunchedEffect(bannerUntil) { while (true) { now = System.currentTimeMillis(); if (now > bannerUntil) break; delay((bannerUntil - now + 1).coerceIn(1L, 500L)) } }
+            LaunchedEffect(model.numberZapTick) { if (model.numberZapTick > 0) showBanner(fromZap = true) }
+                        LaunchedEffect(bannerUntil) { while (true) { now = System.currentTimeMillis(); if (now > bannerUntil) break; delay((bannerUntil - now + 1).coerceIn(1L, 500L)) } }
             if (!panelOpen && playingVod()) {
                 val ep = playing.episode
                 com.enigmacast.ui.player.VodTitleOverlay(vodOsd, model.titleInfo, startKey = playing, modifier = Modifier.align(Alignment.TopStart))
@@ -1223,7 +1232,7 @@ private fun androidx.compose.foundation.layout.RowScope.IptvChannelRow(
 ) {
     val secondary = if (focused) EnigmaColors.OnFocus.copy(alpha = 0.8f) else EnigmaColors.Muted
     Text(
-        if (item.number > 0) "${item.number}" else "",
+        model.numberOf(item).takeIf { it > 0 }?.toString().orEmpty(),
         fontSize = 12.sp,
         maxLines = 1,
         modifier = Modifier.width(34.dp),
@@ -1476,7 +1485,7 @@ private fun IptvMiniOsd(model: XtreamViewModel, playing: XtreamPlaying, modifier
     val entry = com.enigmacast.domain.model.BouquetEntry(
         name = playing.title,
         reference = "iptv:${item?.id.orEmpty()}:${playing.episode?.id.orEmpty()}",
-        number = item?.number?.takeIf { item.section == XtreamSection.LIVE } ?: 0,
+        number = item?.takeIf { it.section == XtreamSection.LIVE }?.let { model.numberOf(it) } ?: 0,
         picon = item?.icon.orEmpty(),
     )
     val guide = item?.takeIf { it.section == XtreamSection.LIVE }?.let { model.epgOf(it.id) }?.let { IptvOsdModel.guide(entry, it) }
@@ -1520,7 +1529,7 @@ private fun IptvOsd(
     val entry = com.enigmacast.domain.model.BouquetEntry(
         name = playing.title,
         reference = "iptv:${item?.id.orEmpty()}:${playing.episode?.id.orEmpty()}",
-        number = item?.number?.takeIf { item.section == XtreamSection.LIVE } ?: 0,
+        number = item?.takeIf { it.section == XtreamSection.LIVE }?.let { model.numberOf(it) } ?: 0,
         picon = logo,
     )
     val guide = item?.takeIf { it.section == XtreamSection.LIVE }?.let { model.epgOf(it.id) }?.let { IptvOsdModel.guide(entry, it) }

@@ -60,6 +60,15 @@ class IptvPlayerKeysTest {
         assertEquals(past, chooseGuide(past, emptyList(), now))
     }
 
+    @Test fun digitsAreCollectedForChannelNumberEntry() {
+        assertEquals(IptvKeyAction.Digit(1), a(KeyEvent.KEYCODE_1))
+        assertEquals(IptvKeyAction.Digit(0), a(KeyEvent.KEYCODE_0))
+        assertEquals(IptvKeyAction.Digit(9), a(KeyEvent.KEYCODE_9))
+        assertEquals(IptvKeyAction.Digit(5), a(KeyEvent.KEYCODE_NUMPAD_5))
+        // A number can still be typed while the zap banner is up.
+        assertEquals(IptvKeyAction.Digit(2), a(KeyEvent.KEYCODE_2, banner = true, zap = true))
+    }
+
     @Test fun pauseKeysAlsoPauseLiveIptv() {
         assertEquals(IptvKeyAction.Pause, a(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE))
         assertEquals(IptvKeyAction.Pause, a(KeyEvent.KEYCODE_MEDIA_PAUSE, banner = true))
