@@ -306,19 +306,20 @@ class SetupViewModel @Inject constructor(
         if (iptvBusy) return
         iptvFailed = false
         if (iptvProviders.isNotEmpty()) {
-            val chosen = iptvProviders.filter { it.id in iptvSelected }.map { it.copy(enabled = true) }
-            if (chosen.isEmpty()) return
+            if (iptvSelected.isEmpty()) return
             iptvBusy = true
             viewModelScope.launch {
                 val result = runCatching {
-                    playlistStore.replaceProviders(chosen)
+                    // Keep every provider; only the selection is local. Publishing a subset
+                    // would delete the unselected ones from the receiver's sync server.
+                    playlistStore.adoptProviders(iptvProviders, iptvSelected)
+                    val first = iptvProviders.first { it.id in iptvSelected }
                     settings.update {
                         it.copy(
                             iptvSource = com.enigmacast.domain.model.IptvSourceMode.PLAYLIST,
-                            iptvPlaylistKind = chosen.first().kind,
+                            iptvPlaylistKind = first.kind,
                         )
                     }
-                    syncEngine.publishProviders()
                 }
                 iptvBusy = false
                 if (result.isFailure) {

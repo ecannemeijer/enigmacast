@@ -77,8 +77,11 @@ class BouquetsTvMergeTest {
         val box = listOf("bouquets.tv", "userbouquet.favourites.tv", "userbouquet.enigmacast_iptv_old.tv")
         val bouquet = IptvBouquets.Bouquet("News", "userbouquet.enigmacast_iptv_news.tv", "#NAME IPTV - News\n", 0)
         val plan = ImportPlans.iptv(listOf(bouquet), box, satellite)
-        assertEquals(listOf("userbouquet.enigmacast_iptv_old.tv"), plan.deletions)
+        assertEquals(emptyList<String>(), plan.deletions)
         assertArrayEquals("#NAME IPTV - News\n".toByteArray(), plan.uploads.getValue("userbouquet.enigmacast_iptv_news.tv"))
-        assertEquals(BouquetsTvMerge.merge(satellite, listOf(bouquet.fileName)), String(plan.uploads.getValue("bouquets.tv")))
+        assertEquals(
+            BouquetsTvMerge.merge(satellite, listOf("userbouquet.enigmacast_iptv_old.tv", bouquet.fileName)),
+            String(plan.uploads.getValue("bouquets.tv")),
+        )
     }
 }

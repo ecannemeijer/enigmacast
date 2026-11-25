@@ -269,6 +269,18 @@ class IptvPlaylistStore @Inject constructor(
         persistProviders(list.filter { it.id.isNotBlank() }) { true }
     }
 
+    /**
+     * Stores the full provider list and this TV's active/inactive choice. Unselected providers
+     * stay in the list so a later publish cannot drop them from the receiver.
+     */
+    fun adoptProviders(list: List<IptvProvider>, enabledIds: Set<String>) {
+        val filtered = list.filter { it.id.isNotBlank() }
+        val edit = enabledPrefs.edit()
+        filtered.forEach { edit.putBoolean(KEY_ENABLED_PREFIX + it.id, it.id in enabledIds) }
+        edit.apply()
+        persistProviders(filtered)
+    }
+
     fun save(login: IptvPlaylistLogin) {
         secrets.write(M3U, login.m3uUrl.trim())
         secrets.write(SERVER, login.server.trim())

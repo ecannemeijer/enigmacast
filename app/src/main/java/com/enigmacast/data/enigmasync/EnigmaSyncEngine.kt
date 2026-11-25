@@ -22,6 +22,7 @@ import com.enigmacast.domain.sync.SyncConflict
 import com.enigmacast.domain.sync.LibrarySync
 import com.enigmacast.domain.sync.SyncHealth
 import com.enigmacast.domain.sync.SyncPullPolicy
+import com.enigmacast.domain.xtream.IptvProviderSelection
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.sync.withLock
 import com.enigmacast.sync.SyncScheduler
@@ -576,13 +577,30 @@ class EnigmaSyncEngine @Inject constructor(
         runCatching { postPlaylist(config, login, kind, rev) }
     }
 
-    /** Writes every configured provider to the server. Credentials stay sealed on the box. */
-    suspend fun publishProviders() = withContext(Dispatchers.IO) {
+    /**
+     * Writes configured providers to the server. Credentials stay sealed on the box.
+     * Providers already on the server stay there unless [deletedIds] names them -- a local
+     * deselect is not a delete.
+     */
+    suspend fun publishProviders(deletedIds: Set<String> = emptySet()) = withContext(Dispatchers.IO) {
         val config = client.config() ?: return@withContext
-        val providers = playlist.providers.value
+        val remote = runCatching { peekProviders() }.getOrDefault(emptyList())
+        val providers = mergeProvidersForPublish(playlist.providers.value, remote, deletedIds)
         playlist.clearDecline()
         val rev = playlist.markDirty()
         runCatching { postProviders(config, providers, rev) }
+    }
+
+    internal fun mergeProvidersForPublish(
+        local: List<IptvProvider>,
+        remote: List<IptvProvider>,
+        deletedIds: Set<String>,
+    ): List<IptvProvider> {
+        val ids = IptvProviderSelection.idsToPublish(local.map { it.id }, remote.map { it.id }, deletedIds)
+        val byId = LinkedHashMap<String, IptvProvider>()
+        remote.forEach { byId[it.id] = it }
+        local.forEach { byId[it.id] = it }
+        return ids.mapNotNull { byId[it] }
     }
 
     /** One IPTV login for this device. A profile switch does not call this again. */
@@ -651,7 +669,9 @@ class EnigmaSyncEngine @Inject constructor(
         if (now.iptvSource != IptvSourceMode.PLAYLIST) return
         val rev = playlist.revision() ?: return
         if (!rev.dirty) return
-        runCatching { postProviders(config, playlist.providers.value, rev) }
+        val remoteList = remoteProviders?.let { providersOf(it) }.orEmpty()
+        val providers = mergeProvidersForPublish(playlist.providers.value, remoteList, deletedIds = emptySet())
+        runCatching { postProviders(config, providers, rev) }
     }
 
     private fun postProviders(config: SyncServerConfig, providers: List<IptvProvider>, rev: com.enigmacast.data.xtream.PlaylistRevision) {

@@ -296,7 +296,7 @@ class IptvSettingsViewModel @Inject constructor(
     fun deleteProvider(id: String) {
         store.deleteProvider(id)
         store.markDirty()
-        viewModelScope.launch { runCatching { syncEngine.publishProviders() } }
+        viewModelScope.launch { runCatching { syncEngine.publishProviders(deletedIds = setOf(id)) } }
         viewModelScope.launch { sync.clearProvider(id) }
         reload()
     }

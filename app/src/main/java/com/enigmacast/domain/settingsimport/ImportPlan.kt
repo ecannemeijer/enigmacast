@@ -48,15 +48,19 @@ object ImportPlans {
     }
 
     /**
-     * IPTV only: writes our userbouquets, removes our old ones that are no longer chosen, and
-     * rewrites only our lines in bouquets.tv. Satellite bouquets are untouched.
+     * IPTV only: writes our chosen userbouquets and updates our lines in bouquets.tv.
+     * Unselected EnigmaCast IPTV bouquets already on the box stay untouched (not deleted,
+     * and their bouquets.tv lines are kept). Satellite bouquets are untouched.
      */
     fun iptv(bouquets: List<IptvBouquets.Bouquet>, boxFiles: List<String>, boxBouquetsTv: String): ImportPlan {
         val uploads = LinkedHashMap<String, ByteArray>()
         bouquets.forEach { uploads[it.fileName] = it.content.toByteArray(Charsets.UTF_8) }
-        uploads["bouquets.tv"] = BouquetsTvMerge.merge(boxBouquetsTv, bouquets.map { it.fileName }).toByteArray(Charsets.UTF_8)
-        val deletions = boxFiles.filter { IptvBouquets.isIptvFile(it) && it !in uploads }
-        return ImportPlan(uploads, deletions)
+        val existingIptv = (
+            BouquetsTvMerge.iptvFiles(boxBouquetsTv) + boxFiles.filter { IptvBouquets.isIptvFile(it) }
+        ).distinct()
+        val names = (existingIptv + bouquets.map { it.fileName }).distinct()
+        uploads["bouquets.tv"] = BouquetsTvMerge.merge(boxBouquetsTv, names).toByteArray(Charsets.UTF_8)
+        return ImportPlan(uploads, deletions = emptyList())
     }
 }
 
