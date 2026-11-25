@@ -14,6 +14,7 @@ import com.enigmacast.domain.model.AppSettings
 import com.enigmacast.domain.model.ChannelMemory
 import com.enigmacast.domain.model.ReceiverConfig
 import com.enigmacast.domain.model.ReceiverList
+import com.enigmacast.domain.setup.SetupMode
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -46,7 +47,7 @@ class SettingsRepository @Inject constructor(
         val saved = config.copy(id = config.id.ifBlank { UUID.randomUUID().toString() })
         update { current ->
             val others = current.receivers.filterNot { it.id == saved.id }
-            current.copy(receivers = others + saved, activeReceiverId = saved.id)
+            current.copy(receivers = others + saved, activeReceiverId = saved.id, setupMode = SetupMode.RECEIVER)
         }
         return saved
     }
@@ -56,7 +57,10 @@ class SettingsRepository @Inject constructor(
     }
 
     suspend fun removeReceiver(id: String) {
-        update { ReceiverList.remove(it, id) }
+        update { current ->
+            val next = ReceiverList.remove(current, id)
+            if (next.receivers.isEmpty()) next.copy(setupMode = SetupMode.IPTV_ONLY) else next
+        }
     }
 
     /** Writes per-receiver channel memory when older settings still keep a single last channel. */

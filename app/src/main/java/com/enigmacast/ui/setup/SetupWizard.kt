@@ -1,5 +1,6 @@
 package com.enigmacast.ui.setup
 
+import com.enigmacast.domain.setup.SetupMode
 import com.enigmacast.ui.theme.skinCanvas
 import com.enigmacast.ui.theme.EnigmaType
 import androidx.activity.compose.BackHandler
@@ -128,6 +129,7 @@ fun SetupWizard(
             ) {
                 when (step) {
                     SetupStep.WELCOME -> LanguageStep(stepFocus, onChooseLanguage)
+                    SetupStep.MODE -> ModeStep(model, stepFocus)
                     SetupStep.RECEIVER -> ReceiverStep(model, connection, stepFocus, onConnected = { model.next() })
                     SetupStep.IPTV_PROVIDER -> IptvProviderStep(model, stepFocus)
                     SetupStep.SYNC_LINK -> SyncLinkStep(model, stepFocus)
@@ -206,6 +208,22 @@ private fun BigChoice(title: String, description: String, selected: Boolean, mod
     )
 }
 
+@Composable
+private fun ModeStep(model: SetupViewModel, focus: FocusRequester) {
+    val mode by model.setupMode.collectAsStateWithLifecycle()
+    BigChoice(
+        title = stringResource(R.string.setup_mode_receiver),
+        description = stringResource(R.string.setup_mode_receiver_desc),
+        selected = mode == SetupMode.RECEIVER,
+        modifier = Modifier.focusRequesterIf(mode == SetupMode.RECEIVER || mode == null, focus),
+    ) { model.chooseMode(SetupMode.RECEIVER) }
+    BigChoice(
+        title = stringResource(R.string.setup_mode_iptv),
+        description = stringResource(R.string.setup_mode_iptv_desc),
+        selected = mode == SetupMode.IPTV_ONLY,
+        modifier = Modifier.focusRequesterIf(mode == SetupMode.IPTV_ONLY, focus),
+    ) { model.chooseMode(SetupMode.IPTV_ONLY) }
+}
 @Composable
 private fun LanguageStep(focus: FocusRequester, onChoose: (AppLanguage) -> Unit) {
     val context = LocalContext.current
@@ -501,6 +519,7 @@ private fun stepBody(model: SetupViewModel, step: SetupStep): String {
 
 private fun SetupStep.title(): Int = when (this) {
     SetupStep.WELCOME -> R.string.setup_welcome_title
+    SetupStep.MODE -> R.string.setup_mode_title
     SetupStep.ACCOUNT -> R.string.setup_account_title
     SetupStep.RECEIVER -> R.string.setup_receiver_title
     SetupStep.IPTV_PROVIDER -> R.string.setup_iptv_provider_title
@@ -514,6 +533,7 @@ private fun SetupStep.title(): Int = when (this) {
 
 private fun SetupStep.body(): Int = when (this) {
     SetupStep.WELCOME -> R.string.setup_welcome_body
+    SetupStep.MODE -> R.string.setup_mode_body
     SetupStep.ACCOUNT -> R.string.setup_account_body
     SetupStep.RECEIVER -> R.string.setup_receiver_body
     SetupStep.IPTV_PROVIDER -> R.string.setup_iptv_provider_body
@@ -528,6 +548,7 @@ private fun SetupStep.body(): Int = when (this) {
 /** Short name in the progress line. */
 private fun SetupStep.shortName(): Int = when (this) {
     SetupStep.WELCOME -> R.string.setup_name_language
+    SetupStep.MODE -> R.string.setup_name_mode
     SetupStep.RECEIVER -> R.string.setup_name_receiver
     SetupStep.IPTV_PROVIDER -> R.string.setup_name_iptv_provider
     SetupStep.SYNC_LINK -> R.string.setup_name_sync

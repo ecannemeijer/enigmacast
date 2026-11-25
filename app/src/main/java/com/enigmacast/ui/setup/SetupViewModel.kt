@@ -21,6 +21,8 @@ import com.enigmacast.data.enigmasync.RemoteIptvOffer
 import com.enigmacast.data.enigmasync.SyncDiscovery
 import com.enigmacast.domain.setup.SetupConditions
 import com.enigmacast.domain.setup.SetupFlow
+import com.enigmacast.domain.setup.SetupMode
+import com.enigmacast.domain.setup.SetupModePolicy
 import com.enigmacast.domain.setup.SetupStep
 import com.enigmacast.util.EnigmaLog
 import com.enigmacast.live.HomeFilmsRepository
@@ -64,6 +66,8 @@ class SetupViewModel @Inject constructor(
         private set
 
     val receiver: StateFlow<ReceiverConfig?> = settings.settings.map { it.activeReceiver() }
+        .stateIn(viewModelScope, SharingStarted.Eagerly, null)
+    val setupMode: StateFlow<SetupMode?> = settings.settings.map { it.setupMode }
         .stateIn(viewModelScope, SharingStarted.Eagerly, null)
     val streamMode: StateFlow<StreamMode> = settings.settings.map { it.streamMode }
         .stateIn(viewModelScope, SharingStarted.Eagerly, StreamMode.OWN_TUNER)
@@ -164,6 +168,7 @@ class SetupViewModel @Inject constructor(
         iptvOffered = (iptvProviders.isNotEmpty() || iptvOffer != null) && !iptvAnswered,
         paired = syncPaired(),
         hasReceiver = receiver.value != null,
+        wantReceiver = SetupModePolicy.wantReceiver(setupMode.value, receiver.value != null, false),
         accountRequired = access.current().requiresLogin,
     )
 
@@ -172,6 +177,13 @@ class SetupViewModel @Inject constructor(
     fun extras(): List<SetupStep> = SetupFlow.extras(conditions())
     fun hasPrevious(): Boolean = SetupFlow.previous(step, conditions()) != null
 
+    fun chooseMode(mode: SetupMode) {
+        viewModelScope.launch {
+            settings.update { it.copy(setupMode = mode) }
+            if (step == SetupStep.MODE) go(forward(SetupStep.MODE))
+        }
+    }
+
     fun canGoNext(): Boolean = when (step) {
         SetupStep.ACCOUNT -> accountState.value != null
         SetupStep.RECEIVER -> receiver.value != null && !leavingReceiver
@@ -179,6 +191,7 @@ class SetupViewModel @Inject constructor(
         SetupStep.PROFILE -> profileName.isNotBlank() && (creatingProfile || namedProfiles(profiles.state.value).isEmpty())
         SetupStep.IPTV_OFFER -> false
         SetupStep.IPTV_PROVIDER -> providerOk && !providerBusy
+        SetupStep.MODE -> false
         else -> true
     }
 
@@ -216,9 +229,12 @@ class SetupViewModel @Inject constructor(
     fun skip() {
         when (step) {
             SetupStep.RECEIVER -> {
-                // IPTV-only: no Enigma2 box. Viewing is omitted by SetupFlow when hasReceiver is false.
+                // Skip means IPTV-only from here on: no receiver search or SAT-TV.
                 leavingReceiver = false
-                go(forward(SetupStep.RECEIVER))
+                viewModelScope.launch {
+                    settings.update { it.copy(setupMode = SetupMode.IPTV_ONLY) }
+                    go(forward(SetupStep.RECEIVER))
+                }
             }
             SetupStep.IPTV_PROVIDER -> {
                 providerBusy = false

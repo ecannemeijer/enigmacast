@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_name_mode">Gebruik</string>
+    <string name="setup_mode_title">Hoe wilt u EnigmaCast gebruiken?</string>
+    <string name="setup_mode_body">U kunt nu een Enigma2-receiver koppelen, of EnigmaCast alleen met IPTV gebruiken. Later kunt u in Instellingen alsnog een receiver toevoegen.</string>
+    <string name="setup_mode_receiver">Een Enigma2-receiver koppelen</string>
+    <string name="setup_mode_receiver_desc">Kijk satelliet- en kabel-tv via uw bestaande receiver.</string>
+    <string name="setup_mode_iptv">EnigmaCast alleen met IPTV gebruiken</string>
+    <string name="setup_mode_iptv_desc">Geen satelliet-tv in het menu. Zoeken naar een receiver en synchronisatie blijven uit totdat u in Instellingen een receiver toevoegt.</string>
+</resources>

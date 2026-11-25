@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_name_mode">Utilisation</string>
+    <string name="setup_mode_title">Comment souhaitez-vous utiliser EnigmaCast ?</string>
+    <string name="setup_mode_body">Vous pouvez associer un récepteur Enigma2 maintenant, ou utiliser EnigmaCast uniquement avec l\'IPTV. Vous pourrez ajouter un récepteur plus tard dans Paramètres.</string>
+    <string name="setup_mode_receiver">Associer un récepteur Enigma2</string>
+    <string name="setup_mode_receiver_desc">Regardez la TV satellite et câble depuis votre récepteur existant.</string>
+    <string name="setup_mode_iptv">Utiliser EnigmaCast avec l\'IPTV uniquement</string>
+    <string name="setup_mode_iptv_desc">Pas de TV satellite dans le menu. La recherche de récepteur et la synchro restent désactivées jusqu\'à ce que vous ajoutiez un récepteur dans Paramètres.</string>
+</resources>

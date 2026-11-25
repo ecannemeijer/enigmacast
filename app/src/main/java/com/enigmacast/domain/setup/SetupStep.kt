@@ -3,13 +3,18 @@ package com.enigmacast.domain.setup
 enum class Start { DASHBOARD, SETUP, CONNECTION }
 
 /**
- * The first-run wizard. The standard path is Language › Receiver › Viewing mode › Account › Done;
- * Sync server and IPTV only show up when the network offers them ([SetupFlow]). [extra] steps are
- * opened from Done and go back there. [optional] steps have a Skip button.
+ * The first-run wizard. The standard path is Language › Usage › Receiver › Viewing mode ›
+ * Account › Done; Sync server and IPTV only show up when the network offers them ([SetupFlow]).
+ * [extra] steps are opened from Done and go back there. [optional] steps have a Skip button.
  * IPTV_PROVIDER is always on the path so a playlist can be added without a receiver.
+ * MODE is the choice to pair an Enigma2 receiver or use EnigmaCast with IPTV only.
  */
 enum class SetupStep(val optional: Boolean = false, val extra: Boolean = false) {
     WELCOME,
+
+    /** Pair an Enigma2 receiver, or use EnigmaCast with IPTV only. */
+    MODE,
+
     /** Optional: skip to continue without an Enigma2 receiver (IPTV-only). */
     RECEIVER(optional = true),
 
@@ -58,15 +63,26 @@ data class SetupConditions(
     /** Paired with a sync server: the profile is chosen on "Who's watching?" after the wizard. */
     val paired: Boolean = false,
     val hasReceiver: Boolean = false,
+    /**
+     * The user chose to pair a receiver (or already has one). False for IPTV-only:
+     * the receiver, sync and viewing steps stay off the path.
+     */
+    val wantReceiver: Boolean = false,
     /** Premium: the wizard keeps the account step. Free: it is hidden completely. */
     val accountRequired: Boolean = false,
 )
 
 object SetupFlow {
+    private fun usesReceiver(conditions: SetupConditions): Boolean =
+        conditions.hasReceiver || conditions.wantReceiver
+
     /** The main path, in order. Extras are not part of it. */
     fun steps(conditions: SetupConditions): List<SetupStep> = SetupStep.entries.filter { step ->
         when (step) {
-            SetupStep.SYNC_LINK -> conditions.syncOffered
+            // Existing installs that already have a receiver skip the mode question.
+            SetupStep.MODE -> !conditions.hasReceiver
+            SetupStep.RECEIVER -> usesReceiver(conditions)
+            SetupStep.SYNC_LINK -> conditions.syncOffered && usesReceiver(conditions)
             SetupStep.IPTV_OFFER -> conditions.iptvOffered
             SetupStep.ACCOUNT -> conditions.accountRequired
             // Viewing mode is about the receiver; IPTV-only skips it.

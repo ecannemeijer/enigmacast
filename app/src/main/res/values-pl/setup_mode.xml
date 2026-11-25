@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="setup_name_mode">Tryb</string>
+    <string name="setup_mode_title">Jak chcesz używać EnigmaCast?</string>
+    <string name="setup_mode_body">Możesz teraz sparować odbiornik Enigma2 albo używać EnigmaCast tylko z IPTV. Odbiornik możesz dodać później w Ustawieniach.</string>
+    <string name="setup_mode_receiver">Sparuj odbiornik Enigma2</string>
+    <string name="setup_mode_receiver_desc">Oglądaj telewizję satelitarną i kablową z istniejącego odbiornika.</string>
+    <string name="setup_mode_iptv">Używaj EnigmaCast tylko z IPTV</string>
+    <string name="setup_mode_iptv_desc">W menu nie będzie telewizji satelitarnej. Wyszukiwanie odbiornika i synchronizacja pozostaną wyłączone, dopóki nie dodasz odbiornika w Ustawieniach.</string>
+</resources>

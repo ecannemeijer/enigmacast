@@ -95,6 +95,7 @@ class SetupStepTest {
         assertTrue(SetupStep.RECEIVER.optional)
         assertTrue(SetupStep.IPTV_PROVIDER.optional)
         assertFalse(SetupStep.WELCOME.optional)
+        assertFalse(SetupStep.MODE.optional)
     }
 
     @Test fun onlyFreshInstallsSeeTheWizard() {
@@ -111,15 +112,34 @@ class SetupStepTest {
         assertFalse(SetupStep.showOnStart(0, completed = true))
     }
 
-    @Test fun iptvOnlyPathSkipsViewingWithoutReceiver() {
-        val iptvOnly = SetupConditions(accountRequired = false, hasReceiver = false)
+    @Test fun iptvOnlyPathSkipsReceiverAndViewing() {
+        val iptvOnly = SetupConditions(accountRequired = false, hasReceiver = false, wantReceiver = false)
         assertEquals(
-            listOf(SetupStep.WELCOME, SetupStep.RECEIVER, SetupStep.IPTV_PROVIDER, SetupStep.DONE),
+            listOf(SetupStep.WELCOME, SetupStep.MODE, SetupStep.IPTV_PROVIDER, SetupStep.DONE),
             SetupFlow.steps(iptvOnly),
         )
-        assertEquals(SetupStep.IPTV_PROVIDER, SetupFlow.next(SetupStep.RECEIVER, iptvOnly))
+        assertEquals(SetupStep.MODE, SetupFlow.next(SetupStep.WELCOME, iptvOnly))
+        assertEquals(SetupStep.IPTV_PROVIDER, SetupFlow.next(SetupStep.MODE, iptvOnly))
         assertEquals(SetupStep.DONE, SetupFlow.next(SetupStep.IPTV_PROVIDER, iptvOnly))
         assertEquals(listOf(SetupStep.PROFILE), SetupFlow.extras(iptvOnly))
+        assertFalse(SetupStep.RECEIVER in SetupFlow.steps(iptvOnly))
+        assertFalse(SetupStep.VIEWING in SetupFlow.steps(iptvOnly))
+        assertFalse(SetupStep.SYNC_LINK in SetupFlow.steps(SetupConditions(syncOffered = true, hasReceiver = false, wantReceiver = false)))
+    }
+
+    @Test fun choosingReceiverKeepsTheReceiverStep() {
+        val chosen = SetupConditions(accountRequired = false, hasReceiver = false, wantReceiver = true)
+        assertEquals(
+            listOf(SetupStep.WELCOME, SetupStep.MODE, SetupStep.RECEIVER, SetupStep.IPTV_PROVIDER, SetupStep.DONE),
+            SetupFlow.steps(chosen),
+        )
+        assertEquals(SetupStep.MODE, SetupFlow.next(SetupStep.WELCOME, chosen))
+        assertEquals(SetupStep.RECEIVER, SetupFlow.next(SetupStep.MODE, chosen))
+        assertEquals(SetupStep.IPTV_PROVIDER, SetupFlow.next(SetupStep.RECEIVER, chosen))
+        // Once a receiver is saved, the mode question is no longer shown.
+        val saved = SetupConditions(accountRequired = true, hasReceiver = true, wantReceiver = true)
+        assertFalse(SetupStep.MODE in SetupFlow.steps(saved))
+        assertEquals(SetupStep.RECEIVER, SetupFlow.next(SetupStep.WELCOME, saved))
     }
 
     @Test fun updatePromptWaitsForSetup() {

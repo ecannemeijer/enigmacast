@@ -6,6 +6,7 @@ import com.enigmacast.domain.network.AccessMode
 import com.enigmacast.domain.network.StreamProfile
 import com.enigmacast.domain.network.TranscodePreset
 import com.enigmacast.domain.player.PictureMode
+import com.enigmacast.domain.setup.SetupMode
 import com.enigmacast.util.UiText
 import kotlinx.serialization.SerialName
 import kotlinx.serialization.Serializable
@@ -279,6 +280,8 @@ data class AppSettings(
     val receivers: List<ReceiverConfig> = emptyList(),
     /** The setup wizard was finished once (Done); a later start without receivers opens the connection screen. */
     val setupCompleted: Boolean = false,
+    /** Wizard choice: pair a receiver, or IPTV only. Null in older settings. */
+    val setupMode: SetupMode? = null,
     val activeReceiverId: String? = null,
     val playback: PlaybackSettings = PlaybackSettings(),
     val osd: OsdSettings = OsdSettings(),

@@ -624,6 +624,7 @@ fun DashboardScreen(
                         .focusProperties { right = if (section == DashSection.Home) homeContentFocus else FocusRequester.Cancel },
                     onClick = { enterSection(DashSection.Home) },
                 )
+                if (hasReceiver) {
                 // TV expands in this column: Live TV, Guide, Movies, Series, Radio.
                 NavItem(
                     icon = NavIconStyle.Enigma,
@@ -678,6 +679,7 @@ fun DashboardScreen(
                             }
                         },
                     )
+                }
                 }
                 if (xtreamAvailable) {
                     NavItem(
