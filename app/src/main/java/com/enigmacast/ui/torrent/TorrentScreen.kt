@@ -76,6 +76,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.enigmacast.R
 import com.enigmacast.domain.torrent.StremioStreams
+import com.enigmacast.domain.torrent.TorrentStreamFilter
 import com.enigmacast.domain.torrent.TmdbTitle
 import com.enigmacast.domain.torrent.TorrentKind
 import com.enigmacast.domain.torrent.TorrentStream
@@ -591,12 +592,33 @@ private fun TorrentEpisodeCard(e: TmdbEpisode, seen: com.enigmacast.data.db.Epis
 private fun StreamsDialog(o: TorrentOverlay.Streams, model: TorrentViewModel) {
     val first = remember { FocusRequester() }
     val holder = remember { FocusRequester() }
-    LaunchedEffect(o.streams) { if (!o.streams.isNullOrEmpty()) first.requestWhenReady() else holder.requestWhenReady() }
+    val searchFocus = remember { FocusRequester() }
+    var query by remember(o.resumeKey) { mutableStateOf("") }
+    val streams = o.streams
+    val visible = remember(streams, query) { streams?.let { TorrentStreamFilter.filter(it, query) } }
+    val showSearch = streams != null && streams.isNotEmpty()
+    LaunchedEffect(streams, showSearch) {
+        when {
+            showSearch -> searchFocus.requestWhenReady()
+            else -> holder.requestWhenReady()
+        }
+    }
     DialogFrame(model::dismissOverlay) {
         Text(o.title.title, color = EnigmaColors.Text, fontSize = 20.sp, fontWeight = EnigmaType.Strong, maxLines = 2, overflow = TextOverflow.Ellipsis)
         if (o.subtitle.isNotBlank()) Text(o.subtitle, color = EnigmaColors.Muted, fontSize = 13.sp)
         Text(stringResource(R.string.torrent_streams_title), color = EnigmaColors.Cyan, fontSize = 13.sp)
-        val streams = o.streams
+        if (showSearch) {
+            TvTextField(
+                label = stringResource(R.string.torrent_streams_search),
+                value = query,
+                onValueChange = { query = it },
+                fieldFocus = searchFocus,
+                leftFocus = FocusRequester.Cancel,
+                rightFocus = FocusRequester.Cancel,
+                onDone = { if (!visible.isNullOrEmpty()) runCatching { first.requestFocus() } },
+                modifier = Modifier.fillMaxWidth().padding(top = 6.dp, bottom = 4.dp),
+            )
+        }
         when {
             streams == null && !o.error -> EnigmaLoadingIndicator(Modifier.padding(8.dp).focusRequester(holder).focusable())
             streams.isNullOrEmpty() -> Text(
@@ -604,8 +626,13 @@ private fun StreamsDialog(o: TorrentOverlay.Streams, model: TorrentViewModel) {
                 color = EnigmaColors.Muted, fontSize = 14.sp,
                 modifier = Modifier.focusRequester(holder).focusable().padding(8.dp),
             )
+            visible.isNullOrEmpty() -> Text(
+                stringResource(R.string.torrent_streams_no_match),
+                color = EnigmaColors.Muted, fontSize = 14.sp,
+                modifier = Modifier.padding(8.dp),
+            )
             else -> LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                itemsIndexed(streams, key = { i, s -> "${s.infoHash ?: s.url}#$i" }) { i, s ->
+                itemsIndexed(visible, key = { i, s -> "${s.infoHash ?: s.url}#$i" }) { i, s ->
                     CompactListRow(
                         onClick = { model.chooseStream(s) },
                         contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
@@ -613,8 +640,8 @@ private fun StreamsDialog(o: TorrentOverlay.Streams, model: TorrentViewModel) {
                             .then(if (i == 0) Modifier.focusRequester(first) else Modifier)
                             .focusProperties {
                                 left = FocusRequester.Cancel; right = FocusRequester.Cancel
-                                if (i == 0) up = FocusRequester.Cancel
-                                if (i == streams.lastIndex) down = FocusRequester.Cancel
+                                if (i == 0) up = searchFocus
+                                if (i == visible.lastIndex) down = FocusRequester.Cancel
                             },
                     ) {
                         Column {
@@ -627,7 +654,6 @@ private fun StreamsDialog(o: TorrentOverlay.Streams, model: TorrentViewModel) {
         }
     }
 }
-
 @Composable
 private fun streamLine(s: TorrentStream): String = buildList {
     if (s.resolution > 0) add(if (s.resolution >= 2160) "4K" else "${s.resolution}p")

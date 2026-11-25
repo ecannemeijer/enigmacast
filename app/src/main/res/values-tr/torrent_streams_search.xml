@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="torrent_streams_search">Başlığa, kaliteye veya boyuta göre ara</string>
+    <string name="torrent_streams_no_match">Aramanızla eşleşen yayın yok.</string>
+</resources>

@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="torrent_streams_search">Cerca per titolo, qualità o dimensione</string>
+    <string name="torrent_streams_no_match">Nessuno stream corrisponde alla ricerca.</string>
+</resources>
