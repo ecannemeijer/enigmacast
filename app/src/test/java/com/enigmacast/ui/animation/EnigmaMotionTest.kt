@@ -39,6 +39,19 @@ class EnigmaMotionTest {
         assertFalse(spec.glow)
         assertEquals(0, spec.focusMs)
         assertEquals(0, spec.osdMs)
-        assertEquals(1f, spec.cardScale)
+        // Posters still grow so focus stays visible when motion is off.
+        assertEquals(EnigmaMotion.CARD_SCALE, spec.cardScale)
+    }
+
+    @Test
+    fun fastModeStillScalesPostersOnFocus() {
+        val premium = EnigmaMotion.spec(MotionQuality.PREMIUM, 1f, fast = true)
+        assertFalse(premium.animate)
+        assertFalse(premium.glow)
+        assertFalse(premium.shadows)
+        assertEquals(EnigmaMotion.CARD_SCALE, premium.cardScale)
+        val performance = EnigmaMotion.spec(MotionQuality.PERFORMANCE, 0f, fast = true)
+        assertFalse(performance.animate)
+        assertEquals(1.06f, performance.cardScale)
     }
 }

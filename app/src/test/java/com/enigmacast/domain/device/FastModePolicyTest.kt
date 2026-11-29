@@ -29,7 +29,8 @@ class FastModePolicyTest {
         assertFalse(spec.animate)
         assertFalse(spec.glow)
         assertFalse(spec.shadows)
-        assertEquals(1f, spec.cardScale)
+        // Fast mode skips animation, but a focused poster still grows.
+        assertEquals(EnigmaMotion.CARD_SCALE, spec.cardScale)
         assertEquals(0, spec.sidebarMs)
         assertTrue(EnigmaMotion.spec(MotionQuality.PREMIUM, 1f).animate)
     }

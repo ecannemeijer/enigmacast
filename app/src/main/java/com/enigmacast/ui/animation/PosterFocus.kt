@@ -30,7 +30,7 @@ object PosterFocus {
 fun Modifier.posterFocus(focused: Boolean): Modifier {
     val spec = LocalMotionSpec.current
     val scale by animateFloatAsState(
-        targetValue = if (focused && spec.animate) spec.cardScale else 1f,
+        targetValue = if (focused) spec.cardScale else 1f,
         animationSpec = if (spec.animate) {
             tween(durationMillis = spec.cardMs, easing = FastOutSlowInEasing)
         } else {

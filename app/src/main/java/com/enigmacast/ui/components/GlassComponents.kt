@@ -127,8 +127,8 @@ fun EnigmaFocusCard(
     val focused by interaction.collectIsFocusedAsState()
     val spec = LocalMotionSpec.current
     val scale by animateFloatAsState(
-        targetValue = if (focused && spec.animate) spec.cardScale else 1f,
-        animationSpec = tween(spec.cardMs),
+        targetValue = if (focused) spec.cardScale else 1f,
+        animationSpec = spec.focusTween(),
         label = "focusCard",
     )
     Box(
