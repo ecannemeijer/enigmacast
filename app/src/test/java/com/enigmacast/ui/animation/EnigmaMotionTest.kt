@@ -29,7 +29,7 @@ class EnigmaMotionTest {
         assertFalse(spec.glow)
         assertFalse(spec.shadows)
         assertTrue(spec.animate)
-        assertEquals(1.03f, spec.cardScale)
+        assertEquals(1.06f, spec.cardScale)
     }
 
     @Test

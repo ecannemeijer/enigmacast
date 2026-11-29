@@ -1,5 +1,6 @@
 package com.enigmacast.ui.tuners
 
+import com.enigmacast.ui.animation.PosterFocus
 import com.enigmacast.ui.theme.skinSurface
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.enigmacast.ui.theme.CompactButton
@@ -210,7 +211,7 @@ fun TunerHomePanel(
                 if (iptvContinue.isNotEmpty() && library.iptvAllowed()) add(PageSection("iptv") {
                     Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                         Text(stringResource(R.string.library_continue), color = EnigmaColors.Text, fontSize = 16.sp, fontWeight = EnigmaType.Strong)
-                        androidx.compose.foundation.lazy.LazyRow(state = iptvRowState, horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp, horizontal = 2.dp)) {
+                        androidx.compose.foundation.lazy.LazyRow(state = iptvRowState, horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PosterFocus.ContentPadding) {
                             items(iptvContinue.size, key = { iptvContinue[it].key }) { i ->
                                 val card = iptvContinue[i]
                                 com.enigmacast.ui.dashboard.IptvCard(
@@ -630,7 +631,7 @@ private fun ScheduleRow(
             }
             return@Column
         }
-        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp, horizontal = 2.dp)) {
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PosterFocus.ContentPadding) {
             items(items.size, key = { items[it].id }) { i ->
                 val item = items[i]
                 ScheduleCard(item, model, withDay, (if (i == 0) left else Modifier).then(nav)) { onOpen(item) }
@@ -696,7 +697,7 @@ private fun ScheduleCard(item: ScheduleItem, model: TunerHomeViewModel, withDay:
 private fun SeriesRow(model: TunerHomeViewModel, left: Modifier, nav: Modifier, onOpen: (com.enigmacast.domain.series.SeriesGroup) -> Unit) {
     Column(Modifier.padding(top = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Text(stringResource(R.string.home_series_title), color = EnigmaColors.Text, fontSize = 16.sp, fontWeight = EnigmaType.Strong)
-        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = androidx.compose.foundation.layout.PaddingValues(vertical = 4.dp, horizontal = 2.dp)) {
+        androidx.compose.foundation.lazy.LazyRow(horizontalArrangement = Arrangement.spacedBy(12.dp), contentPadding = PosterFocus.ContentPadding) {
             items(model.series.size, key = { model.series[it].key }) { i ->
                 val group = model.series[i]
                 SeriesCard(group, model.posters[group.key], (if (i == 0) left else Modifier).then(nav)) { onOpen(group) }

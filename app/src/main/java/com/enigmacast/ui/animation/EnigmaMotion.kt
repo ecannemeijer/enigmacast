@@ -25,11 +25,11 @@ data class MotionSpec(
 
 object EnigmaMotion {
     const val FOCUS_MS = 160
-    const val CARD_MS = 200
+    const val CARD_MS = 150
     const val SIDEBAR_MS = 280
     const val SCREEN_MS = 300
     const val OSD_MS = 220
-    const val CARD_SCALE = 1.07f
+    const val CARD_SCALE = 1.10f
 
     fun spec(quality: MotionQuality, animatorScale: Float, fast: Boolean = false): MotionSpec {
         if (fast || animatorScale <= 0f) {
@@ -54,7 +54,7 @@ object EnigmaMotion {
                 sidebarMs = ms(SIDEBAR_MS / 2),
                 screenMs = ms(SCREEN_MS / 2),
                 osdMs = ms(OSD_MS / 2),
-                cardScale = 1.03f,
+                cardScale = 1.06f,
                 glow = false,
                 shadows = false,
                 animate = true,

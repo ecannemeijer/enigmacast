@@ -4,7 +4,6 @@ import coil3.request.crossfade
 import com.enigmacast.ui.theme.skinShape
 import com.enigmacast.ui.theme.holdPageFocus
 import androidx.compose.animation.Crossfade
-import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.infiniteRepeatable
@@ -43,14 +42,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.input.key.Key
@@ -76,7 +73,8 @@ import com.enigmacast.domain.films.RowKind
 import com.enigmacast.domain.model.ChannelMemory
 import com.enigmacast.domain.model.LastChannel
 import com.enigmacast.domain.model.BouquetEntry
-import com.enigmacast.ui.animation.LocalMotionSpec
+import com.enigmacast.ui.animation.posterFocus
+import com.enigmacast.ui.animation.posterFocusGlow
 import com.enigmacast.ui.components.EnigmaChannelCard
 import com.enigmacast.ui.components.EnigmaGlassButton
 import com.enigmacast.ui.components.EnigmaLoadingIndicator
@@ -386,7 +384,7 @@ private fun FilmRow(
         RowTitle(rowTitle(row))
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
-            contentPadding = PaddingValues(start = 4.dp, end = 32.dp, top = 8.dp, bottom = 8.dp),
+            contentPadding = PaddingValues(start = 16.dp, end = 32.dp, top = 16.dp, bottom = 16.dp),
         ) {
             itemsIndexed(row.films, key = { _, film -> film.key }) { index, film ->
                 FilmCard(
@@ -493,15 +491,10 @@ internal fun PosterCard(
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     LaunchedEffect(focused) { if (focused) onFocus() }
-    val spec = LocalMotionSpec.current
-    val scale by animateFloatAsState(if (focused && spec.animate) 1.08f else 1f, tween(spec.cardMs), label = "filmCard")
     Column(
         modifier
             .width(CARD_WIDTH_DP.dp)
-            .graphicsLayer {
-                scaleX = scale
-                scaleY = scale
-            }
+            .posterFocus(focused)
             .onKeyEvent { event ->
                 val confirm = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
                 if (confirm && event.type == KeyEventType.KeyUp) onClick()
@@ -514,13 +507,7 @@ internal fun PosterCard(
             Modifier
                 .fillMaxWidth()
                 .height((CARD_WIDTH_DP * 1.5f).dp)
-                .then(
-                    if (focused && spec.shadows) {
-                        Modifier.shadow(16.dp, PosterShape, ambientColor = EnigmaColors.Accent.copy(alpha = 0.35f), spotColor = EnigmaColors.Cyan.copy(alpha = 0.28f))
-                    } else {
-                        Modifier
-                    },
-                )
+                .posterFocusGlow(focused, PosterShape)
                 .clip(PosterShape)
                 .background(EnigmaColors.Card)
                 .border(if (focused) 2.dp else 1.dp, if (focused) EnigmaColors.Cyan else EnigmaColors.CardBorder, PosterShape),

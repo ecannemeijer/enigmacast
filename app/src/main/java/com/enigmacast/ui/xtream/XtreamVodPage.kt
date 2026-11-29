@@ -76,6 +76,9 @@ import com.enigmacast.domain.xtream.XtreamSection
 import com.enigmacast.ui.components.EnigmaLoadingIndicator
 import com.enigmacast.ui.home.Backdrop
 import com.enigmacast.ui.home.FilmInfoDialog
+import com.enigmacast.ui.animation.PosterFocus
+import com.enigmacast.ui.animation.posterFocus
+import com.enigmacast.ui.animation.posterFocusGlow
 import com.enigmacast.ui.home.PosterCard
 import com.enigmacast.ui.home.VodDetail
 import com.enigmacast.ui.components.EnigmaGlassButton
@@ -220,7 +223,7 @@ internal fun XtreamVodPage(
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
                     state = grid,
-                    contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp, start = 8.dp, end = 8.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(16.dp),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                     modifier = Modifier.fillMaxSize().onFocusChanged { if (it.hasFocus) onGridFocused() }.focusGroup(),
@@ -435,7 +438,7 @@ private fun Episodes(model: XtreamViewModel, show: XtreamItem, onPlayed: () -> U
     // The season of the episode Play starts (the one being watched), else the first.
     var season by remember(episodes) { mutableIntStateOf(model.seriesPlayTarget(show)?.season?.takeIf { it in seasons } ?: seasons.first()) }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PosterFocus.ContentPadding) {
             itemsIndexed(seasons) { index, s ->
                 CompactListRow(
                     onClick = { season = s },
@@ -454,7 +457,7 @@ private fun Episodes(model: XtreamViewModel, show: XtreamItem, onPlayed: () -> U
 
         // Kept for good (also after the Continue watching card is removed): the bars stay.
         val history by model.history.collectAsState()
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PosterFocus.ContentPadding) {
             itemsIndexed(list, key = { _, k -> k.key }) { index, k ->
                 val e = k.value
                 val seen = model.historyOf(e, history, show)
@@ -496,6 +499,7 @@ private fun EpisodeCard(
     Column(
         modifier
             .width(EPISODE_WIDTH)
+            .posterFocus(focused)
             .onKeyEvent { event ->
                 val confirm = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
                 if (confirm && event.type == KeyEventType.KeyUp) onClick()
@@ -508,6 +512,7 @@ private fun EpisodeCard(
             Modifier
                 .fillMaxWidth()
                 .height(EPISODE_WIDTH * 1.5f)
+                .posterFocusGlow(focused, shape)
                 .clip(shape)
                 .background(EnigmaColors.Card)
                 .border(if (focused) 2.dp else 1.dp, if (focused) EnigmaColors.Accent else EnigmaColors.CardBorder, shape),

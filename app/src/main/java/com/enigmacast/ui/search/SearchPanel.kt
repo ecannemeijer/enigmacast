@@ -1,5 +1,6 @@
 package com.enigmacast.ui.search
 
+import com.enigmacast.ui.animation.PosterFocus
 import com.enigmacast.ui.theme.trapVertical
 import com.enigmacast.ui.theme.EnigmaType
 import android.Manifest
@@ -272,7 +273,7 @@ fun SearchPanel(
                                     initialFirstVisibleItemIndex = backActor?.let { k -> people.indexOfFirst { actorKey(it) == k }.coerceAtLeast(0) } ?: 0,
                                 ),
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
-                                contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                                contentPadding = PosterFocus.ContentPadding,
                             ) {
                                 items(people, key = { actorKey(it) }) { member ->
                                     com.enigmacast.ui.home.CastCard(
@@ -355,7 +356,7 @@ internal fun androidx.compose.foundation.lazy.LazyListScope.searchResultItems(
                 androidx.compose.foundation.lazy.LazyRow(
                     state = androidx.compose.foundation.lazy.rememberLazyListState(initialFirstVisibleItemIndex = start),
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                    contentPadding = PosterFocus.ContentPadding,
                 ) {
                     items(cards, key = { it.key }) { card ->
                         com.enigmacast.ui.dashboard.IptvCard(

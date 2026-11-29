@@ -1,5 +1,8 @@
 package com.enigmacast.ui.dashboard
 
+import com.enigmacast.ui.animation.PosterFocus
+import com.enigmacast.ui.animation.posterFocus
+import com.enigmacast.ui.animation.posterFocusGlow
 import com.enigmacast.ui.theme.trapVertical
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.mutableStateOf
@@ -188,7 +191,7 @@ fun MyItemsPanel(
                     Text(stringResource(R.string.iptv_downloads), color = EnigmaColors.Cyan, fontSize = 13.sp, modifier = Modifier.padding(start = 8.dp, top = 6.dp, bottom = 4.dp))
                     androidx.compose.foundation.lazy.LazyRow(
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
-                        contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                        contentPadding = PosterFocus.ContentPadding,
                     ) {
                         itemsIndexed(vodDownloads, key = { _, d -> d.id }) { i, item ->
                             DownloadCard(
@@ -218,7 +221,7 @@ fun MyItemsPanel(
                 androidx.compose.foundation.lazy.LazyRow(
                     state = iptvRowStates.getOrPut(header) { androidx.compose.foundation.lazy.LazyListState() },
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                    contentPadding = PosterFocus.ContentPadding,
                 ) {
                     itemsIndexed(cards, key = { _, c -> c.key }) { i, card ->
                         IptvCard(
@@ -304,7 +307,7 @@ fun MyItemsPanel(
                         androidx.compose.foundation.lazy.LazyRow(
                             state = rowState,
                             horizontalArrangement = Arrangement.spacedBy(10.dp),
-                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 6.dp, vertical = 4.dp),
+                            contentPadding = PosterFocus.ContentPadding,
                         ) {
                             itemsIndexed(posters, key = { _, item -> item.id }) { i, item ->
                                 PosterCard(
@@ -499,6 +502,7 @@ private fun PosterCard(
     Column(
         modifier
             .width(100.dp)
+            .posterFocus(focus.focused)
             .tvClick(focus, onClick),
         verticalArrangement = Arrangement.spacedBy(2.dp),
     ) {
@@ -506,6 +510,7 @@ private fun PosterCard(
             Modifier
                 .width(100.dp)
                 .height(150.dp)
+                .posterFocusGlow(focus.focused, skinShape(12.dp))
                 .border(if (focus.focused) 3.dp else 0.dp, if (focus.focused) EnigmaColors.Cyan else androidx.compose.ui.graphics.Color.Transparent, skinShape(12.dp)),
         ) {
             com.enigmacast.ui.home.PosterBox(film, Modifier.fillMaxSize())
@@ -669,6 +674,7 @@ internal fun IptvCard(
     Column(
         modifier
             .width(100.dp)
+            .posterFocus(focus.focused)
             .onPreviewKeyEvent { e ->
                 val ok = e.key == Key.DirectionCenter || e.key == Key.Enter || e.key == Key.NumPadEnter
                 when {
@@ -689,6 +695,7 @@ internal fun IptvCard(
             Modifier
                 .width(100.dp)
                 .height(150.dp)
+                .posterFocusGlow(focus.focused, skinShape(12.dp))
                 .border(if (focus.focused) 3.dp else 0.dp, if (focus.focused) EnigmaColors.Cyan else androidx.compose.ui.graphics.Color.Transparent, skinShape(12.dp)),
         ) {
             val film = com.enigmacast.domain.films.HomeFilm(
@@ -766,6 +773,7 @@ private fun DownloadCard(
     Column(
         modifier
             .width(100.dp)
+            .posterFocus(focus.focused)
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyUp) return@onPreviewKeyEvent false
                 when (e.key) {
@@ -787,6 +795,7 @@ private fun DownloadCard(
             Modifier
                 .width(100.dp)
                 .height(150.dp)
+                .posterFocusGlow(focus.focused, skinShape(12.dp))
                 .border(if (focus.focused) 3.dp else 0.dp, if (focus.focused) EnigmaColors.Cyan else androidx.compose.ui.graphics.Color.Transparent, skinShape(12.dp)),
         ) {
             com.enigmacast.ui.home.PosterBox(film, Modifier.fillMaxSize())

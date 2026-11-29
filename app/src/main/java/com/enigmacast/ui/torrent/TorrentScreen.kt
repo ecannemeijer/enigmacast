@@ -86,6 +86,9 @@ import com.enigmacast.ui.theme.ChoiceChip
 import com.enigmacast.ui.theme.CompactButton
 import com.enigmacast.ui.theme.CompactListRow
 import com.enigmacast.ui.theme.EnigmaColors
+import com.enigmacast.ui.animation.PosterFocus
+import com.enigmacast.ui.animation.posterFocus
+import com.enigmacast.ui.animation.posterFocusGlow
 import com.enigmacast.ui.components.EnigmaLoadingIndicator
 import com.enigmacast.ui.theme.EnigmaType
 import com.enigmacast.ui.theme.NavigationSoundsForWindow
@@ -323,7 +326,7 @@ private fun TorrentBrowser(model: TorrentViewModel, onBack: () -> Unit, dash: To
                 LazyVerticalGrid(
                     columns = GridCells.Fixed(columns),
                     state = grid,
-                    contentPadding = PaddingValues(top = 16.dp, bottom = 24.dp, start = 8.dp, end = 8.dp),
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 16.dp, bottom = 24.dp),
                     verticalArrangement = Arrangement.spacedBy(GRID_GAP_DP.dp),
                     horizontalArrangement = Arrangement.spacedBy(GRID_GAP_DP.dp),
                     modifier = Modifier.fillMaxSize().focusGroup(),
@@ -519,7 +522,7 @@ private fun TorrentEpisodes(i: TorrentInfo, model: TorrentViewModel) {
         return
     }
     Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PosterFocus.ContentPadding) {
             itemsIndexed(i.seasons, key = { _, s -> s.number }) { index, s ->
                 CompactListRow(
                     onClick = { model.chooseSeason(s.number) },
@@ -535,7 +538,7 @@ private fun TorrentEpisodes(i: TorrentInfo, model: TorrentViewModel) {
         when {
             i.episodes.isEmpty() && i.episodesLoading -> EnigmaLoadingIndicator()
             i.episodes.isEmpty() -> Text(stringResource(R.string.iptv_no_episodes), color = EnigmaColors.Muted, fontSize = 13.sp)
-            else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            else -> LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PosterFocus.ContentPadding) {
                 itemsIndexed(i.episodes, key = { _, e -> "${i.season}:${e.number}" }) { index, e ->
                     TorrentEpisodeCard(
                         e,
@@ -562,6 +565,7 @@ private fun TorrentEpisodeCard(e: TmdbEpisode, seen: com.enigmacast.data.db.Epis
     Column(
         modifier
             .width(EPISODE_WIDTH)
+            .posterFocus(focused)
             .onKeyEvent { event ->
                 val confirm = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
                 if (confirm && event.type == KeyEventType.KeyUp) onClick()
@@ -574,6 +578,7 @@ private fun TorrentEpisodeCard(e: TmdbEpisode, seen: com.enigmacast.data.db.Epis
             Modifier
                 .fillMaxWidth()
                 .height(EPISODE_WIDTH * 9 / 16)
+                .posterFocusGlow(focused, shape)
                 .clip(shape)
                 .background(EnigmaColors.Card)
                 .border(if (focused) 2.dp else 1.dp, if (focused) EnigmaColors.Accent else EnigmaColors.CardBorder, shape),
