@@ -1,8 +1,8 @@
 {
-  "versionCode": 145,
-  "versionName": "1.0.7",
+  "versionCode": 146,
+  "versionName": "1.0.8",
   "apkUrl": "https://github.com/ecannemeijer/enigmacast/releases/latest/download/enigmacast.apk",
-  "notes": "You can now choose to pair a receiver or use IPTV only during setup. Providers you did not select are no longer removed from the receiver. The source list has a search field. IPTV live channels are numbered per category, and you can type a number to switch.",
+  "notes": "Movie and series cards now grow slightly when selected, so you can easily see where you are.",
   "companion": {
     "versionCode": 121,
     "versionName": "1.0.0",
