@@ -71,6 +71,10 @@ data class XtreamEpisode(
     val cover: String = "",
     /** The playlist's episode plot (get_series_info `info.plot`); "" when it has none. */
     val plot: String = "",
+    /** Length in minutes when the playlist has one; null otherwise. */
+    val runtimeMin: Int? = null,
+    /** Air / release date as the playlist sent it; "" when it has none. */
+    val airDate: String = "",
 )
 
 data class XtreamVodInfo(
@@ -211,7 +215,11 @@ object XtreamUrls {
 
 internal val lenient = Json { ignoreUnknownKeys = true; isLenient = true }
 
-private fun JsonObject.str(key: String): String? = (this[key] as? JsonPrimitive)?.takeIf { it !is JsonNull }?.contentOrNull?.takeIf { it.isNotBlank() }
+private fun JsonObject.str(key: String): String? {
+    val primitive = this[key] as? JsonPrimitive ?: return null
+    if (primitive is JsonNull) return null
+    return primitive.content.trim().takeIf { it.isNotBlank() && it != "null" }
+}
 
 /** `tv_archive` 1 (or true) plus `tv_archive_duration` in days. A duration alone also counts. */
 private fun archiveDays(o: JsonObject): Int {
@@ -262,13 +270,42 @@ object XtreamJson {
             val o = e as? JsonObject ?: return@mapNotNull null
             val id = o.str("id") ?: return@mapNotNull null
             val info = o["info"] as? JsonObject
-            val cover = listOf(info?.str("movie_image"), info?.str("cover"), o.str("movie_image"), o.str("cover"))
-                .firstOrNull { !it.isNullOrBlank() && it.startsWith("http", true) }
-                .orEmpty()
+            val cover = listOf(
+                info?.str("movie_image"), info?.str("cover_big"), info?.str("cover"),
+                info?.str("still_path"), info?.str("still"), info?.str("thumbnail"), info?.str("image"),
+                o.str("movie_image"), o.str("cover_big"), o.str("cover"), o.str("still_path"),
+            ).firstNotNullOfOrNull { EpisodeArtwork.imageUrl(it) }.orEmpty()
             val plot = listOf(info?.str("plot"), info?.str("overview"), info?.str("description"), o.str("plot"))
                 .firstOrNull { !it.isNullOrBlank() }?.trim().orEmpty()
-            XtreamEpisode(id, o.str("season")?.toIntOrNull() ?: 0, o.str("episode_num")?.toIntOrNull() ?: 0, o.str("title") ?: id, o.str("container_extension").orEmpty(), cover, plot)
+            val runtimeMin = EpisodeArtwork.runtimeMin(
+                info?.str("duration_secs")?.toIntOrNull(),
+                info?.str("duration") ?: o.str("duration"),
+                info?.str("episode_run_time")?.toIntOrNull() ?: info?.str("runtime")?.toIntOrNull(),
+            )
+            val airDate = listOf(
+                info?.str("air_date"), info?.str("releasedate"), info?.str("releaseDate"),
+                info?.str("release_date"), info?.str("added"),
+            ).firstOrNull { !it.isNullOrBlank() }?.trim().orEmpty()
+            XtreamEpisode(
+                id, o.str("season")?.toIntOrNull() ?: 0, o.str("episode_num")?.toIntOrNull() ?: 0,
+                o.str("title") ?: id, o.str("container_extension").orEmpty(), cover, plot, runtimeMin, airDate,
+            )
         }.sortedWith(compareBy({ it.season }, { it.episode }))
+    }
+
+    /** Season number to cover URL from the `seasons` list of `get_series_info`. */
+    fun seasonCovers(body: String): Map<Int, String> {
+        val root = runCatching { lenient.parseToJsonElement(body) }.getOrNull() as? JsonObject ?: return emptyMap()
+        val seasons = root["seasons"] as? JsonArray ?: return emptyMap()
+        return buildMap {
+            for (element in seasons) {
+                val o = element as? JsonObject ?: continue
+                val number = o.str("season_number")?.toIntOrNull() ?: o.str("season")?.toIntOrNull() ?: continue
+                val cover = listOf(o.str("cover_big"), o.str("cover"), o.str("cover_path"))
+                    .firstNotNullOfOrNull { EpisodeArtwork.imageUrl(it) } ?: continue
+                put(number, cover)
+            }
+        }
     }
 
     /**

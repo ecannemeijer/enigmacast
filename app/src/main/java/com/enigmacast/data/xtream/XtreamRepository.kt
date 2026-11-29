@@ -132,8 +132,14 @@ class XtreamRepository @Inject constructor(
             .mapNotNull { (k, v) -> (v.second as? List<*>)?.let { k.removePrefix(prefix) to it.size } }.toMap()
     }
 
+    suspend fun seriesDetail(account: XtreamAccount, seriesId: String): com.enigmacast.domain.xtream.XtreamSeriesDetail =
+        cached(account, "get_series_info_detail/$seriesId", false) {
+            val body = get(account, "get_series_info", "series_id" to seriesId)
+            com.enigmacast.domain.xtream.XtreamSeriesDetail(XtreamJson.episodes(body), XtreamJson.seasonCovers(body))
+        }
+
     suspend fun episodes(account: XtreamAccount, seriesId: String): List<XtreamEpisode> =
-        cached(account, "get_series_info/$seriesId", false) { XtreamJson.episodes(get(account, "get_series_info", "series_id" to seriesId)) }
+        seriesDetail(account, seriesId).episodes
 
     /**
      * Programme listings of a live channel, shared by the channel row and the programme column.

@@ -68,9 +68,12 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.tv.material3.Text
 import com.enigmacast.R
 import com.enigmacast.data.xtream.IptvVod
+import com.enigmacast.data.tmdb.TmdbJson
 import com.enigmacast.domain.films.HomeFilm
 import com.enigmacast.domain.model.BouquetEntry
+import com.enigmacast.domain.player.VodTitleCard
 import com.enigmacast.domain.xtream.XtreamEpisode
+import com.enigmacast.domain.xtream.EpisodeArtwork
 import com.enigmacast.domain.xtream.XtreamItem
 import com.enigmacast.domain.xtream.XtreamSection
 import com.enigmacast.ui.components.EnigmaLoadingIndicator
@@ -81,6 +84,7 @@ import com.enigmacast.ui.animation.posterFocus
 import com.enigmacast.ui.animation.posterFocusGlow
 import com.enigmacast.ui.home.PosterCard
 import com.enigmacast.ui.home.VodDetail
+import com.enigmacast.ui.home.VodFocusedEpisode
 import com.enigmacast.ui.components.EnigmaGlassButton
 import com.enigmacast.ui.theme.CompactListRow
 import com.enigmacast.ui.theme.EnigmaColors
@@ -394,6 +398,18 @@ internal fun IptvInfoDialog(model: XtreamViewModel, onClose: () -> Unit = model:
     val history by model.history.collectAsState()
     val watch = if (isSeries) null else remember(item, model.resumeVersion, history) { model.filmWatch(item, history) }
     val trailNav = com.enigmacast.ui.person.LocalTitleNavigation.current
+    var focusedEpisode by remember(item.id) { mutableStateOf<XtreamEpisode?>(null) }
+    val seriesPlot = film.movie.overview.ifBlank { film.event.description }
+    val focused = focusedEpisode?.let { episode ->
+        VodFocusedEpisode(
+            title = VodTitleCard.episodeName(episode.title, film.displayTitle, episode.id),
+            season = episode.season,
+            episode = episode.episode,
+            plot = EpisodeArtwork.headerPlot(episode.plot, seriesPlot),
+            runtimeMin = episode.runtimeMin,
+            airDate = EpisodeArtwork.formatAirDate(episode.airDate),
+        )
+    }
     FilmInfoDialog(
         film = film,
         nowSec = System.currentTimeMillis() / 1000,
@@ -414,7 +430,8 @@ internal fun IptvInfoDialog(model: XtreamViewModel, onClose: () -> Unit = model:
             onPlay = if (isSeries) ({ model.playSeries(item, onPlayed) }) else ({ model.closeDetail(); model.requestFilm(item, onPlayed) }),
             resumeLabel = null,
             onResume = null,
-            below = if (isSeries) ({ Episodes(model, item, onPlayed) }) else null,
+            below = if (isSeries) ({ Episodes(model, item, film, onPlayed, onEpisodeFocused = { focusedEpisode = it }) }) else null,
+            focusedEpisode = focused,
             favorite = remember(item, model.favoriteVersion) { model.isFavorite(item) },
             onFavorite = { model.toggleFavorite(item) },
             watch = watch,
@@ -427,9 +444,11 @@ internal fun IptvInfoDialog(model: XtreamViewModel, onClose: () -> Unit = model:
 
 /** Seasons as chips, then that season's episodes as a row; OK plays (resuming where left). */
 @Composable
-private fun Episodes(model: XtreamViewModel, show: XtreamItem, onPlayed: () -> Unit) {
+private fun Episodes(model: XtreamViewModel, show: XtreamItem, film: com.enigmacast.domain.films.HomeFilm, onPlayed: () -> Unit, onEpisodeFocused: (XtreamEpisode) -> Unit) {
     val episodes = model.detailEpisodes
     val downloadVersion = model.downloadVersion
+    val seasonCovers = model.detailSeasonCovers
+    val stills = model.detailStills
     if (episodes.isEmpty()) {
         if (model.detailLoading) EnigmaLoadingIndicator() else Text(stringResource(R.string.iptv_no_episodes), color = EnigmaColors.Muted, fontSize = 13.sp)
         return
@@ -437,23 +456,26 @@ private fun Episodes(model: XtreamViewModel, show: XtreamItem, onPlayed: () -> U
     val seasons = remember(episodes) { episodes.map { it.season }.distinct().sorted() }
     // The season of the episode Play starts (the one being watched), else the first.
     var season by remember(episodes) { mutableIntStateOf(model.seriesPlayTarget(show)?.season?.takeIf { it in seasons } ?: seasons.first()) }
-    Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PosterFocus.ContentPadding) {
-            itemsIndexed(seasons) { index, s ->
-                CompactListRow(
-                    onClick = { season = s },
-                    selected = s == season,
-                    modifier = Modifier.focusProperties {
-                        if (index == 0) left = FocusRequester.Cancel
-                        if (index == seasons.lastIndex) right = FocusRequester.Cancel
-                    },
-                ) { Text(stringResource(R.string.iptv_season, s), fontSize = 13.sp) }
+    LaunchedEffect(season, film.movie.id) { model.requestSeasonStills(season) }
+    val seriesBackdrop = TmdbJson.image(film.movie.backdropPath, "w780")
+    val seriesCover = TmdbJson.image(film.movie.posterPath, "w342")
+    Column(Modifier.fillMaxHeight().fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+        Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
+            LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PosterFocus.ContentPadding) {
+                itemsIndexed(seasons) { index, s ->
+                    CompactListRow(
+                        onClick = { season = s },
+                        selected = s == season,
+                        modifier = Modifier.focusProperties {
+                            if (index == 0) left = FocusRequester.Cancel
+                            if (index == seasons.lastIndex) right = FocusRequester.Cancel
+                        },
+                    ) { Text(stringResource(R.string.iptv_season, s), fontSize = 13.sp) }
+                }
             }
-        }
-        val list = remember(episodes, season) { com.enigmacast.domain.xtream.LazyKeys.keyed(episodes.filter { it.season == season }, "ep") { it.id } }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp, bottom = 4.dp)) {
             EnigmaGlassButton(stringResource(R.string.iptv_download_season), { model.enqueueSeasonDownload(show, season, episodes) })
         }
+        val list = remember(episodes, season) { com.enigmacast.domain.xtream.LazyKeys.keyed(episodes.filter { it.season == season }, "ep") { it.id } }
 
         // Kept for good (also after the Continue watching card is removed): the bars stay.
         val history by model.history.collectAsState()
@@ -469,8 +491,11 @@ private fun Episodes(model: XtreamViewModel, show: XtreamItem, onPlayed: () -> U
                         if (index == 0) left = FocusRequester.Cancel
                         if (index == list.lastIndex) right = FocusRequester.Cancel
                     },
+                    artwork = EpisodeArtwork.candidates(e.cover, seasonCovers[e.season], seriesBackdrop, seriesCover, stills[season to e.episode]),
+                    seriesName = film.displayTitle,
                     downloadLabel = model.downloadLabel(e, show),
                     onDownload = { model.enqueueEpisodeDownload(e, show) },
+                    onFocused = { onEpisodeFocused(e) },
                 ) {
                     model.holdEpisodes(episodes)
                     model.closeDetail()
@@ -481,7 +506,7 @@ private fun Episodes(model: XtreamViewModel, show: XtreamItem, onPlayed: () -> U
     }
 }
 
-private val EPISODE_WIDTH = 88.dp
+private val EPISODE_WIDTH = 150.dp
 
 @Composable
 private fun EpisodeCard(
@@ -489,17 +514,22 @@ private fun EpisodeCard(
     started: Boolean,
     seen: com.enigmacast.data.db.EpisodeHistoryRow?,
     modifier: Modifier,
+    artwork: List<String>,
+    seriesName: String,
     downloadLabel: String,
     onDownload: () -> Unit,
+    onFocused: () -> Unit,
     onClick: () -> Unit,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val shape = RoundedCornerShape(8.dp)
+    val title = VodTitleCard.episodeName(e.title, seriesName, e.id).ifBlank { e.title }
     Column(
         modifier
             .width(EPISODE_WIDTH)
             .posterFocus(focused)
+            .onFocusChanged { if (it.isFocused) onFocused() }
             .onKeyEvent { event ->
                 val confirm = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
                 if (confirm && event.type == KeyEventType.KeyUp) onClick()
@@ -511,25 +541,28 @@ private fun EpisodeCard(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height(EPISODE_WIDTH * 1.5f)
+                .height(EPISODE_WIDTH * 9 / 16)
                 .posterFocusGlow(focused, shape)
                 .clip(shape)
                 .background(EnigmaColors.Card)
                 .border(if (focused) 2.dp else 1.dp, if (focused) EnigmaColors.Accent else EnigmaColors.CardBorder, shape),
         ) {
-            if (e.cover.isNotBlank()) {
+            var artIndex by remember(artwork) { mutableIntStateOf(0) }
+            val art = artwork.getOrNull(artIndex)
+            if (art != null) {
                 AsyncImage(
-                    model = e.cover,
-                    contentDescription = e.title,
+                    model = art,
+                    contentDescription = title,
                     contentScale = ContentScale.Crop,
+                    onError = { if (artIndex < artwork.lastIndex) artIndex++ },
                     modifier = Modifier.fillMaxSize(),
                 )
             } else {
                 Text(
-                    e.title,
+                    title,
                     color = EnigmaColors.Text,
                     fontSize = 12.sp,
-                    maxLines = 4,
+                    maxLines = 3,
                     overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.align(Alignment.Center).padding(6.dp),
                 )
@@ -551,7 +584,7 @@ private fun EpisodeCard(
             maxLines = 1,
         )
         Text(
-            e.title,
+            title,
             fontSize = 12.sp,
             color = if (focused) EnigmaColors.Text else EnigmaColors.Muted,
             maxLines = 2,

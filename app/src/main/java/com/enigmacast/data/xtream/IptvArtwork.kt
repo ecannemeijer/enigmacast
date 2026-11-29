@@ -88,6 +88,20 @@ class IptvArtwork @Inject constructor(
         }.getOrNull()
     }
 
+    /**
+     * TMDB episode stills for [season] of series [tmdbId], keyed by episode number.
+     * Empty when there is no key, no such season, or TMDB has no stills.
+     */
+    suspend fun episodeStills(tmdbId: Int, season: Int): Map<Int, String> = withContext(Dispatchers.IO) {
+        if (tmdbId <= 0 || season < 0 || tmdb.apiKey().isBlank()) return@withContext emptyMap()
+        val countryCode = runCatching { country.country() }.getOrDefault("NL")
+        val language = CountryResolver.tmdbLanguage(country.appLanguage(), countryCode)
+        val body = tmdb.season(tmdbId, season, language) ?: return@withContext emptyMap()
+        com.enigmacast.domain.torrent.TorrentTmdb.parseEpisodes(body)
+            .mapNotNull { episode -> episode.still?.let { episode.number to it } }
+            .toMap()
+    }
+
     companion object {
         const val CACHE_MS = 30L * 24 * 3600 * 1000
     }

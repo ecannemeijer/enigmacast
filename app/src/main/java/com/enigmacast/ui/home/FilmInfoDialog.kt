@@ -21,9 +21,11 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -103,8 +105,13 @@ fun FilmInfoDialog(
         val movie = film.movie
         val airing = film.event.isAiring(nowSec)
         val ended = film.event.endEpochSec <= nowSec
-        // A series: this episode's guide text first, the show's overview when the guide has none.
-        val plot = filmInfoPlot(movie.isSeries, movie.overview, film.event.description)
+        val focusedEpisode = vod?.focusedEpisode
+        // A series: the focused episode's plot first, else this episode's guide text, else the show overview.
+        val seriesPlot = filmInfoPlot(movie.isSeries, movie.overview, film.event.description)
+        val plot = focusedEpisode?.plot?.takeIf { it.isNotBlank() } ?: seriesPlot
+        val runtimeMin = focusedEpisode?.runtimeMin ?: movie.runtimeMin?.takeIf { it > 0 }
+        // Seasons + episodes stay on screen with the header (no vertical scroll of the top).
+        val pinBelow = vod?.below != null
         var showPlot by remember(film.key) { mutableStateOf(false) }
         Box(Modifier.fillMaxSize().skinCanvas()) {
             if (movie.backdropPath != null) {
@@ -121,23 +128,25 @@ fun FilmInfoDialog(
                 ),
             )
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to EnigmaColors.Canvas)))
-            // Scrolls vertically: the header (full plot, buttons) first, then a series' seasons and
-            // episodes, then the cast. Down/Up move between those rows; the focused row is scrolled
-            // into view, and focus back on the buttons shows the whole header again.
+            // A series page pins the header. A film page still scrolls: header, then the rest, then cast.
             val scroll = androidx.compose.foundation.rememberScrollState()
             val scope = androidx.compose.runtime.rememberCoroutineScope()
+            val pageModifier = if (pinBelow) {
+                Modifier.fillMaxSize().padding(horizontal = EnigmaColors.SafeHorizontal, vertical = EnigmaColors.SafeVertical)
+            } else {
+                Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = EnigmaColors.SafeHorizontal, vertical = EnigmaColors.SafeVertical)
+            }
             Column(
-                Modifier
-                    .fillMaxSize()
-                    .verticalScroll(scroll)
-                    .padding(horizontal = EnigmaColors.SafeHorizontal, vertical = EnigmaColors.SafeVertical),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                pageModifier,
+                verticalArrangement = Arrangement.spacedBy(if (pinBelow) 8.dp else 10.dp),
             ) {
+                val posterW = if (pinBelow) 104.dp else 150.dp
+                val posterH = if (pinBelow) 156.dp else 225.dp
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
                     Box(
                         Modifier
-                            .width(150.dp)
-                            .height(225.dp)
+                            .width(posterW)
+                            .height(posterH)
                             .clip(skinShape(12.dp))
                             .background(EnigmaColors.Card)
                             .border(1.dp, EnigmaColors.GlassEdge, skinShape(12.dp)),
@@ -158,12 +167,25 @@ fun FilmInfoDialog(
                         Modifier.weight(1f).width(0.dp),
                         verticalArrangement = Arrangement.spacedBy(5.dp),
                     ) {
-                        TitleOrLogo(film, height = 56.dp, fontSize = 28.sp)
+                        TitleOrLogo(film, height = if (pinBelow) 40.dp else 56.dp, fontSize = if (pinBelow) 22.sp else 28.sp)
+                        if (focusedEpisode != null) {
+                            val code = stringResource(R.string.osd_episode_code, focusedEpisode.season, focusedEpisode.episode)
+                            val name = focusedEpisode.title
+                            Text(
+                                if (name.isBlank()) code else "$code  $name",
+                                color = EnigmaColors.Cyan,
+                                fontSize = 15.sp,
+                                fontWeight = EnigmaType.Strong,
+                                maxLines = 2,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
                         Row(horizontalArrangement = Arrangement.spacedBy(12.dp), verticalAlignment = Alignment.CenterVertically) {
                             RatingStars(movie.voteAverage, size = 13.sp)
                             movie.year?.let { Text(it.toString(), color = EnigmaColors.Muted, fontSize = 13.sp) }
-                            movie.runtimeMin?.let { Text(stringResource(R.string.home_runtime, it), color = EnigmaColors.Muted, fontSize = 13.sp) }
-                            if (movie.isSeries) {
+                            runtimeMin?.let { Text(stringResource(R.string.home_runtime, it), color = EnigmaColors.Muted, fontSize = 13.sp) }
+                            focusedEpisode?.airDate?.let { Text(it, color = EnigmaColors.Muted, fontSize = 13.sp) }
+                            if (movie.isSeries && focusedEpisode == null) {
                                 movie.seasons?.let { Text(androidx.compose.ui.res.pluralStringResource(R.plurals.series_seasons, it, it), color = EnigmaColors.Muted, fontSize = 13.sp) }
                                 com.enigmacast.domain.series.EpisodeLabel.parse(film.event)?.text()?.takeIf { it.isNotBlank() }?.let {
                                     Text(it, color = EnigmaColors.Cyan, fontSize = 13.sp, fontWeight = EnigmaType.Strong)
@@ -179,15 +201,25 @@ fun FilmInfoDialog(
                             }
                             if (airing) Badge(stringResource(R.string.home_live), LiveRed)
                         }
-                        val genres = movie.genres.joinToString(" · ")
-                        val line = listOf(genres, movie.tagline).filter { it.isNotBlank() }.joinToString("  —  ")
-                        if (line.isNotBlank()) {
-                            Text(line, color = EnigmaColors.Cyan, fontSize = 13.sp)
+                        if (!pinBelow) {
+                            val genres = movie.genres.joinToString(" · ")
+                            val line = listOf(genres, movie.tagline).filter { it.isNotBlank() }.joinToString("  —  ")
+                            if (line.isNotBlank()) {
+                                Text(line, color = EnigmaColors.Cyan, fontSize = 13.sp)
+                            }
                         }
                         if (plot.isNotBlank()) {
-                            Text(plot, color = EnigmaColors.Muted, fontSize = 14.sp, lineHeight = 19.sp, modifier = Modifier.fillMaxWidth())
+                            Text(
+                                plot,
+                                color = EnigmaColors.Muted,
+                                fontSize = 14.sp,
+                                lineHeight = 19.sp,
+                                maxLines = if (pinBelow) 3 else Int.MAX_VALUE,
+                                overflow = if (pinBelow) TextOverflow.Ellipsis else TextOverflow.Clip,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
                         }
-                        if (movie.directors.isNotEmpty()) {
+                        if (movie.directors.isNotEmpty() && !pinBelow) {
                             Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                                 Text(stringResource(R.string.home_director), color = EnigmaColors.Subtle, fontSize = 13.sp)
                                 Text(movie.directors.joinToString(", "), color = EnigmaColors.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -245,10 +277,17 @@ fun FilmInfoDialog(
                         }
                     }
                 }
-                // A series page shows its episodes first, then the cast under them.
-                vod?.below?.invoke()
-                if (movie.cast.isNotEmpty() || movie.directors.isNotEmpty()) {
-                    CastRow(movie.cast, movie.directors)
+                val belowContent = vod?.below
+                if (pinBelow) {
+                    Box(Modifier.weight(1f).fillMaxWidth().fillMaxHeight()) {
+                        belowContent?.let { it() }
+                    }
+                } else {
+                    // A series page shows its episodes first, then the cast under them.
+                    belowContent?.let { it() }
+                    if (movie.cast.isNotEmpty() || movie.directors.isNotEmpty()) {
+                        CastRow(movie.cast, movie.directors)
+                    }
                 }
             }
             if (showPlot) {
@@ -266,12 +305,24 @@ internal fun filmInfoPlot(isSeries: Boolean, overview: String, eventDescription:
     if (isSeries) eventDescription.ifBlank { overview } else overview.ifBlank { eventDescription }
 
 
+/** Focused episode shown in the series header (title, number, plot, length, air date). */
+data class VodFocusedEpisode(
+    val title: String,
+    val season: Int,
+    val episode: Int,
+    val plot: String,
+    val runtimeMin: Int? = null,
+    val airDate: String? = null,
+)
+
 /** The IPTV part of [FilmInfoDialog]. */
 data class VodDetail(
     val onPlay: (() -> Unit)?,
     val resumeLabel: String? = null,
     val onResume: (() -> Unit)? = null,
     val below: (@Composable () -> Unit)? = null,
+    /** When an episode card is focused, the header shows this instead of the series plot alone. */
+    val focusedEpisode: VodFocusedEpisode? = null,
     /** Library › IPTV favorites: Add / Remove toggle (null hides the button). */
     val favorite: Boolean = false,
     val onFavorite: (() -> Unit)? = null,

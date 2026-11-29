@@ -874,15 +874,24 @@ class XtreamViewModel @Inject constructor(
         private set
     var detailEpisodes by mutableStateOf<List<XtreamEpisode>>(emptyList())
         private set
+    /** Season cover from get_series_info, keyed by season number. */
+    var detailSeasonCovers by mutableStateOf<Map<Int, String>>(emptyMap())
+        private set
+    /** TMDB episode stills, keyed by season to episode number. */
+    var detailStills by mutableStateOf<Map<Pair<Int, Int>, String>>(emptyMap())
+        private set
     var detailLoading by mutableStateOf(false)
         private set
     private var detailJob: Job? = null
+    private var stillsJob: Job? = null
 
     fun openDetail(item: XtreamItem) {
         val vod = com.enigmacast.data.xtream.IptvVod
         detailEpisodeHint = null
         detail = item
         detailEpisodes = emptyList()
+        detailSeasonCovers = emptyMap()
+        detailStills = emptyMap()
         detailFilm = vod.film(item, artwork.value[vod.key(item)])
         detailJob?.cancel()
         detailJob = viewModelScope.launch {
@@ -899,7 +908,9 @@ class XtreamViewModel @Inject constructor(
                 }
                 detailFilm = vod.film(item, vod.merge(item, movie, info))
                 if (item.section == XtreamSection.SERIES && xtream != null) {
-                    detailEpisodes = runCatching { repository.episodes(xtream, item.id) }.getOrDefault(emptyList())
+                    val series = runCatching { repository.seriesDetail(xtream, item.id) }.getOrNull()
+                    detailEpisodes = series?.episodes.orEmpty()
+                    detailSeasonCovers = series?.seasonCovers.orEmpty()
                 }
             } finally {
                 detailLoading = false
@@ -962,9 +973,26 @@ class XtreamViewModel @Inject constructor(
     fun closeDetail() {
         detailEpisodeHint = null
         detailJob?.cancel()
+        stillsJob?.cancel()
         detail = null
         detailFilm = null
         detailEpisodes = emptyList()
+        detailSeasonCovers = emptyMap()
+        detailStills = emptyMap()
+    }
+
+    /**
+     * TMDB stills for [season] of the open series, used when an episode has no playlist image.
+     * A second call for a season already asked for is ignored.
+     */
+    fun requestSeasonStills(season: Int) {
+        val tmdbId = detailFilm?.movie?.id?.takeIf { it > 0 } ?: return
+        if (season < 0 || detailStills.keys.any { it.first == season }) return
+        stillsJob?.cancel()
+        stillsJob = viewModelScope.launch {
+            val stills = runCatching { artworkSource.episodeStills(tmdbId, season) }.getOrDefault(emptyMap())
+            detailStills = detailStills + stills.mapKeys { season to it.key }
+        }
     }
 
     private var resumeKey: String? = null
