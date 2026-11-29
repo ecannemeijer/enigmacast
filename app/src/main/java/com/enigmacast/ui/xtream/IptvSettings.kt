@@ -1153,16 +1153,8 @@ private fun IptvLoadDialog(state: IptvLoadState, onCancel: () -> Unit, onClose: 
             if (state.busy) {
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     EnigmaLoadingIndicator()
-                    val p = state.progress
                     Text(
-                        when (p?.step) {
-                            null, IptvLoadProgress.Step.CONNECT -> stringResource(R.string.iptv_load_connect)
-                            IptvLoadProgress.Step.LIVE -> stringResource(R.string.iptv_load_live, p.count)
-                            IptvLoadProgress.Step.MOVIES -> stringResource(R.string.iptv_load_movies, p.count)
-                            IptvLoadProgress.Step.SERIES -> stringResource(R.string.iptv_load_series, p.count)
-                            IptvLoadProgress.Step.M3U -> stringResource(R.string.iptv_load_entries, p.count)
-                            IptvLoadProgress.Step.SAVE -> stringResource(R.string.iptv_load_save, p.count)
-                        },
+                        iptvLoadProgressLabel(state.progress),
                         color = EnigmaColors.Text,
                         fontSize = EnigmaType.SettingsDescription,
                     )

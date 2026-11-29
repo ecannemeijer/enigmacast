@@ -1517,6 +1517,14 @@
     <string name="setup_sync_link_failed">Parowanie nie zadziałało. Sprawdzić, czy odbiornik jest włączony i spróbować ponownie, lub wybrać Nie Chłop teraz.</string>
     <string name="setup_sync_link_later">Możesz wybrać później w Ustawieniach › Serwer synchronizacji.</string>
     <string name="setup_iptv_busy">Dodawanie...</string>
+    <string name="setup_iptv_progress_connect">Łączenie z dostawcą…</string>
+    <string name="setup_iptv_progress_account">Sprawdzanie konta…</string>
+    <string name="setup_iptv_progress_live">Pobieranie kanałów…</string>
+    <string name="setup_iptv_progress_movies">Wczytywanie filmów…</string>
+    <string name="setup_iptv_progress_series">Wczytywanie seriali…</string>
+    <string name="setup_iptv_progress_entries">Wczytywanie listy…</string>
+    <string name="setup_iptv_progress_save">Zapisywanie…</string>
+    <string name="setup_iptv_progress_with_count">%1$s %2$s</string>
     <string name="setup_iptv_failed">Prenumerata nie mogła być załadowana. Możesz go dodać później w Ustawieniach › IPTV.</string>
     <string name="setup_done_account">Podpisano jako %1$s.</string>
     <string name="setup_done_free">Używasz darmowej wersji. Możesz zalogować się lub utworzyć konto w Ustawieniach › Konto.</string>

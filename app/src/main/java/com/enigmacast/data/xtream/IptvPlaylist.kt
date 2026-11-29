@@ -74,7 +74,7 @@ sealed interface IptvLoadResult {
 
 /** Progress of a load: the step and how many entries are read so far. */
 data class IptvLoadProgress(val step: Step, val count: Int) {
-    enum class Step { CONNECT, LIVE, MOVIES, SERIES, M3U, SAVE }
+    enum class Step { CONNECT, ACCOUNT, LIVE, MOVIES, SERIES, M3U, SAVE }
 }
 
 /** When this device last agreed an IPTV login with the sync server. */
@@ -558,6 +558,7 @@ class IptvPlaylistSync @Inject constructor(
         onProgress: (IptvLoadProgress) -> Unit,
     ): Pair<Int, Int> {
         onProgress(IptvLoadProgress(IptvLoadProgress.Step.CONNECT, 0))
+        onProgress(IptvLoadProgress(IptvLoadProgress.Step.ACCOUNT, 0))
         val categories = LinkedHashMap<Pair<XtreamSection, String>, String>()
         val batch = ArrayList<IptvItemRow>(CHUNK)
         var total = 0
@@ -612,12 +613,16 @@ class IptvPlaylistSync @Inject constructor(
             Triple(XtreamSection.MOVIES, "get_vod_categories", "get_vod_streams") to IptvLoadProgress.Step.MOVIES,
             Triple(XtreamSection.SERIES, "get_series_categories", "get_series") to IptvLoadProgress.Step.SERIES,
         )
+        var firstSection = true
         for ((names, step) in sections) {
             val (section, catAction, itemAction) = names
-            onProgress(IptvLoadProgress(step, total))
+            // The first categories request is also the account check (401/403 -> LOGIN).
+            onProgress(IptvLoadProgress(if (firstSection) IptvLoadProgress.Step.ACCOUNT else step, total))
             val cats: List<XtreamCategory> = stream(XtreamUrls.api(account, catAction), provider) { input -> objects(input).mapNotNull(XtreamJson::category).toList() }
+            firstSection = false
             dao.insertCategories(cats.mapIndexed { i, c -> IptvCategoryRow(source, section.name, c.id, c.name, i) })
             categories += cats.size
+            onProgress(IptvLoadProgress(step, total))
             val batch = ArrayList<IptvItemRow>(CHUNK)
             stream(XtreamUrls.api(account, itemAction), provider) { input ->
                 for (o in objects(input)) {

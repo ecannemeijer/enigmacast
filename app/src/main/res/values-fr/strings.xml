@@ -1492,6 +1492,14 @@
     <string name="setup_sync_link_failed">L\'association n\'a pas fonctionné. Vérifiez que le récepteur est allumé et réessayez, ou choisissez Pas maintenant.</string>
     <string name="setup_sync_link_later">Vous pouvez associer plus tard dans Paramètres › Serveur de synchro.</string>
     <string name="setup_iptv_busy">Ajout…</string>
+    <string name="setup_iptv_progress_connect">Connexion au fournisseur…</string>
+    <string name="setup_iptv_progress_account">Vérification du compte…</string>
+    <string name="setup_iptv_progress_live">Récupération des chaînes…</string>
+    <string name="setup_iptv_progress_movies">Chargement des films…</string>
+    <string name="setup_iptv_progress_series">Chargement des séries…</string>
+    <string name="setup_iptv_progress_entries">Chargement de la playlist…</string>
+    <string name="setup_iptv_progress_save">Enregistrement…</string>
+    <string name="setup_iptv_progress_with_count">%1$s %2$s</string>
     <string name="setup_iptv_failed">L\'abonnement n\'a pas pu être chargé. Vous pourrez l\'ajouter plus tard dans Paramètres › IPTV.</string>
     <string name="setup_done_account">Connecté en tant que %1$s.</string>
     <string name="setup_done_free">Vous utilisez la version gratuite. Vous pourrez vous connecter ou créer un compte plus tard dans Paramètres › Compte.</string>

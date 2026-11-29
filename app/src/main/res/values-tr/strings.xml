@@ -1517,6 +1517,14 @@
     <string name="setup_sync_link_failed">Eşleştirme işe yaramadı. Alıcının açık olup olmadığını kontrol edin ve tekrar deneyin veya Şimdi değil seçeneğini seçin.</string>
     <string name="setup_sync_link_later">Daha sonra Ayarlar › Senkronizasyon sunucusu bölümünden eşleştirebilirsiniz.</string>
     <string name="setup_iptv_busy">Ekleniyor…</string>
+    <string name="setup_iptv_progress_connect">Sağlayıcıya bağlanıyor…</string>
+    <string name="setup_iptv_progress_account">Hesap kontrol ediliyor…</string>
+    <string name="setup_iptv_progress_live">Canlı kanallar alınıyor…</string>
+    <string name="setup_iptv_progress_movies">Filmler yükleniyor…</string>
+    <string name="setup_iptv_progress_series">Diziler yükleniyor…</string>
+    <string name="setup_iptv_progress_entries">Çalma listesi yükleniyor…</string>
+    <string name="setup_iptv_progress_save">Kaydediliyor…</string>
+    <string name="setup_iptv_progress_with_count">%1$s %2$s</string>
     <string name="setup_iptv_failed">Abonelik yüklenemedi. Daha sonra Ayarlar › IPTV bölümünden ekleyebilirsiniz.</string>
     <string name="setup_done_account">%1$s olarak oturum açıldı.</string>
     <string name="setup_done_free">Ücretsiz sürümü kullanıyorsunuz. Daha sonra Ayarlar › Hesap bölümünden giriş yapabilir veya bir hesap oluşturabilirsiniz.</string>

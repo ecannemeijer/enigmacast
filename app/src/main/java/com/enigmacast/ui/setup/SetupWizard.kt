@@ -61,10 +61,13 @@ import com.enigmacast.ui.theme.TvButton
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.saveable.rememberSaveable
+import com.enigmacast.ui.components.EnigmaLoadingIndicator
 import com.enigmacast.ui.theme.TvFieldKind
 import com.enigmacast.ui.theme.TvTextField
 import com.enigmacast.ui.theme.focusRequesterIf
 import com.enigmacast.ui.theme.requestWhenReady
+import com.enigmacast.ui.xtream.IptvLoadProgressUi
+import com.enigmacast.ui.xtream.iptvLoadProgressLabel
 
 /**
  * First-run setup: one plain question per screen, the step and its name on top, Back on the left
@@ -259,6 +262,11 @@ private fun ReceiverStep(model: SetupViewModel, connection: ConnectionViewModel,
 
 @Composable
 private fun IptvProviderStep(model: SetupViewModel, focus: FocusRequester) {
+    val progress by model.providerProgress.collectAsStateWithLifecycle()
+    val cancelFocus = remember { FocusRequester() }
+    LaunchedEffect(model.providerBusy) {
+        if (model.providerBusy) cancelFocus.requestWhenReady()
+    }
     if (model.providerOk) {
         SetupNotice(stringResource(R.string.setup_iptv_provider_ok), NoticeKind.SUCCESS)
     }
@@ -266,14 +274,14 @@ private fun IptvProviderStep(model: SetupViewModel, focus: FocusRequester) {
         title = stringResource(R.string.iptv_kind_xtream),
         description = stringResource(R.string.setup_iptv_provider_xtream_desc),
         selected = model.providerKind == IptvPlaylistKind.XTREAM,
-        modifier = Modifier.focusRequesterIf(model.providerKind == IptvPlaylistKind.XTREAM, focus),
-    ) { model.chooseProviderKind(IptvPlaylistKind.XTREAM) }
+        modifier = Modifier.focusRequesterIf(!model.providerBusy && model.providerKind == IptvPlaylistKind.XTREAM, focus),
+    ) { if (!model.providerBusy) model.chooseProviderKind(IptvPlaylistKind.XTREAM) }
     BigChoice(
         title = stringResource(R.string.iptv_kind_m3u),
         description = stringResource(R.string.setup_iptv_provider_m3u_desc),
         selected = model.providerKind == IptvPlaylistKind.M3U,
-        modifier = Modifier.focusRequesterIf(model.providerKind == IptvPlaylistKind.M3U, focus),
-    ) { model.chooseProviderKind(IptvPlaylistKind.M3U) }
+        modifier = Modifier.focusRequesterIf(!model.providerBusy && model.providerKind == IptvPlaylistKind.M3U, focus),
+    ) { if (!model.providerBusy) model.chooseProviderKind(IptvPlaylistKind.M3U) }
     TvTextField(
         stringResource(R.string.iptv_provider_name),
         model.providerName,
@@ -310,14 +318,36 @@ private fun IptvProviderStep(model: SetupViewModel, focus: FocusRequester) {
             kind = TvFieldKind.PASSWORD,
         )
     }
-    Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-        CompactButton(
-            label = stringResource(if (model.providerBusy) R.string.setup_iptv_busy else R.string.action_test_connection),
-            onClick = model::testAndSaveProvider,
+    if (model.providerBusy) {
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(10.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            EnigmaLoadingIndicator()
+            Text(
+                iptvLoadProgressLabel(progress),
+                color = EnigmaColors.Text,
+                fontSize = 18.sp,
+            )
+        }
+        TvButton(
+            stringResource(R.string.cancel),
+            model::cancelProviderLoad,
+            Modifier.focusRequester(cancelFocus),
         )
+    } else {
+        Row(horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+            CompactButton(
+                label = stringResource(R.string.action_test_connection),
+                onClick = model::testAndSaveProvider,
+            )
+        }
     }
     if (model.providerFailed) {
-        SetupNotice(stringResource(R.string.setup_iptv_provider_failed), NoticeKind.ERROR)
+        SetupNotice(
+            stringResource(model.providerFailure?.let { IptvLoadProgressUi.failureRes(it) } ?: R.string.setup_iptv_provider_failed),
+            NoticeKind.ERROR,
+        )
     }
     Text(
         stringResource(R.string.setup_iptv_provider_later),

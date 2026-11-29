@@ -1509,6 +1509,14 @@
     <string name="setup_sync_link_failed">Koppelen lukt niet. Controleer of de ontvanger aan staat en probeer opnieuw, of kies Niet nu.</string>
     <string name="setup_sync_link_later">Je kunt later koppelen via Instellingen › Syncserver.</string>
     <string name="setup_iptv_busy">Toevoegen…</string>
+    <string name="setup_iptv_progress_connect">Verbinden met de provider…</string>
+    <string name="setup_iptv_progress_account">Account controleren…</string>
+    <string name="setup_iptv_progress_live">Kanalen ophalen…</string>
+    <string name="setup_iptv_progress_movies">Films laden…</string>
+    <string name="setup_iptv_progress_series">Series laden…</string>
+    <string name="setup_iptv_progress_entries">Afspeellijst laden…</string>
+    <string name="setup_iptv_progress_save">Opslaan…</string>
+    <string name="setup_iptv_progress_with_count">%1$s %2$s</string>
     <string name="setup_iptv_failed">Het abonnement kon niet worden geladen. Je kunt het later toevoegen via Instellingen › IPTV.</string>
     <string name="setup_done_account">Ingelogd als %1$s.</string>
     <string name="setup_done_free">Je gebruikt de gratis versie. Inloggen of een account maken kan later via Instellingen › Account.</string>

@@ -31,8 +31,11 @@ import com.enigmacast.sync.SyncScheduler
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import javax.inject.Inject
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.Dispatchers
@@ -141,6 +144,11 @@ class SetupViewModel @Inject constructor(
         private set
     var providerSavedId by mutableStateOf<String?>(null)
         private set
+    private val _providerProgress = MutableStateFlow<com.enigmacast.data.xtream.IptvLoadProgress?>(null)
+    val providerProgress: StateFlow<com.enigmacast.data.xtream.IptvLoadProgress?> = _providerProgress.asStateFlow()
+    var providerFailure by mutableStateOf<com.enigmacast.data.xtream.IptvLoadResult.Failure?>(null)
+        private set
+    private var providerJob: Job? = null
     /** True when at least one configured IPTV provider is stored (for Done hint). */
     fun hasIptvProvider(): Boolean = playlistStore.providers.value.any { it.enabled && it.configured() }
 
@@ -252,6 +260,10 @@ class SetupViewModel @Inject constructor(
 
     /** False on the first step: there is nothing to go back to. */
     fun back(): Boolean {
+        if (step == SetupStep.IPTV_PROVIDER && providerBusy) {
+            cancelProviderLoad()
+            return true
+        }
         if (step == SetupStep.PROFILE && creatingProfile && namedProfiles(profiles.state.value).isNotEmpty()) {
             creatingProfile = false
             return true
@@ -367,12 +379,14 @@ class SetupViewModel @Inject constructor(
     fun chooseProviderKind(kind: com.enigmacast.domain.model.IptvPlaylistKind) {
         providerKind = kind
         providerFailed = false
+        providerFailure = null
         providerOk = false
     }
 
     /** Clears the last test result when the viewer edits a field. */
     fun touchProviderDraft() {
         providerFailed = false
+        providerFailure = null
         providerOk = false
     }
 
@@ -396,12 +410,19 @@ class SetupViewModel @Inject constructor(
         val draft = draftProvider()
         if (!draft.configured()) {
             providerFailed = true
+            providerFailure = com.enigmacast.data.xtream.IptvLoadResult.Failure.NOT_CONFIGURED
             providerOk = false
             return
         }
+        providerJob?.cancel()
         providerBusy = true
         providerFailed = false
-        viewModelScope.launch {
+        providerFailure = null
+        _providerProgress.value = com.enigmacast.data.xtream.IptvLoadProgress(
+            com.enigmacast.data.xtream.IptvLoadProgress.Step.CONNECT,
+            0,
+        )
+        providerJob = viewModelScope.launch {
             try {
                 val saved = withContext(Dispatchers.IO) { playlistStore.saveProvider(draft) }
                 providerSavedId = saved.id
@@ -411,26 +432,55 @@ class SetupViewModel @Inject constructor(
                         iptvPlaylistKind = saved.kind,
                     )
                 }
-                val result = withContext(Dispatchers.IO) { iptvPlaylist.loadOne(saved.id) }
+                val result = withContext(Dispatchers.IO) {
+                    iptvPlaylist.loadOne(saved.id) { progress ->
+                        _providerProgress.value = progress
+                    }
+                }
                 if (result is com.enigmacast.data.xtream.IptvLoadResult.Failure) {
                     providerFailed = true
+                    providerFailure = result
                     providerOk = false
                     EnigmaLog.service("setup iptv provider test failed: $result")
                 } else {
                     providerOk = true
                     providerFailed = false
+                    providerFailure = null
                     // Background load already done by loadOne; arm for any follow-up sync.
                     syncEngine.armIptvLoad()
                 }
             } catch (e: Exception) {
                 if (e is kotlinx.coroutines.CancellationException) throw e
                 providerFailed = true
+                providerFailure = null
                 providerOk = false
                 EnigmaLog.service("setup iptv provider save failed: ${e.javaClass.simpleName}")
             } finally {
                 providerBusy = false
+                _providerProgress.value = null
+                providerJob = null
             }
         }
+    }
+
+    fun cancelProviderLoad() {
+        if (!providerBusy) return
+        providerJob?.cancel()
+        providerJob = null
+        providerBusy = false
+        _providerProgress.value = null
+    }
+
+    private fun prefillProviderDraftIfEmpty() {
+        if (providerServer.isNotBlank() || providerM3u.isNotBlank()) return
+        val existing = playlistStore.enabledProviders().firstOrNull() ?: return
+        providerSavedId = existing.id
+        providerName = existing.name
+        providerKind = existing.kind
+        providerServer = existing.server
+        providerUser = existing.username
+        providerPass = existing.password
+        providerM3u = existing.m3uUrl
     }
 
     fun leaveIptv() {
@@ -445,6 +495,7 @@ class SetupViewModel @Inject constructor(
         when (target) {
             SetupStep.PROFILE -> loadProfile()
             SetupStep.BOUQUETS -> loadBouquets()
+            SetupStep.IPTV_PROVIDER -> prefillProviderDraftIfEmpty()
             else -> Unit
         }
     }
@@ -643,8 +694,12 @@ class SetupViewModel @Inject constructor(
         providerServer = ""
         providerUser = ""
         providerPass = ""
+        providerJob?.cancel()
+        providerJob = null
         providerBusy = false
         providerFailed = false
+        providerFailure = null
+        _providerProgress.value = null
         providerOk = false
         providerSavedId = null
     }
