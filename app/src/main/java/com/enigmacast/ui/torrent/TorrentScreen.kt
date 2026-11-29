@@ -89,6 +89,7 @@ import com.enigmacast.ui.theme.EnigmaColors
 import com.enigmacast.ui.animation.PosterFocus
 import com.enigmacast.ui.animation.posterFocus
 import com.enigmacast.ui.animation.posterFocusGlow
+import com.enigmacast.ui.components.EnigmaFocusCard
 import com.enigmacast.ui.components.EnigmaLoadingIndicator
 import com.enigmacast.ui.theme.EnigmaType
 import com.enigmacast.ui.theme.NavigationSoundsForWindow
@@ -636,22 +637,26 @@ private fun StreamsDialog(o: TorrentOverlay.Streams, model: TorrentViewModel) {
                 color = EnigmaColors.Muted, fontSize = 14.sp,
                 modifier = Modifier.padding(8.dp),
             )
-            else -> LazyColumn(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(2.dp)) {
+            else -> LazyColumn(
+                Modifier.weight(1f).fillMaxWidth(),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+                contentPadding = PosterFocus.ContentPadding,
+            ) {
                 itemsIndexed(visible, key = { i, s -> "${s.infoHash ?: s.url}#$i" }) { i, s ->
-                    CompactListRow(
+                    EnigmaFocusCard(
                         onClick = { model.chooseStream(s) },
-                        contentPadding = PaddingValues(horizontal = 8.dp, vertical = 6.dp),
                         modifier = Modifier
+                            .fillMaxWidth()
                             .then(if (i == 0) Modifier.focusRequester(first) else Modifier)
                             .focusProperties {
                                 left = FocusRequester.Cancel; right = FocusRequester.Cancel
                                 if (i == 0) up = searchFocus
                                 if (i == visible.lastIndex) down = FocusRequester.Cancel
                             },
-                    ) {
+                    ) { focused ->
                         Column {
                             Text(StremioStreams.release(s), color = EnigmaColors.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(streamLine(s), color = EnigmaColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            Text(streamLine(s), color = if (focused) EnigmaColors.Text else EnigmaColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                     }
                 }
