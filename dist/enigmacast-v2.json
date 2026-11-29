@@ -1,8 +1,8 @@
 {
-  "versionCode": 146,
-  "versionName": "1.0.8",
+  "versionCode": 147,
+  "versionName": "1.0.9",
   "apkUrl": "https://github.com/ecannemeijer/enigmacast/releases/latest/download/enigmacast.apk",
-  "notes": "Movie and series cards now grow slightly when selected, so you can easily see where you are.",
+  "notes": "Movie, series and source cards now clearly grow when selected, including in Fast mode. The series page keeps its top part visible while you browse episodes and shows details of the selected episode, with episode artwork when your provider has it. Adding an IPTV provider in setup now shows what it is doing, with progress.",
   "companion": {
     "versionCode": 121,
     "versionName": "1.0.0",
