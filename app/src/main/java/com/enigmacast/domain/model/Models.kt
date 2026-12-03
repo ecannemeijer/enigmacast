@@ -372,6 +372,8 @@ data class AppSettings(
     val fallbackEpgEnabled: Boolean = true,
     /** Extra iptv-epg.org country codes (lowercase), on top of the ones chosen automatically. */
     val fallbackEpgCountries: List<String> = emptyList(),
+    /** Settings › Torrent: automatic stream selection; missing in older settings, so it stays off. */
+    val torrentSelection: com.enigmacast.domain.torrent.smart.TorrentSelectionSettings = com.enigmacast.domain.torrent.smart.TorrentSelectionSettings(),
 ) {
     fun activeReceiver(): ReceiverConfig? {
         return receivers.firstOrNull { it.id == activeReceiverId } ?: receivers.firstOrNull()

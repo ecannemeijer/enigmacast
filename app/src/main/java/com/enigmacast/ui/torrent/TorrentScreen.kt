@@ -146,6 +146,14 @@ fun TorrentScreen(
                 stacked = true,
             )
             is TorrentOverlay.Loading -> if (dash != null) FullScreenLayer(onBack = model::cancelLoading) { LoadingPage(o, model) } else LoadingPage(o, model)
+            is TorrentOverlay.AutoFailed -> TvChoiceDialog(
+                title = stringResource(R.string.smart_failed_title),
+                message = listOf(o.title.title, o.subtitle, failureText(o.reason, o.noStreams)).filter { it.isNotBlank() }.joinToString("\n"),
+                choices = listOf(stringResource(R.string.smart_retry), stringResource(R.string.smart_select_manually), stringResource(R.string.cancel)),
+                onChoose = model::answerAutoFailed,
+                onDismiss = { model.answerAutoFailed(2) },
+                stacked = true,
+            )
             TorrentOverlay.None -> Unit
         }
         model.message?.let { m ->
@@ -155,6 +163,7 @@ fun TorrentScreen(
                     m.startsWith("engine:") -> stringResource(R.string.torrent_error_engine, m.removePrefix("engine:"))
                     m == "imdb" -> stringResource(R.string.torrent_error_imdb)
                     m == "torrent" -> stringResource(R.string.torrent_error_torrent)
+                    m == "wifi" -> stringResource(R.string.smart_wifi_message)
                     else -> stringResource(R.string.torrent_error_tmdb)
                 },
                 choices = listOf(stringResource(R.string.ok)),
@@ -511,6 +520,9 @@ private fun TorrentInfoPage(i: TorrentInfo, model: TorrentViewModel) {
             favorite = androidx.compose.runtime.remember(i.title.key, model.favoriteVersion) { model.isFavorite(i.title) },
             onFavorite = { model.toggleFavorite(i.title) },
             watch = watch,
+            // Automatic selection on: films can still open the stream list (episodes: Other source in the player).
+            onChooseStream = if (model.autoSelectEnabled && !isSeries) model::chooseStreamManually else null,
+            chooseStreamLabel = stringResource(R.string.smart_choose_stream),
         ),
     )
 }
@@ -600,7 +612,17 @@ private fun StreamsDialog(o: TorrentOverlay.Streams, model: TorrentViewModel) {
     val holder = remember { FocusRequester() }
     val searchFocus = remember { FocusRequester() }
     var query by remember(o.resumeKey) { mutableStateOf("") }
-    val streams = o.streams
+    val sel = o.selection
+    // Automatic selection on: recommended first, then the rest of the ranking, then what does not fit (with why).
+    val ordered = remember(o.streams, sel) {
+        if (sel == null) o.streams
+        else sel.ranked.map { it.stream } + sel.rejected.filter { it.reason != com.enigmacast.domain.torrent.smart.RejectReason.DUPLICATE }.map { it.stream }
+    }
+    val streams = ordered
+    val detailOf = remember(sel) {
+        sel?.let { r -> (r.ranked.map { it.stream to (it.meta to null) } + r.rejected.map { it.stream to (it.meta to it.reason) }).toMap() }
+    }
+    val recommended = sel?.best?.stream
     val visible = remember(streams, query) { streams?.let { TorrentStreamFilter.filter(it, query) } }
     val showSearch = streams != null && streams.isNotEmpty()
     LaunchedEffect(streams, showSearch) {
@@ -655,8 +677,20 @@ private fun StreamsDialog(o: TorrentOverlay.Streams, model: TorrentViewModel) {
                             },
                     ) { focused ->
                         Column {
-                            Text(StremioStreams.release(s), color = EnigmaColors.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                            Text(streamLine(s), color = if (focused) EnigmaColors.Text else EnigmaColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            val detail = detailOf?.get(s)
+                            Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                if (s === recommended) com.enigmacast.ui.theme.StatusPill(stringResource(R.string.smart_recommended), EnigmaColors.Cyan)
+                                Text(StremioStreams.release(s), color = EnigmaColors.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            }
+                            if (detail == null) {
+                                Text(streamLine(s), color = if (focused) EnigmaColors.Text else EnigmaColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                            } else {
+                                val (meta, reason) = detail
+                                val why = reason?.let { rejectText(it) }
+                                val line = listOfNotNull(streamDetails(meta).ifBlank { null }, if (s.url != null) stringResource(R.string.torrent_direct) else null).joinToString("  ·  ")
+                                Text(line.ifBlank { streamLine(s) }, color = if (focused) EnigmaColors.Text else EnigmaColors.Muted, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                                if (why != null) Text(why, color = EnigmaColors.Danger, fontSize = 12.sp, maxLines = 1)
+                            }
                         }
                     }
                 }
@@ -664,6 +698,31 @@ private fun StreamsDialog(o: TorrentOverlay.Streams, model: TorrentViewModel) {
         }
     }
 }
+/** Stream info in the player: what is known about the active torrent stream and how it was chosen. */
+@Composable
+private fun torrentInfoLines(model: TorrentViewModel): List<String> {
+    val progress by model.sessionProgress().collectAsStateWithLifecycle()
+    val meta = model.activeMeta ?: return emptyList()
+    return buildList {
+        val stream = buildList {
+            meta.resolution?.let { add(SmartStreamLabels.resolution(it)) }
+            meta.videoCodec?.let { add(SmartStreamLabels.codec(it)) }
+            (model.activeHdr ?: meta.hdr.takeIf { it.isNotEmpty() }?.joinToString("/") { SmartStreamLabels.hdr(it) })?.let(::add)
+            meta.sizeBytes?.let { add(TorrentFormat.size(it)) }
+            meta.seeders?.let { add("👤 $it") }
+        }.joinToString(" · ")
+        if (stream.isNotBlank()) add(stringResource(R.string.smart_info_stream, stream))
+        model.activeAudioLanguage?.let { add(stringResource(R.string.smart_info_audio_language, SmartStreamLabels.languageName(it))) }
+        model.activeSubtitleLanguage?.let { add(stringResource(R.string.smart_info_subtitles, SmartStreamLabels.languageName(it))) }
+        if (model.autoSelectEnabled) {
+            add(if (model.activeAuto) stringResource(R.string.smart_info_auto, model.activeAttempt, model.activeMaxAttempts) else stringResource(R.string.smart_info_manual))
+        }
+        if (!meta.direct && progress.downloadBps > 0) add(stringResource(R.string.smart_info_download, TorrentFormat.speed(progress.downloadBps), progress.peers))
+        val ahead = ((model.playerState.bufferedPositionMs - model.playerState.positionMs) / 1000).toInt()
+        if (ahead > 0) add(stringResource(R.string.smart_info_buffer, ahead))
+    }
+}
+
 @Composable
 private fun streamLine(s: TorrentStream): String = buildList {
     if (s.resolution > 0) add(if (s.resolution >= 2160) "4K" else "${s.resolution}p")
@@ -678,7 +737,9 @@ private fun streamLine(s: TorrentStream): String = buildList {
 private fun LoadingPage(o: TorrentOverlay.Loading, model: TorrentViewModel) {
     val progress by model.engine.progress.collectAsStateWithLifecycle()
     val holder = remember { FocusRequester() }
-    LaunchedEffect(Unit) { holder.requestWhenReady() }
+    val cancelFocus = remember { FocusRequester() }
+    val auto = o.auto
+    LaunchedEffect(auto != null) { if (auto != null) cancelFocus.requestWhenReady() else holder.requestWhenReady() }
     BackHandler { model.cancelLoading() }
     Box(Modifier.fillMaxSize().background(Color.Black).focusRequester(holder).focusable(), contentAlignment = Alignment.Center) {
         o.title.backdrop?.let {
@@ -703,6 +764,22 @@ private fun LoadingPage(o: TorrentOverlay.Loading, model: TorrentViewModel) {
                 )
             }
             if (o.subtitle.isNotBlank()) Text(o.subtitle, color = Color.White.copy(alpha = 0.7f), fontSize = 16.sp)
+            if (auto != null) {
+                // Automatic selection: the step, the attempt and the stream being tried; Cancel or pick one yourself.
+                Text(autoStatusText(auto), color = Color.White, fontSize = 20.sp, fontWeight = FontWeight.SemiBold, modifier = Modifier.padding(top = 18.dp))
+                if (auto.maxAttempts > 1 && auto.attempt > 0) Text(stringResource(R.string.smart_attempt, auto.attempt, auto.maxAttempts), color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp)
+                auto.summary?.let { Text(it, color = Color.White.copy(alpha = 0.7f), fontSize = 14.sp) }
+                Row(horizontalArrangement = Arrangement.spacedBy(12.dp), modifier = Modifier.padding(top = 14.dp)) {
+                    com.enigmacast.ui.theme.CompactButton(
+                        stringResource(R.string.cancel), onClick = model::cancelLoading,
+                        modifier = Modifier.focusRequester(cancelFocus).focusProperties { left = FocusRequester.Cancel; up = FocusRequester.Cancel; down = FocusRequester.Cancel },
+                    )
+                    com.enigmacast.ui.theme.CompactButton(
+                        stringResource(R.string.smart_select_manually), onClick = model::autoToManual,
+                        modifier = Modifier.focusProperties { right = FocusRequester.Cancel; up = FocusRequester.Cancel; down = FocusRequester.Cancel },
+                    )
+                }
+            }
         }
         Text(
             TorrentFormat.status(progress, stringResource(R.string.torrent_status_metadata), stringResource(R.string.torrent_status_buffer)),
@@ -780,6 +857,7 @@ private fun TorrentPlayer(model: TorrentViewModel) {
                 audioDelayMs = model.audioDelayMs,
                 subtitleDelayMs = model.subtitleDelayMs,
                 speed = model.playbackSpeed,
+                extraInfo = torrentInfoLines(model),
             ),
             actions = com.enigmacast.ui.player.VodOsdActions(
                 onTogglePause = model::togglePause,
@@ -825,6 +903,15 @@ private fun TorrentPlayer(model: TorrentViewModel) {
         model.subsNotice?.let { res ->
             LaunchedEffect(res) { kotlinx.coroutines.delay(4_000); model.subsNotice = null }
             Text(stringResource(res), color = Color.White, modifier = Modifier.align(Alignment.TopCenter).padding(top = 72.dp).background(Color.Black.copy(alpha = 0.6f)).padding(8.dp))
+        }
+        model.autoBanner?.let { b ->
+            Column(
+                horizontalAlignment = Alignment.CenterHorizontally,
+                modifier = Modifier.align(Alignment.TopCenter).padding(top = 40.dp).background(Color.Black.copy(alpha = 0.7f)).padding(horizontal = 16.dp, vertical = 10.dp),
+            ) {
+                Text(autoStatusText(b), color = Color.White, fontSize = 16.sp)
+                if (b.maxAttempts > 1 && b.attempt > 0) Text(stringResource(R.string.smart_attempt, b.attempt, b.maxAttempts), color = Color.White.copy(alpha = 0.7f), fontSize = 13.sp)
+            }
         }
         model.playError?.let {
             Text(stringResource(R.string.torrent_error_play, it), color = Color.White, modifier = Modifier.align(Alignment.TopCenter).padding(24.dp).background(Color.Black.copy(alpha = 0.6f)).padding(8.dp))

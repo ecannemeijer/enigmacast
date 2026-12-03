@@ -34,6 +34,11 @@ object EnigmaLog {
         Timber.tag("EcAfr").i(message)
     }
 
+    /** Automatic torrent stream selection (always on: `adb logcat -s EcSmartStream`). No links or addon details. */
+    fun smart(message: String) {
+        Timber.tag("EcSmartStream").i(message)
+    }
+
     fun player(message: String) {
         Timber.tag("EnigmaPlayer").i(message)
     }

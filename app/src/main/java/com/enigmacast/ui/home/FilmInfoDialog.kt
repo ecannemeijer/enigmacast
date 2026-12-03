@@ -249,6 +249,7 @@ fun FilmInfoDialog(
                             }
                             vod.onDownload?.let { EnigmaGlassButton(vod.downloadLabel ?: stringResource(R.string.iptv_download), it) }
                             vod.onDownloadSeason?.let { EnigmaGlassButton(stringResource(R.string.iptv_download_season), it) }
+                            vod.onChooseStream?.let { EnigmaGlassButton(vod.chooseStreamLabel.orEmpty(), it) }
                             EnigmaGlassButton(
                                 stringResource(R.string.home_close),
                                 onClose,
@@ -331,6 +332,9 @@ data class VodDetail(
     val onDownload: (() -> Unit)? = null,
     val downloadLabel: String? = null,
     val onDownloadSeason: (() -> Unit)? = null,
+    /** Torrent with automatic stream selection on: open the stream list instead of playing the recommended one. */
+    val onChooseStream: (() -> Unit)? = null,
+    val chooseStreamLabel: String? = null,
 )
 
 /** "More": the whole plot (and tagline) in a small window; Back or OK closes it. */

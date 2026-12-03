@@ -92,6 +92,12 @@ data class TorrentStream(
     val sizeBytes: Long?,
     val resolution: Int,
     val filename: String?,
+    /** behaviorHints.videoSize: the file size as the addon states it (bytes), when it does. */
+    val videoSize: Long? = null,
+    /** behaviorHints.bingeGroup: often the addon's own quality tags ("…|1080p|HDR|…"). */
+    val bingeGroup: String? = null,
+    /** The addon's description text when it sent one besides the title. */
+    val description: String? = null,
 ) {
     val isTorrent get() = infoHash != null
 }
@@ -155,6 +161,9 @@ object StremioStreams {
                 sizeBytes = sizeOf(title),
                 resolution = resolutionOf(text),
                 filename = (hints?.get("filename") as? JsonPrimitive)?.contentOrNull,
+                videoSize = (hints?.get("videoSize") as? JsonPrimitive)?.contentOrNull?.toLongOrNull()?.takeIf { it > 0 },
+                bingeGroup = (hints?.get("bingeGroup") as? JsonPrimitive)?.contentOrNull,
+                description = s("description")?.takeIf { s("title") != null },
             )
         }
     }

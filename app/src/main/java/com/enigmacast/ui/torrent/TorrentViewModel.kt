@@ -59,6 +59,8 @@ data class TorrentInfo(
     val episodesLoading: Boolean = false,
     /** Continue watching: the episode Play starts at (season, episode). */
     val resumeEpisode: Pair<Int, Int>? = null,
+    /** TMDB original_language (ISO 639-1), for "Original language" in automatic stream selection. */
+    val originalLanguage: String? = null,
 )
 
 /** What SubSource is asked for the stream being played. */
@@ -75,12 +77,32 @@ data class TorrentSubtitleTarget(
     fun titles(): List<String> = listOf(title, originalTitle).map { it.trim() }.filter { it.isNotEmpty() }.distinctBy { it.lowercase() }
 }
 
+/** Automatic stream selection on the loading page / player: the step, the attempt and the stream tried. */
+data class AutoProgress(
+    val status: com.enigmacast.domain.torrent.smart.AutoStatus,
+    val attempt: Int = 0,
+    val maxAttempts: Int = 0,
+    val resolution: Int? = null,
+    /** "1080p · HEVC · 2.1 GB · 👤 120" of the candidate, when one is being prepared. */
+    val summary: String? = null,
+)
+
 /** What the Torrent page shows on top of the grid. */
 sealed interface TorrentOverlay {
     data object None : TorrentOverlay
-    data class Streams(val title: TmdbTitle, val subtitle: String, val streams: List<TorrentStream>?, val error: Boolean, val resumeKey: String) : TorrentOverlay
-    /** [logo]: the TMDB title logo (PNG), shown instead of the title text when there is one. */
-    data class Loading(val title: TmdbTitle, val subtitle: String, val logo: String? = null) : TorrentOverlay
+    /** [selection]: the automatic ranking (Settings › Torrent › automatic selection on): recommended first, with details. */
+    data class Streams(
+        val title: TmdbTitle,
+        val subtitle: String,
+        val streams: List<TorrentStream>?,
+        val error: Boolean,
+        val resumeKey: String,
+        val selection: com.enigmacast.domain.torrent.smart.SelectionResult? = null,
+    ) : TorrentOverlay
+    /** [logo]: the TMDB title logo (PNG), shown instead of the title text when there is one. [auto]: automatic selection status. */
+    data class Loading(val title: TmdbTitle, val subtitle: String, val logo: String? = null, val auto: AutoProgress? = null) : TorrentOverlay
+    /** Automatic selection found nothing that plays: Retry, Select manually or Cancel. */
+    data class AutoFailed(val title: TmdbTitle, val subtitle: String, val reason: com.enigmacast.domain.torrent.smart.FailureReason?, val noStreams: Boolean) : TorrentOverlay
     /** Play on a title with a saved place and a remembered stream: resume it, start over, or pick another source. */
     data class ResumeSource(val title: TmdbTitle, val subtitle: String, val atMs: Long, val stream: TorrentStream) : TorrentOverlay
 }
@@ -96,6 +118,8 @@ class TorrentViewModel @Inject constructor(
     private val subtitles: com.enigmacast.data.subsource.SubSourceClient,
     private val library: com.enigmacast.data.torrent.TorrentLibrary,
     private val titleSource: com.enigmacast.data.tmdb.VodTitleSource,
+    private val codecProbe: com.enigmacast.data.torrent.DeviceCodecProbe,
+    private val streamHistory: com.enigmacast.data.torrent.StreamHistoryStore,
 ) : ViewModel() {
     private val language = Locale.getDefault().toLanguageTag()
 
@@ -137,10 +161,17 @@ class TorrentViewModel @Inject constructor(
 
     /** HDMI passthrough setting for the torrent player (off: audio decoded to PCM). */
     @Volatile private var hdmiPassthrough = false
+    /** Settings › Torrent: automatic stream selection and its preferences. */
+    @Volatile private var selection = com.enigmacast.domain.torrent.smart.TorrentSelectionSettings()
 
     init {
         reload(); loadGenres()
-        viewModelScope.launch { settingsRepository.settings.collect { hdmiPassthrough = it.playback.hdmiPassthrough } }
+        viewModelScope.launch {
+            settingsRepository.settings.collect {
+                hdmiPassthrough = it.playback.hdmiPassthrough
+                selection = it.torrentSelection.sanitized()
+            }
+        }
     }
 
     fun selectKind(k: TorrentKind) {
@@ -262,7 +293,7 @@ class TorrentViewModel @Inject constructor(
             val current = info?.takeIf { it.title.key == title.key } ?: return@launch
             // Opened from Library: the row has no year; TMDB fills it in (SubSource and favorites use it).
             val known = current.title.copy(year = current.title.year ?: parsed?.year)
-            info = current.copy(title = known, film = TorrentCards.film(known, parsed), seasons = seasons, loading = false)
+            info = current.copy(title = known, film = TorrentCards.film(known, parsed), seasons = seasons, loading = false, originalLanguage = originalLanguageOf(body))
             val start = current.resumeEpisode?.first?.takeIf { n -> seasons.any { it.number == n } } ?: seasons.firstOrNull()?.number
             start?.let { chooseSeason(it) }
         }
@@ -346,13 +377,32 @@ class TorrentViewModel @Inject constructor(
         searchStreams(i.title, season, episode.number, episode.name)
     }
 
-    private fun searchStreams(title: TmdbTitle, season: Int?, episode: Int?, episodeName: String?) {
+    private fun subtitleFor(season: Int?, episode: Int?, episodeName: String?) =
+        if (season != null) "S$season E$episode" + (episodeName?.let { " · $it" } ?: "") else ""
+
+    private fun prepareSearch(title: TmdbTitle, season: Int?, episode: Int?, episodeName: String?) {
         stepJob?.cancel()
+        cancelAuto()
         streamSeason = season
         streamEpisode = episode
         streamEpisodeName = episodeName
         streamOriginalTitle = info?.takeIf { it.title.key == title.key }?.film?.movie?.originalTitle.orEmpty()
         streamLogo = info?.takeIf { it.title.key == title.key }?.film?.movie?.logoPath?.let { TmdbJson.image(it, "w500") }
+        streamOriginalLanguage = info?.takeIf { it.title.key == title.key }?.originalLanguage
+        streamRuntimeMs = info?.takeIf { it.title.key == title.key && season == null }?.film?.movie?.runtimeMin?.takeIf { it > 0 }?.let { it * 60_000L }
+        seekOnStart = null
+    }
+
+    private fun searchStreams(title: TmdbTitle, season: Int?, episode: Int?, episodeName: String?) {
+        stepJob?.cancel()
+        cancelAuto()
+        streamSeason = season
+        streamEpisode = episode
+        streamEpisodeName = episodeName
+        streamOriginalTitle = info?.takeIf { it.title.key == title.key }?.film?.movie?.originalTitle.orEmpty()
+        streamLogo = info?.takeIf { it.title.key == title.key }?.film?.movie?.logoPath?.let { TmdbJson.image(it, "w500") }
+        streamOriginalLanguage = info?.takeIf { it.title.key == title.key }?.originalLanguage
+        streamRuntimeMs = info?.takeIf { it.title.key == title.key && season == null }?.film?.movie?.runtimeMin?.takeIf { it > 0 }?.let { it * 60_000L }
         val subtitle = if (season != null) "S$season E$episode" + (episodeName?.let { " · $it" } ?: "") else ""
         seekOnStart = null
         // A saved place and the stream it was played with: offer that stream first.
@@ -363,8 +413,30 @@ class TorrentViewModel @Inject constructor(
             overlay = TorrentOverlay.ResumeSource(title, subtitle, saved, remembered)
             return
         }
-        openStreamList(title, season, episode, subtitle)
+        openStreams(title, season, episode, subtitle)
     }
+
+    /** Automatic selection on: the best stream starts by itself; off: the streams list, as before. */
+    private fun openStreams(title: TmdbTitle, season: Int?, episode: Int?, subtitle: String) {
+        if (selection.autoSelect) openAuto(title, season, episode, subtitle) else openStreamList(title, season, episode, subtitle)
+    }
+
+    /** Info page "Choose stream": the streams list even with automatic selection on. */
+    fun chooseStreamManually() {
+        val i = info ?: return
+        if (i.title.kind == TorrentKind.TV) {
+            if (i.loading) return
+            val resume = i.resumeEpisode?.takeIf { it.first == i.season }
+            val (s, e) = resume ?: TorrentTmdb.playTarget(i.seasons, i.season, i.episodes) ?: run { message = "imdb"; return }
+            prepareSearch(i.title, s, e, i.episodes.firstOrNull { it.number == e }?.name)
+            openStreamList(i.title, s, e, subtitleFor(s, e, i.episodes.firstOrNull { it.number == e }?.name))
+        } else {
+            prepareSearch(i.title, null, null, null)
+            openStreamList(i.title, null, null, "")
+        }
+    }
+
+    val autoSelectEnabled: Boolean get() = selection.autoSelect
 
     /** The answer on the resume-source dialog: 0 resume, 1 start over, 2 another source. */
     fun answerResumeSource(choice: Int) {
@@ -398,11 +470,15 @@ class TorrentViewModel @Inject constructor(
         val key = if (season != null) "$imdb:$season:$episode" else imdb
         overlay = TorrentOverlay.Streams(title, subtitle, null, false, key)
         val result = scraper.streams(imdb, season, episode)
-        overlay = TorrentOverlay.Streams(title, subtitle, result.getOrNull(), result.isFailure, key)
+        val streams = result.getOrNull()
+        // Automatic selection on: the list shows the recommended stream first, with its details.
+        val ranking = if (selection.autoSelect && streams != null) rank(title, streams) else null
+        overlay = TorrentOverlay.Streams(title, subtitle, streams, result.isFailure, key, ranking)
     }
 
     fun dismissOverlay() {
         stepJob?.cancel()
+        cancelAuto()
         // Back from the streams returns to the info page (still open underneath).
         overlay = TorrentOverlay.None
     }
@@ -453,6 +529,8 @@ class TorrentViewModel @Inject constructor(
     private var streamSeason: Int? = null
     private var streamEpisode: Int? = null
     private var streamOriginalTitle = ""
+    private var streamOriginalLanguage: String? = null
+    private var streamRuntimeMs: Long? = null
     private var streamEpisodeName: String? = null
     private var streamLogo: String? = null
     /** What is playing, for Continue watching: the title and its episode. */
@@ -471,6 +549,7 @@ class TorrentViewModel @Inject constructor(
     /** OK on a stream: direct (debrid/http) links play at once, torrents go through the loading page. */
     fun chooseStream(stream: TorrentStream) {
         val o = overlay as? TorrentOverlay.Streams ?: return
+        cancelAuto()
         startStream(o.title, o.subtitle, stream, o.streams, o.resumeKey)
     }
 
@@ -501,7 +580,23 @@ class TorrentViewModel @Inject constructor(
      * when that fails, the scraper's list opens instead).
      */
     private fun startStream(title: TmdbTitle, subtitle: String, stream: TorrentStream, streams: List<TorrentStream>?, legacyKey: String) {
-        val o = TorrentOverlay.Streams(title, subtitle, streams, false, legacyKey)
+        val o = TorrentOverlay.Streams(title, subtitle, streams, false, legacyKey, (overlay as? TorrentOverlay.Streams)?.selection)
+        // Settings › Torrent › Wi-Fi only: no torrent on mobile data (direct links still play).
+        if (selection.wifiOnly && stream.url == null && !codecProbe.unmeteredNetwork()) {
+            overlay = o
+            message = "wifi"
+            return
+        }
+        activeMeta = com.enigmacast.domain.torrent.smart.StreamMetadataParser.parse(stream, streamRuntimeMs)
+        activeAuto = false
+        activeAttempt = 0
+        val rememberKey = setPlaying(title, subtitle, stream, o.resumeKey)
+        startPrepared(o, stream, rememberKey)
+    }
+
+    /** What plays now: title, OSD texts, resume and SubSource targets. Returns the key the stream is remembered under. */
+    private fun setPlaying(title: TmdbTitle, subtitle: String, stream: TorrentStream, legacyKey: String): String? {
+        val o = TorrentOverlay.Streams(title, subtitle, null, false, legacyKey)
         playingTitle = title
         playingStream = stream
         playingSubtitle = subtitle
@@ -520,6 +615,10 @@ class TorrentViewModel @Inject constructor(
             episode = streamEpisode,
             fileName = stream.filename ?: stream.title.lineSequence().firstOrNull()?.takeIf { it.isNotBlank() },
         )
+        return rememberKey
+    }
+
+    private fun startPrepared(o: TorrentOverlay.Streams, stream: TorrentStream, rememberKey: String?) {
         val url = stream.url
         if (url != null) {
             overlay = TorrentOverlay.None
@@ -548,9 +647,9 @@ class TorrentViewModel @Inject constructor(
                         overlay = TorrentOverlay.Streams(o.title, o.subtitle, o.streams, false, o.resumeKey)
                         message = "engine:${it.abi}"
                     } else if (o.streams == null) {
-                        // The remembered stream is gone: the scraper's list, still resuming at the saved place.
+                        // The remembered stream is gone: the scraper's list (or the automatic choice), still resuming at the saved place.
                         rememberKey?.let { k -> lastStreams.edit().remove(k).apply() }
-                        openStreamList(o.title, streamSeason, streamEpisode, o.subtitle)
+                        openStreams(o.title, streamSeason, streamEpisode, o.subtitle)
                     } else {
                         overlay = o
                         message = "torrent"
@@ -564,6 +663,7 @@ class TorrentViewModel @Inject constructor(
 
     /** Back on the loading page: cancels and removes the torrent. */
     fun cancelLoading() {
+        cancelAuto()
         loadJob?.cancel()
         // The next episode's streams may still be looked up.
         stepJob?.cancel()
@@ -608,6 +708,9 @@ class TorrentViewModel @Inject constructor(
                             Player.STATE_ENDED -> if (advancing) "BUFFERING" else "ENDED"; else -> "IDLE"
                         })
                         if (state == Player.STATE_READY) offerResume()
+                        if (state == Player.STATE_BUFFERING && playerState.playbackState == "BUFFERING" && autoRun != null) {
+                            EnigmaLog.smart("smart buffering at ${p.currentPosition / 1000}s")
+                        }
                     }
                     override fun onIsPlayingChanged(isPlaying: Boolean) { playerState = playerState.copy(playing = isPlaying) }
                     override fun onVideoSizeChanged(size: androidx.media3.common.VideoSize) {
@@ -626,7 +729,7 @@ class TorrentViewModel @Inject constructor(
                             autoTextDone = true
                             if (!applySeriesSubtitles(p)) {
                                 val waitForFile = seriesPref?.let { it.mode == com.enigmacast.domain.player.LiveSubtitles.Mode.ON } == true && !seriesPrefApplied
-                                if (!waitForFile) selectFirstTextTrack(p) else applySeriesExternal()
+                                if (!waitForFile) { if (!selectAutoTextTrack(p)) selectFirstTextTrack(p) } else applySeriesExternal()
                             }
                         }
                         publishTracks(p)
@@ -650,6 +753,11 @@ class TorrentViewModel @Inject constructor(
                         // Broken off in the last seconds: the episode ended.
                         if (com.enigmacast.domain.player.UpNext.errorIsEnd(playerState.durationMs, playerState.positionMs) && advanceAtEnd()) {
                             playerState = playerState.copy(playbackState = "BUFFERING")
+                            return
+                        }
+                        // Automatic selection: another stream instead of an error on a black screen.
+                        if (autoRun != null) {
+                            autoFail(playerFailure(error))
                             return
                         }
                         playError = error.errorCodeName
@@ -676,6 +784,7 @@ class TorrentViewModel @Inject constructor(
         owner.register(PlaybackOwner.Owner.TORRENT) { stopPlayback() }
         owner.claim(PlaybackOwner.Owner.TORRENT)
         playError = null
+        manualAudioDone = false
         resumeOffered = false
         autoTextDone = false
         nextDismissed = false
@@ -695,16 +804,20 @@ class TorrentViewModel @Inject constructor(
             if (playing != title || mediaUrl != url) return@launch
             player().apply {
                 // The screen may have created the player before the setting was read.
-                val preferred = com.enigmacast.ui.xtream.preferredTextLanguages(settingsRepository.current().iptvSubtitleLanguages)
+                val sel = selection
+                // Settings › Torrent › automatic subtitles: its two languages first.
+                val preferred = (if (sel.autoSelect && sel.autoSubtitles) listOfNotNull(sel.subtitlePrimary.code, sel.subtitleSecondary.code) else emptyList()) +
+                    com.enigmacast.ui.xtream.preferredTextLanguages(settingsRepository.current().iptvSubtitleLanguages)
                 trackSelectionParameters = trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                     .clearOverridesOfType(C.TRACK_TYPE_TEXT)
                     .setPreferredTextLanguages(*preferred.toTypedArray())
                     .setSelectUndeterminedTextLanguage(true)
                     .build()
-                seriesPref = seriesKey?.let { settingsRepository.current().seriesSubtitles[it] }
+                seriesPref = seriesKey?.takeIf { !sel.autoSelect || sel.rememberSubtitles }?.let { settingsRepository.current().seriesSubtitles[it] }
                 seriesPrefApplied = false
-                subtitlesHidden = seriesPref?.let { it.mode == com.enigmacast.domain.player.LiveSubtitles.Mode.OFF } ?: !playbackSubtitles
+                val onByDefault = if (sel.autoSelect && sel.autoSubtitles) sel.subtitlesOnByDefault else playbackSubtitles
+                subtitlesHidden = seriesPref?.let { it.mode == com.enigmacast.domain.player.LiveSubtitles.Mode.OFF } ?: !onByDefault
                 seriesPref?.takeIf { it.mode == com.enigmacast.domain.player.LiveSubtitles.Mode.ON && it.language.isNotBlank() }?.let { pref ->
                     trackSelectionParameters = trackSelectionParameters.buildUpon()
                         .setPreferredTextLanguages(*(listOf(pref.language) + preferred).distinct().toTypedArray()).build()
@@ -732,6 +845,7 @@ class TorrentViewModel @Inject constructor(
                 val buffered = bufferedMs(position, duration, p.bufferedPosition)
                 if (player !== p) break
                 playerState = playerState.copy(positionMs = position, durationMs = duration, bufferedPositionMs = buffered)
+                autoTick(p)
                 // Stuck with nothing playable and not loading (the read-ahead full of one track):
                 // reload at the position, which empties the buffer. A read waiting for pieces is
                 // still loading and is left alone.
@@ -962,6 +1076,7 @@ class TorrentViewModel @Inject constructor(
     /** An episode: off, or the language/kind chosen, for every later episode of the series (and a resume). */
     private fun rememberSeriesSubtitles(p: ExoPlayer, id: String?) {
         val key = seriesKey ?: return
+        if (selection.autoSelect && !selection.rememberSubtitles) return
         val choice = when {
             id == null -> com.enigmacast.domain.player.LiveSubtitles.OFF
             id.startsWith(EXTERNAL_PREFIX) -> {
@@ -1128,6 +1243,18 @@ class TorrentViewModel @Inject constructor(
         }
         val merged = menu.copy(subtitles = embedded + extra, subtitlesOn = embedded.any { it.selected } || extra.any { it.selected })
         tracks = merged
+        activeAudioLanguage = p.audioFormat?.language
+        activeSubtitleLanguage = p.currentTracks.groups.firstOrNull { it.type == C.TRACK_TYPE_TEXT && it.isSelected }
+            ?.let { g -> (0 until g.length).firstOrNull { g.isTrackSelected(it) }?.let { g.getTrackFormat(it).language } }
+            ?.takeIf { !subtitlesHidden }
+        activeHdr = p.videoFormat?.let { f ->
+            when {
+                f.sampleMimeType == androidx.media3.common.MimeTypes.VIDEO_DOLBY_VISION -> "Dolby Vision"
+                f.colorInfo?.colorTransfer == C.COLOR_TRANSFER_ST2084 -> "HDR10"
+                f.colorInfo?.colorTransfer == C.COLOR_TRANSFER_HLG -> "HLG"
+                else -> null
+            }
+        }
         playerState = playerState.copy(
             videoCodec = p.videoFormat?.sampleMimeType.orEmpty(),
             audioCodec = p.audioFormat?.sampleMimeType.orEmpty(),
@@ -1187,6 +1314,8 @@ class TorrentViewModel @Inject constructor(
 
     /** Back/stop/end: the position is kept, the player released and the torrent removed with its files. */
     fun stopPlayback() {
+        // Leaving playback stops any automatic retry at once.
+        cancelAuto()
         // Back on the grid, focus on the card that was played (or Library/Home, where it was started).
         if (playing != null) {
             val origin = returnOrigin
@@ -1265,6 +1394,7 @@ class TorrentViewModel @Inject constructor(
             val streams = result.getOrNull()
             val pick = streams?.let { com.enigmacast.domain.torrent.NextStream.pick(previous, it) }
             if (pick == null) {
+                if (selection.autoSelect && selection.autoPlay && streams != null) { runAuto(title, fullSubtitle, key, streams); return@launch }
                 overlay = TorrentOverlay.Streams(title, fullSubtitle, streams, result.isFailure, key)
                 return@launch
             }
@@ -1276,6 +1406,7 @@ class TorrentViewModel @Inject constructor(
     /** OSD globe: the streams of what plays; the one picked continues at the current place. */
     fun chooseOtherSource() {
         val title = playingTitle ?: return
+        cancelAuto()
         val at = player?.currentPosition ?: 0L
         releasePlayback()
         seekOnStart = at.takeIf { it >= ResumePolicy.MIN_RESUME_MS }
@@ -1316,10 +1447,455 @@ class TorrentViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        cancelAuto()
         loadJob?.cancel()
         if (playing != null || overlay is TorrentOverlay.Loading) stopPlayback()
         owner.unregister(PlaybackOwner.Owner.TORRENT)
     }
+
+    // ---- Automatic stream selection (Settings › Torrent) ----
+
+    /** One automatic run for a title/episode: its streams, the ranking and the failover plan. */
+    private class AutoRun(
+        val title: TmdbTitle,
+        val subtitle: String,
+        val key: String,
+        val streams: List<TorrentStream>,
+        val selection: com.enigmacast.domain.torrent.smart.SelectionResult,
+        val plan: com.enigmacast.domain.torrent.smart.FailoverPlan,
+        val settings: com.enigmacast.domain.torrent.smart.TorrentSelectionSettings,
+    ) {
+        var current: com.enigmacast.domain.torrent.smart.RankedStream? = null
+        var chosenAt = 0L
+        var deadline: com.enigmacast.domain.torrent.smart.StartupDeadline? = null
+        var ready = false
+        var audioChecked = false
+        val buffering = com.enigmacast.domain.torrent.smart.BufferingMonitor(settings.bufferingTimeoutSec * 1000L)
+    }
+
+    private var autoRun: AutoRun? = null
+    private var manualAudioDone = false
+    private var autoJob: Job? = null
+    /** The last automatic run's input, for Retry / Select manually on the failure dialog. */
+    private var lastAuto: Triple<TmdbTitle, String, List<TorrentStream>?>? = null
+    private var lastAutoKey = ""
+
+    /** Status over the player while automatic selection starts or switches a stream; null when quiet. */
+    var autoBanner by mutableStateOf<AutoProgress?>(null)
+        private set
+
+    // What the player info shows about the active stream (only what is known).
+    var activeMeta by mutableStateOf<com.enigmacast.domain.torrent.smart.StreamMetadata?>(null)
+        private set
+    var activeAuto by mutableStateOf(false)
+        private set
+    var activeAttempt by mutableIntStateOf(0)
+        private set
+    var activeMaxAttempts by mutableIntStateOf(0)
+        private set
+    var activeAudioLanguage by mutableStateOf<String?>(null)
+        private set
+    var activeSubtitleLanguage by mutableStateOf<String?>(null)
+        private set
+    var activeHdr by mutableStateOf<String?>(null)
+        private set
+
+    private fun originalLanguageOf(body: String?): String? =
+        body?.let { Regex("\"original_language\"\\s*:\\s*\"([a-zA-Z-]{2,8})\"").find(it)?.groupValues?.get(1) }
+            ?.let(com.enigmacast.domain.torrent.smart.LanguageCodes::normalize)
+
+    /** Device, history and exclusions for the ranking (MediaCodecList and preferences: off the main thread). */
+    private suspend fun selectionContext(title: TmdbTitle): com.enigmacast.domain.torrent.smart.SelectionContext = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+        val history = streamHistory.current()
+        val now = System.currentTimeMillis()
+        val remembered = resumeRowFor(title)
+            .let { row -> lastStreams.getString(LastStream.key(row.kind, row.id), null)?.let(LastStream::decode) }
+            ?.let(com.enigmacast.domain.torrent.smart.SmartStreamSelector::keyOf)
+        com.enigmacast.domain.torrent.smart.SelectionContext(
+            device = codecProbe.capabilities(),
+            season = streamSeason,
+            episode = streamEpisode,
+            runtimeMs = streamRuntimeMs,
+            originalLanguage = streamOriginalLanguage,
+            history = com.enigmacast.domain.torrent.smart.StreamHistory.records(history),
+            excluded = if (selection.excludeFailed) com.enigmacast.domain.torrent.smart.StreamHistory.excluded(history, now) else emptySet(),
+            remembered = remembered.takeIf { selection.rememberSuccessful },
+            torrentsAllowed = !selection.wifiOnly || codecProbe.unmeteredNetwork(),
+        )
+    }
+
+    /** The ranking of [streams] for [title] (logged: counts, decisions, rejections). */
+    private suspend fun rank(title: TmdbTitle, streams: List<TorrentStream>): com.enigmacast.domain.torrent.smart.SelectionResult {
+        val ctx = selectionContext(title)
+        val s = selection
+        val result = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+            com.enigmacast.domain.torrent.smart.SmartStreamSelector.select(streams, s, ctx)
+        }
+        EnigmaLog.smart(com.enigmacast.domain.torrent.smart.SmartStreamLog.summary(result) + ", mode ${s.priority}, original ${ctx.originalLanguage ?: "?"}")
+        result.ranked.take(5).forEachIndexed { i, c -> EnigmaLog.smart(com.enigmacast.domain.torrent.smart.SmartStreamLog.candidate(i + 1, c)) }
+        result.rejected.filter { it.reason != com.enigmacast.domain.torrent.smart.RejectReason.DUPLICATE }.take(20)
+            .forEach { EnigmaLog.smart(com.enigmacast.domain.torrent.smart.SmartStreamLog.rejected(it)) }
+        return result
+    }
+
+    private fun codecLabel(c: com.enigmacast.domain.torrent.smart.VideoCodec) = SmartStreamLabels.codec(c)
+    private fun hdrLabel(h: com.enigmacast.domain.torrent.smart.HdrFormat) = SmartStreamLabels.hdr(h)
+
+    private fun summaryOf(c: com.enigmacast.domain.torrent.smart.RankedStream?): String? = c?.let { r ->
+        val m = r.meta
+        buildList {
+            m.resolution?.let { add(if (it >= 2160) "4K" else "${it}p") }
+            m.videoCodec?.let { add(codecLabel(it)) }
+            if (m.hdr.isNotEmpty()) add(m.hdr.joinToString("/") { hdrLabel(it) })
+            m.sizeBytes?.let { add(TorrentFormat.size(it)) }
+            m.seeders?.let { add("👤 $it") }
+        }.joinToString("  ·  ").ifBlank { null }
+    }
+
+    /** Automatic selection: fetch the streams, rank them, start the best (the loading page shows each step). */
+    private fun openAuto(title: TmdbTitle, season: Int?, episode: Int?, subtitle: String) {
+        stepJob?.cancel()
+        cancelAuto()
+        overlay = TorrentOverlay.Loading(title, subtitle, streamLogo, AutoProgress(com.enigmacast.domain.torrent.smart.AutoStatus.SEARCHING))
+        stepJob = viewModelScope.launch {
+            val imdb = TorrentTmdb.parseImdb(tmdb.externalIds(title.kind == TorrentKind.TV, title.id))
+            if (overlay !is TorrentOverlay.Loading) return@launch
+            if (imdb == null) { overlay = TorrentOverlay.None; message = "imdb"; return@launch }
+            val key = if (season != null) "$imdb:$season:$episode" else imdb
+            val t0 = android.os.SystemClock.elapsedRealtime()
+            val result = scraper.streams(imdb, season, episode)
+            if (overlay !is TorrentOverlay.Loading) return@launch
+            val streams = result.getOrNull()
+            EnigmaLog.smart("smart: retrieved ${streams?.size ?: 0} streams in ${android.os.SystemClock.elapsedRealtime() - t0} ms${if (result.isFailure) " (request failed)" else ""}")
+            lastAuto = Triple(title, subtitle, streams)
+            lastAutoKey = key
+            if (streams == null) { overlay = TorrentOverlay.AutoFailed(title, subtitle, null, noStreams = true); return@launch }
+            runAuto(title, subtitle, key, streams)
+        }
+    }
+
+    private suspend fun runAuto(title: TmdbTitle, subtitle: String, key: String, streams: List<TorrentStream>) {
+        lastAuto = Triple(title, subtitle, streams)
+        lastAutoKey = key
+        val s = selection
+        overlay = TorrentOverlay.Loading(title, subtitle, streamLogo, AutoProgress(com.enigmacast.domain.torrent.smart.AutoStatus.ANALYZING))
+        val ranking = rank(title, streams)
+        if (overlay !is TorrentOverlay.Loading) return
+        overlay = TorrentOverlay.Loading(title, subtitle, streamLogo, AutoProgress(com.enigmacast.domain.torrent.smart.AutoStatus.SELECTING))
+        if (ranking.ranked.isEmpty()) {
+            EnigmaLog.smart("smart: no suitable stream")
+            overlay = TorrentOverlay.AutoFailed(title, subtitle, null, noStreams = true)
+            return
+        }
+        if (!s.autoPlay) {
+            // Automatic playback off: the list opens with the recommended stream on top.
+            overlay = TorrentOverlay.Streams(title, subtitle, streams, false, key, ranking)
+            return
+        }
+        val run = AutoRun(title, subtitle, key, streams, ranking, com.enigmacast.domain.torrent.smart.FailoverPlan(ranking.ranked, s.maxAttempts), s)
+        autoRun = run
+        prepareAndPlay(run, retrying = false)
+    }
+
+    private inner class EngineStarter(private val resumeAt: Long, private val savedDuration: Long) : com.enigmacast.domain.torrent.smart.CandidateStarter {
+        override suspend fun prepare(candidate: com.enigmacast.domain.torrent.smart.RankedStream): String {
+            candidate.stream.url?.let { return it }
+            TorrentStreamingService.start(context)
+            return engine.open(candidate.stream, resumeAt, savedDuration)
+        }
+
+        override fun release(candidate: com.enigmacast.domain.torrent.smart.RankedStream) {
+            if (candidate.stream.url == null) {
+                engine.stop()
+                EnigmaLog.smart("smart: torrent session ${candidate.key.take(12)} stopped and removed")
+            }
+        }
+
+        override fun classify(error: Throwable): com.enigmacast.domain.torrent.smart.FailureReason = when {
+            error is com.enigmacast.torrent.TorrentUnavailableException -> com.enigmacast.domain.torrent.smart.FailureReason.ENGINE_MISSING
+            error.message?.contains("buffer timeout") == true -> com.enigmacast.domain.torrent.smart.FailureReason.STARTUP_TIMEOUT
+            listOf("no metadata", "no info hash", "torrent not added").any { error.message?.contains(it) == true } ->
+                com.enigmacast.domain.torrent.smart.FailureReason.FILE_UNAVAILABLE
+            else -> com.enigmacast.domain.torrent.smart.FailureReason.ENGINE_ERROR
+        }
+    }
+
+    /** Prepares the next candidate of [run] and plays it; out of candidates: the failure dialog. */
+    private suspend fun prepareAndPlay(run: AutoRun, retrying: Boolean) {
+        val resumeAt = seekOnStart?.takeIf { it >= ResumePolicy.MIN_RESUME_MS } ?: 0L
+        val row = resumeRowFor(run.title)
+        val savedDuration = library.resume(row.kind, row.id)?.durationMs ?: 0L
+        val preparer = com.enigmacast.domain.torrent.smart.AutoPreparer(
+            scope = viewModelScope,
+            starter = EngineStarter(resumeAt, savedDuration),
+            timeoutMs = run.settings.startupTimeoutSec * 1000L,
+            clock = { android.os.SystemClock.elapsedRealtime() },
+            onStatus = { status, c, attempt ->
+                if (autoRun === run) {
+                    overlay = TorrentOverlay.Loading(run.title, run.subtitle, streamLogo, AutoProgress(status, attempt, run.plan.maxAttempts, c?.meta?.resolution, summaryOf(c)))
+                    if (c != null && (status == com.enigmacast.domain.torrent.smart.AutoStatus.PREPARING || status == com.enigmacast.domain.torrent.smart.AutoStatus.TRYING_ALTERNATIVE)) {
+                        EnigmaLog.smart("smart: attempt $attempt/${run.plan.maxAttempts} ${c.key.take(12)} ${c.meta.resolution ?: "?"}p (${c.reasons.joinToString(",") { it.name.lowercase() }})")
+                    }
+                }
+            },
+            onLog = { EnigmaLog.smart("smart: $it") },
+        )
+        when (val outcome = preparer.prepareNext(run.plan, retrying)) {
+            is com.enigmacast.domain.torrent.smart.PrepareOutcome.Ready -> {
+                if (autoRun !== run) { preparerRelease(outcome.candidate); return }
+                val c = outcome.candidate
+                EnigmaLog.smart("smart: ${c.key.take(12)} ready for the player after ${outcome.startupMs} ms")
+                run.current = c
+                run.chosenAt = android.os.SystemClock.elapsedRealtime() - outcome.startupMs
+                run.ready = false
+                run.audioChecked = false
+                run.buffering.reset()
+                run.deadline = com.enigmacast.domain.torrent.smart.StartupDeadline(run.settings.startupTimeoutSec * 1000L, android.os.SystemClock.elapsedRealtime())
+                activeMeta = c.meta
+                activeAuto = true
+                activeAttempt = run.plan.attempts
+                activeMaxAttempts = run.plan.maxAttempts
+                val rememberKey = setPlaying(run.title, run.subtitle, c.stream, run.key)
+                if (run.settings.rememberSuccessful && c.stream.url == null) {
+                    rememberKey?.let { k -> LastStream.encode(c.stream)?.let { v -> lastStreams.edit().putString(k, v).apply() } }
+                }
+                autoBanner = AutoProgress(com.enigmacast.domain.torrent.smart.AutoStatus.PREPARING, run.plan.attempts, run.plan.maxAttempts, c.meta.resolution, summaryOf(c))
+                overlay = TorrentOverlay.None
+                play(outcome.address, run.title.title)
+            }
+            is com.enigmacast.domain.torrent.smart.PrepareOutcome.Exhausted -> {
+                if (autoRun !== run) return
+                EnigmaLog.smart("smart: gave up after ${run.plan.attempts} attempts (${outcome.reason ?: "no candidate"})")
+                autoRun = null
+                TorrentStreamingService.stop(context)
+                if (outcome.reason == com.enigmacast.domain.torrent.smart.FailureReason.ENGINE_MISSING) {
+                    overlay = TorrentOverlay.Streams(run.title, run.subtitle, run.streams, false, run.key, run.selection)
+                    message = "engine:${com.enigmacast.torrent.TorrentNative.processAbi(context)}"
+                } else {
+                    overlay = TorrentOverlay.AutoFailed(run.title, run.subtitle, outcome.reason, noStreams = false)
+                }
+            }
+        }
+    }
+
+    private fun preparerRelease(c: com.enigmacast.domain.torrent.smart.RankedStream) {
+        if (c.stream.url == null) engine.stop()
+    }
+
+    /** Every half second while an automatic run plays: startup timeout, the track checks, persistent buffering. */
+    private fun autoTick(p: ExoPlayer) {
+        val run = autoRun ?: run {
+            // A stream picked by hand with automatic selection on: still the preferred audio track.
+            if (!manualAudioDone && selection.autoSelect && p.playbackState == Player.STATE_READY) {
+                manualAudioDone = true
+                applyPreferredAudio(p, selection, enforce = false)
+            }
+            return
+        }
+        val now = android.os.SystemClock.elapsedRealtime()
+        if (!run.ready) {
+            if (p.playbackState == Player.STATE_READY) {
+                run.ready = true
+                onAutoReady(run, p, now)
+            } else if (run.deadline?.expired(now) == true && resumeAsk == null) {
+                autoFail(com.enigmacast.domain.torrent.smart.FailureReason.STARTUP_TIMEOUT)
+            }
+            return
+        }
+        if (!run.audioChecked) { checkAutoTracks(run, p); return }
+        if (!run.settings.switchOnBuffering) return
+        val buffering = p.playbackState == Player.STATE_BUFFERING && p.playWhenReady && resumeAsk == null
+        if (run.buffering.update(buffering, now)) {
+            autoFail(com.enigmacast.domain.torrent.smart.FailureReason.PERSISTENT_BUFFERING)
+            return
+        }
+        val banner = autoBanner
+        if (buffering && banner == null) autoBanner = AutoProgress(com.enigmacast.domain.torrent.smart.AutoStatus.BUFFERING, run.plan.attempts, run.plan.maxAttempts)
+        else if (!buffering && banner?.status == com.enigmacast.domain.torrent.smart.AutoStatus.BUFFERING) autoBanner = null
+    }
+
+    private fun onAutoReady(run: AutoRun, p: ExoPlayer, now: Long) {
+        val c = run.current ?: return
+        val startup = now - run.chosenAt
+        EnigmaLog.smart("smart: playback started after $startup ms (${p.videoSize.width}x${p.videoSize.height}, video ${p.videoFormat?.sampleMimeType ?: "?"}, audio ${p.audioFormat?.sampleMimeType ?: "?"})")
+        val bps = engine.progress.value.downloadBps.toLong().takeIf { it > 0 }
+        viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+            streamHistory.update { com.enigmacast.domain.torrent.smart.StreamHistory.success(it, c.key, startup, bps, System.currentTimeMillis()) }
+        }
+        autoBanner = AutoProgress(com.enigmacast.domain.torrent.smart.AutoStatus.CHECKING_AUDIO, run.plan.attempts, run.plan.maxAttempts)
+    }
+
+    /** After prepare: is the video/audio decodable, and is the audio in a wanted language? Then the preferred track. */
+    private fun checkAutoTracks(run: AutoRun, p: ExoPlayer) {
+        run.audioChecked = true
+        val groups = p.currentTracks.groups
+        val video = groups.filter { it.type == C.TRACK_TYPE_VIDEO }
+        if (video.isNotEmpty() && video.none { it.isSupported }) {
+            EnigmaLog.smart("smart: no decodable video track")
+            autoFail(com.enigmacast.domain.torrent.smart.FailureReason.CODEC_UNSUPPORTED); return
+        }
+        val audio = groups.filter { it.type == C.TRACK_TYPE_AUDIO }
+        if (audio.isNotEmpty() && audio.none { it.isSupported }) {
+            EnigmaLog.smart("smart: no decodable audio track")
+            autoFail(com.enigmacast.domain.torrent.smart.FailureReason.CODEC_UNSUPPORTED); return
+        }
+        applyPreferredAudio(p, run.settings, enforce = true)?.let { autoFail(it); return }
+        autoBanner = null
+    }
+
+    /**
+     * The audio tracks the file really has (not the release name): selects the preferred one.
+     * Returns LANGUAGE_UNAVAILABLE when strict matching rules them all out and [enforce] is set.
+     */
+    private fun applyPreferredAudio(p: ExoPlayer, s: com.enigmacast.domain.torrent.smart.TorrentSelectionSettings, enforce: Boolean): com.enigmacast.domain.torrent.smart.FailureReason? {
+        val entries = p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
+            .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g to it } }
+        if (entries.isEmpty()) return null
+        val languages = entries.map { (g, i) -> g.getTrackFormat(i).language }
+        val verdict = com.enigmacast.domain.torrent.smart.AudioLanguageCheck.verify(languages, s, streamOriginalLanguage)
+        EnigmaLog.smart("smart: audio tracks ${languages.joinToString { it ?: "und" }} -> ${verdict.match}${if (verdict.match.fallback) " (language fallback)" else ""}")
+        if (verdict.strictFailure && enforce) return com.enigmacast.domain.torrent.smart.FailureReason.LANGUAGE_UNAVAILABLE
+        val pick = verdict.pick ?: return null
+        if (!s.autoAudioTrack) return null
+        val (group, index) = entries[pick]
+        if (group.isTrackSelected(index)) return null
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, index)).build()
+        return null
+    }
+
+    /** Settings › Torrent › automatic subtitles: the preferred embedded track (or none with "forced only" and no forced track). */
+    private fun selectAutoTextTrack(p: ExoPlayer): Boolean {
+        val s = selection
+        if (!s.autoSelect || !s.autoSubtitles) return false
+        if (!com.enigmacast.playback.SubtitleSafety.canSwitchEmbedded(p.isCurrentMediaItemSeekable, p.currentPosition)) return true
+        val entries = p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_TEXT }
+            .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) && g.getTrackFormat(it).id?.startsWith(EXTERNAL_PREFIX) != true }.map { g to it } }
+        val infos = entries.map { (g, i) -> g.getTrackFormat(i).let { f -> com.enigmacast.domain.torrent.smart.TextTrackInfo(f.language, f.selectionFlags and C.SELECTION_FLAG_FORCED != 0) } }
+        val pick = com.enigmacast.domain.torrent.smart.SubtitlePicker.choose(infos, s)
+        EnigmaLog.smart("smart: subtitles ${infos.joinToString { (it.language ?: "und") + if (it.forced) "(forced)" else "" }} -> ${pick?.let { infos[it].language } ?: "none"}")
+        if (pick == null) return s.forcedSubtitlesOnly
+        val (group, index) = entries[pick]
+        holdAutoText = true
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
+            .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, index)).build()
+        holdAutoText = false
+        return true
+    }
+
+    private fun playerFailure(error: PlaybackException): com.enigmacast.domain.torrent.smart.FailureReason = when (error.errorCode) {
+        PlaybackException.ERROR_CODE_DECODER_INIT_FAILED, PlaybackException.ERROR_CODE_DECODER_QUERY_FAILED,
+        PlaybackException.ERROR_CODE_DECODING_FAILED, PlaybackException.ERROR_CODE_DECODING_FORMAT_EXCEEDS_CAPABILITIES,
+        PlaybackException.ERROR_CODE_DECODING_FORMAT_UNSUPPORTED, PlaybackException.ERROR_CODE_AUDIO_TRACK_INIT_FAILED,
+        -> com.enigmacast.domain.torrent.smart.FailureReason.CODEC_UNSUPPORTED
+        PlaybackException.ERROR_CODE_IO_FILE_NOT_FOUND, PlaybackException.ERROR_CODE_IO_BAD_HTTP_STATUS,
+        PlaybackException.ERROR_CODE_PARSING_CONTAINER_UNSUPPORTED, PlaybackException.ERROR_CODE_PARSING_CONTAINER_MALFORMED,
+        -> com.enigmacast.domain.torrent.smart.FailureReason.FILE_UNAVAILABLE
+        else -> if (error.errorCode in 2000..2999) com.enigmacast.domain.torrent.smart.FailureReason.ENGINE_ERROR
+        else com.enigmacast.domain.torrent.smart.FailureReason.PLAYER_ERROR
+    }
+
+    /** The playing candidate failed: stop it (session and player), remember it, and try the next one at the same place. */
+    private fun autoFail(reason: com.enigmacast.domain.torrent.smart.FailureReason) {
+        val run = autoRun ?: return
+        // Out of the player callback first (releasing the player inside its own listener is unsafe).
+        viewModelScope.launch {
+            kotlinx.coroutines.yield()
+            if (autoRun !== run) return@launch
+            val c = run.current
+            val at = player?.currentPosition ?: 0L
+            EnigmaLog.smart("smart: failover $reason on ${c?.key?.take(12) ?: "?"} at ${at / 1000}s, attempt ${run.plan.attempts}/${run.plan.maxAttempts}")
+            val exclude = run.settings.excludeFailed
+            c?.let { failed ->
+                kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    streamHistory.update { com.enigmacast.domain.torrent.smart.StreamHistory.failure(it, failed.key, System.currentTimeMillis(), exclude) }
+                }
+            }
+            if (autoRun !== run) return@launch
+            val more = run.plan.fail(reason)
+            val keepAt = if (run.ready) at.takeIf { it >= ResumePolicy.MIN_RESUME_MS } else seekOnStart
+            // The failed session goes completely: player, torrent and its files.
+            releasePlayback()
+            autoBanner = null
+            if (!more) {
+                autoRun = null
+                EnigmaLog.smart("smart: no more candidates after $reason")
+                overlay = TorrentOverlay.AutoFailed(run.title, run.subtitle, reason, noStreams = false)
+                return@launch
+            }
+            seekOnStart = keepAt
+            overlay = TorrentOverlay.Loading(run.title, run.subtitle, streamLogo, AutoProgress(com.enigmacast.domain.torrent.smart.AutoStatus.TRYING_ALTERNATIVE, run.plan.attempts, run.plan.maxAttempts))
+            autoJob?.cancel()
+            autoJob = viewModelScope.launch { prepareAndPlay(run, retrying = true) }
+        }
+    }
+
+    /** Stops any automatic run: no retry after a cancel or leaving playback. */
+    private fun cancelAuto() {
+        val run = autoRun
+        autoRun = null
+        run?.plan?.cancel()
+        autoJob?.cancel()
+        autoJob = null
+        autoBanner = null
+        if (run != null) EnigmaLog.smart("smart: run cancelled after ${run.plan.attempts} attempt(s)")
+    }
+
+    /** The failure dialog: 0 Retry, 1 Select stream manually, 2 Cancel. */
+    fun answerAutoFailed(choice: Int) {
+        val o = overlay as? TorrentOverlay.AutoFailed ?: return
+        val last = lastAuto?.takeIf { it.first.key == o.title.key }
+        when (choice) {
+            0 -> {
+                val streams = last?.third
+                if (streams == null) { openAuto(o.title, streamSeason, streamEpisode, o.subtitle); return }
+                // A fresh chance for the streams that failed in this title's last run.
+                viewModelScope.launch(kotlinx.coroutines.Dispatchers.IO) {
+                    val keys = streams.map(com.enigmacast.domain.torrent.smart.SmartStreamSelector::keyOf)
+                    streamHistory.update { com.enigmacast.domain.torrent.smart.StreamHistory.clearExclusions(it, keys) }
+                }.invokeOnCompletion {
+                    viewModelScope.launch {
+                        if (overlay !is TorrentOverlay.AutoFailed) return@launch
+                        overlay = TorrentOverlay.Loading(o.title, o.subtitle, streamLogo, AutoProgress(com.enigmacast.domain.torrent.smart.AutoStatus.ANALYZING))
+                        stepJob?.cancel()
+                        stepJob = viewModelScope.launch { runAuto(o.title, o.subtitle, lastAutoKey, streams) }
+                    }
+                }
+            }
+            1 -> {
+                val streams = last?.third
+                if (streams == null) { openStreamList(o.title, streamSeason, streamEpisode, o.subtitle); return }
+                overlay = TorrentOverlay.Streams(o.title, o.subtitle, streams, false, lastAutoKey, null)
+                stepJob?.cancel()
+                stepJob = viewModelScope.launch {
+                    val ranking = rank(o.title, streams)
+                    (overlay as? TorrentOverlay.Streams)?.takeIf { it.title.key == o.title.key }?.let { overlay = it.copy(selection = ranking) }
+                }
+            }
+            else -> overlay = TorrentOverlay.None
+        }
+    }
+
+    /** Loading page "Select manually" during automatic selection: stop it and open the list. */
+    fun autoToManual() {
+        val o = overlay as? TorrentOverlay.Loading ?: return
+        val streams = lastAuto?.takeIf { it.first.key == o.title.key }?.third
+        cancelAuto()
+        stepJob?.cancel()
+        loadJob?.cancel()
+        engine.stop()
+        TorrentStreamingService.stop(context)
+        if (streams == null) { openStreamList(o.title, streamSeason, streamEpisode, o.subtitle); return }
+        overlay = TorrentOverlay.Streams(o.title, o.subtitle, streams, false, lastAutoKey, null)
+        stepJob = viewModelScope.launch {
+            val ranking = rank(o.title, streams)
+            (overlay as? TorrentOverlay.Streams)?.takeIf { it.title.key == o.title.key }?.let { overlay = it.copy(selection = ranking) }
+        }
+    }
+
+    /** Download speed, peers and buffer of the torrent session (null for a direct link). */
+    fun sessionProgress(): kotlinx.coroutines.flow.StateFlow<com.enigmacast.torrent.TorrentProgress> = engine.progress
 
     // Last in the class: these collectors run at once and use the state declared above.
     init {

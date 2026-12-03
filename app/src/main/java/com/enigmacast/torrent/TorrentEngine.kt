@@ -283,11 +283,16 @@ class TorrentEngine @Inject constructor(@ApplicationContext private val context:
                     gate.forEach { if (!f.has(it) && h.havePiece(it)) f.mark(it) }
                     done = gate.all(f::has)
                 }
-                val st = h.status()
-                _progress.value = TorrentProgress(
-                    TorrentStage.BUFFERING, StreamWindow.startupProgress(st.totalPayloadDownload(), gateBytes, done),
-                    st.downloadRate(), st.numPeers(), st.numSeeds(),
-                )
+                // jlibtorrent can hand back no status while the handle settles: skip this update, fail only on a dead handle.
+                val st: com.frostwire.jlibtorrent.TorrentStatus? = runCatching { h.status() }.getOrNull()
+                if (st != null) {
+                    _progress.value = TorrentProgress(
+                        TorrentStage.BUFFERING, StreamWindow.startupProgress(st.totalPayloadDownload(), gateBytes, done),
+                        st.downloadRate(), st.numPeers(), st.numSeeds(),
+                    )
+                } else if (!h.isValid) {
+                    throw IOException("torrent handle no longer valid")
+                }
                 if (done) break
                 if (now - started > BUFFER_TIMEOUT_MS) throw IOException("buffer timeout")
                 synchronized(pieceSignal) { pieceSignal.wait(GATE_POLL_MS) }
@@ -298,7 +303,8 @@ class TorrentEngine @Inject constructor(@ApplicationContext private val context:
         } catch (e: Throwable) {
             // Back on the loading page stops the torrent under this loop: a cancellation, not a failure.
             val cancelled = e is CancellationException || file?.closed == true || coroutineContext[kotlinx.coroutines.Job]?.isActive == false
-            if (file == null || active === file) stopActive()
+            // Only this call's own file: a timed-out open that returns late must not stop the next one.
+            if (file != null && active === file) stopActive()
             if (file == null) cleanup(null, work)
             when {
                 cancelled -> throw (e as? CancellationException ?: CancellationException("stopped").also { it.initCause(e) })

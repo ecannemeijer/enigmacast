@@ -165,6 +165,8 @@ data class VodOsdModel(
     val sleepEndsAtMs: Long = 0L,
     /** The title sits in the top-left block ([VodTitleOverlay]) instead of above the controls. */
     val titleOnTop: Boolean = false,
+    /** Extra lines for Stream info (Torrent: the active stream, how it was chosen, download); only what is known. */
+    val extraInfo: List<String> = emptyList(),
 )
 
 private enum class VodMenu { SUBTITLES, AUDIO, VIDEO, SETTINGS, SPEED, SUBTITLE_DELAY, SUBTITLE_STYLE, AUDIO_DELAY, SLEEP, SOURCES }
@@ -602,7 +604,7 @@ private fun VodMenuPopup(
         VodMenu.SOURCES -> {
             title = stringResource(if (actions.onSources != null) R.string.osd_sources else R.string.quick_stream_info)
             items = listOfNotNull(actions.onSources?.let { s -> MenuItem(stringResource(R.string.osd_other_source), onSelect = pick(s)) })
-            info = streamInfo(model.player)
+            info = streamInfo(model.player) + model.extraInfo
         }
     }
     Popup(popupPositionProvider = anchor, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
