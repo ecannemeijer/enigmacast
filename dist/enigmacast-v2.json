@@ -1,8 +1,8 @@
 {
-  "versionCode": 147,
-  "versionName": "1.0.9",
+  "versionCode": 148,
+  "versionName": "1.0.10",
   "apkUrl": "https://github.com/ecannemeijer/enigmacast/releases/latest/download/enigmacast.apk",
-  "notes": "Movie, series and source cards now clearly grow when selected, including in Fast mode. The series page keeps its top part visible while you browse episodes and shows details of the selected episode, with episode artwork when your provider has it. Adding an IPTV provider in setup now shows what it is doing, with progress.",
+  "notes": "Torrent movies and series can now start automatically with the best available stream. EnigmaCast chooses based on picture quality, what this TV can play, language, file size and how readily the stream is available. If a stream does not start or stops working, it tries the next best one. You can still choose a stream yourself, and the player shows information about the stream that is playing. You can turn this on and change the preferences in Settings under Torrent.",
   "companion": {
     "versionCode": 121,
     "versionName": "1.0.0",
