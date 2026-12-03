@@ -169,7 +169,7 @@ fun streamDetails(m: StreamMetadata): String {
         m.videoCodec?.let { add(SmartStreamLabels.codec(it) + if (m.tenBit) " 10-bit" else "") }
         if (m.hdr.isNotEmpty()) add(m.hdr.joinToString("/") { SmartStreamLabels.hdr(it) })
         val langs = m.audioLanguages.distinctBy { it.code }
-        if (langs.isNotEmpty()) add("🔊 " + langs.joinToString("/") { it.code.uppercase(Locale.ROOT) + if (it.source == LanguageSource.INDICATOR) "?" else "" })
+        if (langs.isNotEmpty()) add("🔊 " + langs.joinToString("/") { it.code.uppercase(Locale.ROOT) + if (it.source != LanguageSource.STRUCTURED) "?" else "" })
         if (m.multiAudio) add(multi)
         subsLabel?.let(::add)
         m.sizeBytes?.let { add(TorrentFormat.size(it)) }

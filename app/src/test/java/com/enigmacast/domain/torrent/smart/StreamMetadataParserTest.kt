@@ -34,7 +34,7 @@ class StreamMetadataParserTest {
     fun audioLanguagesFromWordsAndFlagsAreIndicatorsOnly() {
         val m = StreamMetadataParser.parse(stream("Film.2022.1080p.WEB-DL.ITA.ENG.x264\n🇳🇱"))
         assertEquals(listOf("it", "en", "nl"), m.audioLanguages.map { it.code })
-        assertTrue(m.audioLanguages.all { it.source == LanguageSource.INDICATOR })
+        assertEquals(listOf(LanguageSource.INDICATOR, LanguageSource.INDICATOR, LanguageSource.FLAG), m.audioLanguages.map { it.source })
     }
 
     @Test
@@ -109,5 +109,42 @@ class StreamMetadataParserTest {
         assertEquals("Only.Description.720p", list[1].title)
         assertNull(list[1].description)
         assertNull(list[1].videoSize)
+    }
+
+    @Test
+    fun recognisesCommonItalianAudioMarkers() {
+        val cases = listOf(
+            "Film.2026.1080p.ITA-ENG.MULTI.WEBRip.x265",
+            "Film.2026.1080p.ITA.ENG.x264",
+            "Film.2026.1080p H264 iTA EnG AC3",
+            "Film.Nella.Balena.2026.iTALiAN.WEBRiP.x264",
+            "Film.2026.1080p.ITALIANO.WEB-DL.x264",
+            "Film.2026.1080p.WEB-DL\n🇬🇧 / 🇮🇹",
+        )
+        for (title in cases) {
+            val m = StreamMetadataParser.parse(stream(title))
+            assertTrue("expected Italian audio in $title, got ${m.audioLanguages}", "it" in m.audioLanguages.map { it.code })
+        }
+        val dual = StreamMetadataParser.parse(stream("Film.2026.1080p.ITA-ENG.MULTI.x264"))
+        assertEquals(listOf("it", "en"), dual.audioLanguages.map { it.code })
+        assertTrue(dual.multiAudio)
+        val flagged = StreamMetadataParser.parse(stream("Film.2026.1080p.WEB-DL\n🇬🇧 / 🇮🇹"))
+        assertEquals(setOf("en", "it"), flagged.audioLanguages.map { it.code }.toSet())
+        assertTrue(flagged.audioLanguages.all { it.source == LanguageSource.FLAG })
+    }
+
+    @Test
+    fun catalogFlagListsAreNotTreatedAsAudio() {
+        val catalog = StreamMetadataParser.parse(
+            stream("Film 2026 1080p AMZN WEB-DL DDP5.1 H264\n🇬🇧 / 🇯🇵 / 🇮🇹 / 🇵🇹 / 🇪🇸 / 🇫🇷 / 🇩🇪 / 🇳🇱 / 🇵🇱 / 🇩🇰 / 🇸🇪 / 🇳🇴"),
+        )
+        assertFalse("it" in catalog.audioLanguages.map { it.code })
+        assertTrue("it" in catalog.subtitleLanguages.map { it.code })
+        // Word markers still confirm Italian when a long flag row is also present.
+        val named = StreamMetadataParser.parse(
+            stream("Film.2026.1080p.ITA-ENG.MULTI.x264\n🇬🇧 / 🇯🇵 / 🇮🇹 / 🇫🇷 / 🇩🇪"),
+        )
+        assertTrue("it" in named.audioLanguages.filter { it.source != LanguageSource.FLAG }.map { it.code })
+        assertEquals(LanguageSource.INDICATOR, named.audioLanguages.first { it.code == "it" }.source)
     }
 }

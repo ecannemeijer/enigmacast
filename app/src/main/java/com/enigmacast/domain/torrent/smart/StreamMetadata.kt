@@ -9,7 +9,7 @@ enum class HdrFormat { HDR10, HDR10_PLUS, HLG, DOLBY_VISION }
 enum class SourceQuality(val rank: Int) { REMUX(6), BLURAY(5), WEB_DL(4), WEBRIP(3), HDTV(2), DVD(1), CAM(0) }
 
 /** Where a language came from: the addon's own fields, or a tag/flag in a title or file name. */
-enum class LanguageSource { STRUCTURED, INDICATOR }
+enum class LanguageSource { STRUCTURED, INDICATOR, FLAG }
 
 data class LanguageHint(val code: String, val source: LanguageSource)
 
@@ -82,7 +82,7 @@ object StreamMetadataParser {
     /** Release-name words for audio languages. Two-letter codes only where they are not ordinary words. */
     private val words = mapOf(
         "ENG" to "en", "ENGLISH" to "en", "DUTCH" to "nl", "NLD" to "nl", "NL" to "nl", "FLEMISH" to "nl", "VLAAMS" to "nl",
-        "ITA" to "it", "ITALIAN" to "it", "GER" to "de", "GERMAN" to "de", "DEU" to "de",
+        "ITA" to "it", "ITALIAN" to "it", "ITALIANO" to "it", "ITALIANA" to "it", "GER" to "de", "GERMAN" to "de", "DEU" to "de",
         "FRE" to "fr", "FRA" to "fr", "FRENCH" to "fr", "TRUEFRENCH" to "fr", "VFF" to "fr", "VFQ" to "fr", "VFI" to "fr",
         "SPA" to "es", "SPANISH" to "es", "ESP" to "es", "CASTELLANO" to "es", "LATINO" to "es",
         "POR" to "pt", "PORTUGUESE" to "pt", "PTBR" to "pt", "POL" to "pl", "POLISH" to "pl", "PL" to "pl",
@@ -160,8 +160,23 @@ object StreamMetadataParser {
             val nearSub = tokens.getOrNull(i + 1) in subWords || tokens.getOrNull(i - 1) in subWords
             if (!nearSub) audioLangs += lang
         }
-        flags.forEach { (flag, code) -> if (text.contains(flag)) audioLangs += code }
+        val flagLangs = LinkedHashSet<String>()
+        flags.forEach { (flag, code) -> if (text.contains(flag)) flagLangs += code }
         val multi = set.any { it in multiWords } || text.contains("🌐")
+        // Word tokens (ITA, iTALiAN) are audio indicators. Flag emoji rows are not all
+        // audio: a long catalogue (🇬🇧 / 🇯🇵 / 🇮🇹 / …) is almost always subtitles.
+        // A short row (🇬🇧 / 🇮🇹) may be audio, but stays an unconfirmed FLAG hint.
+        val audioHints = ArrayList<LanguageHint>()
+        audioLangs.forEach { audioHints += LanguageHint(it, LanguageSource.INDICATOR) }
+        if (flagLangs.size >= 5) {
+            flagLangs.forEach { if (it !in audioLangs) subLangs += it }
+        } else {
+            flagLangs.forEach { code ->
+                if (code !in audioLangs && audioHints.none { it.code == code }) {
+                    audioHints += LanguageHint(code, LanguageSource.FLAG)
+                }
+            }
+        }
 
         val seeders = seedRe.find(text)?.groupValues?.get(1)?.toIntOrNull()
             ?: stream.seeders
@@ -183,7 +198,7 @@ object StreamMetadataParser {
             audioCodecs = audio,
             hdr = hdr,
             source = source,
-            audioLanguages = audioLangs.map { LanguageHint(it, LanguageSource.INDICATOR) },
+            audioLanguages = audioHints,
             multiAudio = multi,
             subtitleLanguages = subLangs.map { LanguageHint(it, LanguageSource.INDICATOR) },
             seeders = seeders,

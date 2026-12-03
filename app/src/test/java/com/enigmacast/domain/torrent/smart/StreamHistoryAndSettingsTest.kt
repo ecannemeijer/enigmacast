@@ -88,6 +88,12 @@ class StreamHistoryAndSettingsTest {
     fun languageCodes() {
         assertEquals("nl", LanguageCodes.normalize("dut")); assertEquals("nl", LanguageCodes.normalize("nld"))
         assertEquals("de", LanguageCodes.normalize("ger")); assertEquals("en", LanguageCodes.normalize("en-US"))
+        assertEquals("it", LanguageCodes.normalize("ita")); assertEquals("it", LanguageCodes.normalize("IT"))
+        assertEquals("it", LanguageCodes.normalize("Italian")); assertEquals("it", LanguageCodes.normalize("italiano"))
+        assertEquals("it", LanguageCodes.normalize("it-IT"))
         assertEquals(null, LanguageCodes.normalize("und")); assertEquals(null, LanguageCodes.normalize("mul")); assertEquals(null, LanguageCodes.normalize(""))
+        assertEquals(listOf("it", "ita", "en", "eng"), LanguageCodes.playerTags("it", "en").toList())
+        assertEquals(listOf("it", "ita"), LanguageCodes.playerTags("ita", "Italian").toList())
+        assertTrue(LanguageCodes.playerTags(null, "und").isEmpty())
     }
 }

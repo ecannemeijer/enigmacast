@@ -195,6 +195,20 @@ class SmartPlaybackTest {
         assertEquals(AudioVerdict(null, LanguageMatch.UNKNOWN, false), AudioLanguageCheck.verify(listOf(null, "und"), s.copy(strictLanguage = true), null))
         // Original language from TMDB.
         assertEquals(0, AudioLanguageCheck.verify(listOf("ita", "eng"), TorrentSelectionSettings(), "it").pick)
+        val italian = TorrentSelectionSettings(audioPrimary = StreamLanguage.ITALIAN, audioSecondary = StreamLanguage.ENGLISH)
+        assertEquals(AudioVerdict(1, LanguageMatch.PRIMARY, false), AudioLanguageCheck.verify(listOf("eng", "ita"), italian, null))
+        assertEquals(AudioVerdict(0, LanguageMatch.PRIMARY, false), AudioLanguageCheck.verify(listOf("it-IT", "en"), italian, null))
+        assertEquals(AudioVerdict(1, LanguageMatch.PRIMARY, false), AudioLanguageCheck.verify(listOf("en", "Italian"), italian, null))
+        assertEquals(AudioVerdict(0, LanguageMatch.SECONDARY, false), AudioLanguageCheck.verify(listOf("eng"), italian, null))
+        val onlyEng = AudioLanguageCheck.verify(listOf("eng"), italian, null)
+        assertFalse(AudioLanguageCheck.shouldFailOver(onlyEng, enforce = false, claimed = LanguageMatch.PRIMARY))
+        assertTrue(AudioLanguageCheck.shouldFailOver(onlyEng, enforce = true, claimed = LanguageMatch.PRIMARY))
+        assertTrue(AudioLanguageCheck.shouldFailOver(onlyEng, enforce = true, claimed = LanguageMatch.PRIMARY_PROBABLE))
+        assertFalse(AudioLanguageCheck.shouldFailOver(onlyEng, enforce = true, claimed = LanguageMatch.UNKNOWN))
+        val und = AudioLanguageCheck.verify(listOf(null, "und"), italian, null)
+        assertFalse(AudioLanguageCheck.shouldFailOver(und, enforce = true, claimed = LanguageMatch.PRIMARY))
+        val hasIt = AudioLanguageCheck.verify(listOf("eng", "ita"), italian, null)
+        assertFalse(AudioLanguageCheck.shouldFailOver(hasIt, enforce = true, claimed = LanguageMatch.PRIMARY))
     }
 
     @Test

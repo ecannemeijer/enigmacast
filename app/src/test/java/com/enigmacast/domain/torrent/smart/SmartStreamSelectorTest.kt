@@ -62,6 +62,23 @@ class SmartStreamSelectorTest {
     }
 
     @Test
+    fun languageFirstKeepsItalianAbovePreferredHeight() {
+        val s = defaults.copy(audioPrimary = StreamLanguage.ITALIAN, allowHigherResolution = false)
+        // Use HEVC 4K so a probed device that decodes HEVC at 2160 still accepts it.
+        val itaUhd = stream("Film.2020.2160p.ITA.x265", seeders = 20)
+        val engFhd = stream("Film.2020.1080p.ENG.x264", seeders = 90)
+        val r = pick(listOf(engFhd, itaUhd), s, SelectionContext(device = Fixtures.probedDevice))
+        assertEquals(itaUhd, r.best?.stream)
+        assertEquals(LanguageMatch.PRIMARY, r.best?.language)
+        // Resolution first, or "allow higher" off without language-first: the 4K stream is dropped.
+        assertEquals(engFhd, pick(listOf(engFhd, itaUhd), s.copy(languageBeforeResolution = false), SelectionContext(device = Fixtures.probedDevice)).best?.stream)
+        // An untagged 4K stream is still ruled out (not a confirmed primary language).
+        val bareUhd = stream("Film.2020.2160p.WEB.x265", seeders = 90)
+        assertEquals(engFhd, pick(listOf(engFhd, bareUhd), s, SelectionContext(device = Fixtures.probedDevice)).best?.stream)
+        assertTrue(pick(listOf(engFhd, bareUhd), s, SelectionContext(device = Fixtures.probedDevice)).rejected.any { it.stream == bareUhd && it.reason == RejectReason.RESOLUTION_NOT_ALLOWED })
+    }
+
+    @Test
     fun secondaryLanguageAndOriginal() {
         val s = defaults.copy(audioPrimary = StreamLanguage.DUTCH, audioSecondary = StreamLanguage.ENGLISH)
         val eng = stream("Film.2020.1080p.ENG.x264")
@@ -215,5 +232,31 @@ class SmartStreamSelectorTest {
         val r = pick(emptyList())
         assertNull(r.best)
         assertEquals(0, r.total)
+    }
+
+    @Test
+    fun catalogFlagsDoNotBeatNamedItalian() {
+        val s = defaults.copy(audioPrimary = StreamLanguage.ITALIAN, audioSecondary = StreamLanguage.ENGLISH)
+        val amazon = stream(
+            "Film 2026 1080p AMZN WEB-DL DDP5.1 H264\n🇬🇧 / 🇯🇵 / 🇮🇹 / 🇵🇹 / 🇪🇸 / 🇫🇷 / 🇩🇪 / 🇳🇱 / 🇵🇱 / 🇩🇰 / 🇸🇪 / 🇳🇴",
+            seeders = 957,
+        )
+        val italian = stream("Film (2026) 1080p H264 iTA EnG AC3 Sub iTA EnG", seeders = 752)
+        val r = pick(listOf(amazon, italian), s)
+        assertEquals(italian, r.best?.stream)
+        assertEquals(LanguageMatch.PRIMARY, r.best?.language)
+        assertEquals(LanguageMatch.UNKNOWN, r.ranked.first { it.stream == amazon }.language)
+    }
+
+    @Test
+    fun shortFlagsAreUnconfirmedAndRememberedEnglishDoesNotBeatItalian() {
+        val s = defaults.copy(audioPrimary = StreamLanguage.ITALIAN, audioSecondary = StreamLanguage.ENGLISH)
+        val flagged = stream("Film.2026.1080p.WEB-DL\n🇬🇧 / 🇮🇹", seeders = 10)
+        assertEquals(LanguageMatch.PRIMARY_PROBABLE, pick(listOf(flagged), s).best?.language)
+        val eng = stream("Film.2026.1080p.ENG.x264", seeders = 900)
+        val ita = stream("Film.2026.1080p.ITA.x264", seeders = 20)
+        val remembered = pick(listOf(eng, ita), s, SelectionContext(remembered = SmartStreamSelector.keyOf(eng)))
+        assertEquals(ita, remembered.best?.stream)
+        assertEquals(LanguageMatch.PRIMARY, remembered.best?.language)
     }
 }

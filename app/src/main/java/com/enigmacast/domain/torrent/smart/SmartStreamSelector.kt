@@ -141,9 +141,17 @@ object SmartStreamSelector {
             if (meta.resolution != null && meta.resolution > device.maxHeightFor(meta.videoCodec)) { reject(RejectReason.RESOLUTION_UNSUPPORTED); continue }
             val maxBytes = s.maxFileSize.bytes
             if (maxBytes != null && meta.sizeBytes != null && meta.sizeBytes > maxBytes) { reject(RejectReason.TOO_LARGE); continue }
-            val tier = resolutionTier(meta.resolution, preferred, s) ?: run { reject(RejectReason.RESOLUTION_NOT_ALLOWED); null } ?: continue
             val language = languageMatch(meta, primary, primaryCode, secondary, secondaryCode)
             if (language == LanguageMatch.OTHER && (!s.allowOtherLanguages || s.strictLanguage)) { reject(RejectReason.LANGUAGE); continue }
+            val tier = resolutionTier(meta.resolution, preferred, s) ?: run {
+                // Language first: a confirmed primary-language stream (e.g. 4K Italian) still
+                // beats a preferred-height stream in the wrong language when "allow higher" is off.
+                if (s.languageBeforeResolution && language == LanguageMatch.PRIMARY) {
+                    resolutionTier(meta.resolution, preferred, s.copy(allowLowerResolution = true, allowHigherResolution = true))
+                } else {
+                    reject(RejectReason.RESOLUTION_NOT_ALLOWED); null
+                }
+            } ?: continue
             val min = s.minSeeders.count
             val below = min > 0 && !meta.direct && meta.seeders != null && meta.seeders < min
             if (below && !s.allowBelowMinSeeders) { reject(RejectReason.BELOW_MIN_SEEDERS); continue }
@@ -164,9 +172,14 @@ object SmartStreamSelector {
             ranked += index to RankedStream(stream, meta, key, score, speed, quality, language, tier, below, reasons)
         }
 
-        val comparator = compareByDescending<Pair<Int, RankedStream>> { it.second.reasons.contains(PickReason.REMEMBERED) }
+        // Language first: a remembered English stream must not beat a confirmed Italian one
+        // after the user has set a preferred audio language.
+        val comparator = compareByDescending<Pair<Int, RankedStream>> {
+                if (!s.languageBeforeResolution) it.second.reasons.contains(PickReason.REMEMBERED) else false
+            }
             .thenBy { it.second.belowMinSeeders }
             .thenBy { if (s.languageBeforeResolution) it.second.language.tier else resolutionKey(it.second, s) }
+            .thenByDescending { if (s.languageBeforeResolution) it.second.reasons.contains(PickReason.REMEMBERED) else false }
             .thenBy { if (s.languageBeforeResolution) resolutionKey(it.second, s) else it.second.language.tier }
             .thenByDescending { it.second.score }
             .thenBy { it.first }
@@ -196,17 +209,21 @@ object SmartStreamSelector {
 
     internal fun languageMatch(meta: StreamMetadata, primary: StreamLanguage, primaryCode: String?, secondary: StreamLanguage, secondaryCode: String?): LanguageMatch {
         if (primary == StreamLanguage.ANY) return LanguageMatch.PRIMARY
-        val audio = meta.audioLanguages.map { it.code }
-        if (primaryCode != null && primaryCode in audio) return LanguageMatch.PRIMARY
-        if (secondaryCode != null && secondaryCode in audio) return LanguageMatch.SECONDARY
+        val confirmed = meta.audioLanguages.filter { it.source != LanguageSource.FLAG }.map { it.code }
+        val flagged = meta.audioLanguages.filter { it.source == LanguageSource.FLAG }.map { it.code }
+        if (primaryCode != null && primaryCode in confirmed) return LanguageMatch.PRIMARY
+        if (secondaryCode != null && secondaryCode in confirmed) return LanguageMatch.SECONDARY
+        // Flag emoji only: recognised, not confirmed (those lists are often subtitles).
+        if (primaryCode != null && primaryCode in flagged) return LanguageMatch.PRIMARY_PROBABLE
         // Several tracks, which ones is not stated: never counted as the preferred language.
         if (meta.multiAudio) return LanguageMatch.MULTI_UNCONFIRMED
-        if (audio.isEmpty()) {
+        if (confirmed.isEmpty() && flagged.isEmpty()) {
             // Untagged releases are usually in the original language, but that is not confirmed.
             if (primary == StreamLanguage.ORIGINAL) return LanguageMatch.PRIMARY_PROBABLE
             if (secondary == StreamLanguage.ORIGINAL) return LanguageMatch.SECONDARY
             return LanguageMatch.UNKNOWN
         }
+        if (secondaryCode != null && secondaryCode in flagged) return LanguageMatch.SECONDARY
         if (secondary == StreamLanguage.ANY) return LanguageMatch.SECONDARY
         // Original language unknown (no TMDB data): the tags cannot be judged.
         if (primary == StreamLanguage.ORIGINAL && primaryCode == null) return LanguageMatch.UNKNOWN

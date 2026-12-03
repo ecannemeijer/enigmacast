@@ -121,10 +121,41 @@ object LanguageCodes {
         "ukr" to "uk", "ron" to "ro", "rum" to "ro",
     )
 
-    /** "eng", "en-US", "EN" -> "en"; "und", blank or null -> null (unknown). */
+    /** English / native names some players put on a track instead of a code. */
+    private val names = mapOf(
+        "english" to "en", "italian" to "it", "italiano" to "it", "italiana" to "it",
+        "dutch" to "nl", "nederlands" to "nl", "flemish" to "nl",
+        "german" to "de", "deutsch" to "de", "french" to "fr", "francais" to "fr",
+        "spanish" to "es", "espanol" to "es", "portuguese" to "pt", "polish" to "pl",
+        "turkish" to "tr", "russian" to "ru",
+    )
+    /** ISO 639-1 -> 639-2/T, for ExoPlayer preferred-language matching. */
+    private val iso3Of = mapOf(
+        "en" to "eng", "nl" to "nld", "it" to "ita", "de" to "deu", "fr" to "fra",
+        "es" to "spa", "pt" to "por", "pl" to "pol", "tr" to "tur", "ru" to "rus",
+        "ja" to "jpn", "ko" to "kor", "zh" to "zho", "hi" to "hin", "ar" to "ara",
+        "sv" to "swe", "da" to "dan", "no" to "nor", "fi" to "fin", "cs" to "ces",
+        "hu" to "hun", "el" to "ell", "he" to "heb", "uk" to "ukr", "ro" to "ron",
+    )
+
+    /** "eng", "en-US", "EN", "Italian" -> "en" / "it"; "und", blank or null -> null (unknown). */
     fun normalize(code: String?): String? {
         val c = code?.trim()?.lowercase()?.substringBefore('-')?.substringBefore('_')?.takeIf { it.isNotEmpty() } ?: return null
         if (c == "und" || c == "mul" || c == "zxx" || c == "mis") return null
-        return iso3[c] ?: c.takeIf { it.length == 2 }
+        return names[c] ?: iso3[c] ?: c.takeIf { it.length == 2 }
+    }
+
+    /**
+     * Languages to pass to ExoPlayer (setPreferredAudioLanguages): the ISO 639-1 code and
+     * the 639-2 form ("it", "ita"), in [codes] priority order (primary then secondary).
+     */
+    fun playerTags(vararg codes: String?): Array<String> {
+        val out = LinkedHashSet<String>()
+        for (raw in codes) {
+            val n = normalize(raw) ?: continue
+            out += n
+            iso3Of[n]?.let { out += it }
+        }
+        return out.toTypedArray()
     }
 }

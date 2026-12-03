@@ -808,11 +808,16 @@ class TorrentViewModel @Inject constructor(
                 // Settings › Torrent › automatic subtitles: its two languages first.
                 val preferred = (if (sel.autoSelect && sel.autoSubtitles) listOfNotNull(sel.subtitlePrimary.code, sel.subtitleSecondary.code) else emptyList()) +
                     com.enigmacast.ui.xtream.preferredTextLanguages(settingsRepository.current().iptvSubtitleLanguages)
+                val audioTags = com.enigmacast.domain.torrent.smart.LanguageCodes.playerTags(
+                    sel.audioPrimary.resolve(streamOriginalLanguage),
+                    sel.audioSecondary.resolve(streamOriginalLanguage),
+                )
                 trackSelectionParameters = trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                     .clearOverridesOfType(C.TRACK_TYPE_TEXT)
                     .setPreferredTextLanguages(*preferred.toTypedArray())
                     .setSelectUndeterminedTextLanguage(true)
+                    .apply { if (audioTags.isNotEmpty()) setPreferredAudioLanguages(*audioTags) }
                     .build()
                 seriesPref = seriesKey?.takeIf { !sel.autoSelect || sel.rememberSubtitles }?.let { settingsRepository.current().seriesSubtitles[it] }
                 seriesPrefApplied = false
@@ -1739,7 +1744,7 @@ class TorrentViewModel @Inject constructor(
             EnigmaLog.smart("smart: no decodable audio track")
             autoFail(com.enigmacast.domain.torrent.smart.FailureReason.CODEC_UNSUPPORTED); return
         }
-        applyPreferredAudio(p, run.settings, enforce = true)?.let { autoFail(it); return }
+        applyPreferredAudio(p, run.settings, enforce = true, claimed = run.current?.language)?.let { autoFail(it); return }
         autoBanner = null
     }
 
@@ -1747,20 +1752,29 @@ class TorrentViewModel @Inject constructor(
      * The audio tracks the file really has (not the release name): selects the preferred one.
      * Returns LANGUAGE_UNAVAILABLE when strict matching rules them all out and [enforce] is set.
      */
-    private fun applyPreferredAudio(p: ExoPlayer, s: com.enigmacast.domain.torrent.smart.TorrentSelectionSettings, enforce: Boolean): com.enigmacast.domain.torrent.smart.FailureReason? {
+    private fun applyPreferredAudio(p: ExoPlayer, s: com.enigmacast.domain.torrent.smart.TorrentSelectionSettings, enforce: Boolean, claimed: com.enigmacast.domain.torrent.smart.LanguageMatch? = null): com.enigmacast.domain.torrent.smart.FailureReason? {
         val entries = p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
             .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g to it } }
         if (entries.isEmpty()) return null
         val languages = entries.map { (g, i) -> g.getTrackFormat(i).language }
         val verdict = com.enigmacast.domain.torrent.smart.AudioLanguageCheck.verify(languages, s, streamOriginalLanguage)
         EnigmaLog.smart("smart: audio tracks ${languages.joinToString { it ?: "und" }} -> ${verdict.match}${if (verdict.match.fallback) " (language fallback)" else ""}")
-        if (verdict.strictFailure && enforce) return com.enigmacast.domain.torrent.smart.FailureReason.LANGUAGE_UNAVAILABLE
-        val pick = verdict.pick ?: return null
+        if (com.enigmacast.domain.torrent.smart.AudioLanguageCheck.shouldFailOver(verdict, enforce, claimed)) return com.enigmacast.domain.torrent.smart.FailureReason.LANGUAGE_UNAVAILABLE
+        val audioTags = com.enigmacast.domain.torrent.smart.LanguageCodes.playerTags(
+            s.audioPrimary.resolve(streamOriginalLanguage),
+            s.audioSecondary.resolve(streamOriginalLanguage),
+        )
         if (!s.autoAudioTrack) return null
-        val (group, index) = entries[pick]
-        if (group.isTrackSelected(index)) return null
-        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
-            .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, index)).build()
+        val pick = verdict.pick
+        val builder = p.trackSelectionParameters.buildUpon()
+            .apply { if (audioTags.isNotEmpty()) setPreferredAudioLanguages(*audioTags) }
+        if (pick != null) {
+            val (group, index) = entries[pick]
+            if (!group.isTrackSelected(index)) {
+                builder.setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, index))
+            }
+        }
+        p.trackSelectionParameters = builder.build()
         return null
     }
 

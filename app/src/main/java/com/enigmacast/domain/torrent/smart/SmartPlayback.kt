@@ -197,6 +197,18 @@ object AudioLanguageCheck {
         val strict = s.strictLanguage || !s.allowOtherLanguages
         return AudioVerdict(null, LanguageMatch.OTHER, strict)
     }
+
+    /**
+     * After prepare: fail this candidate and try the next one when strict matching
+     * requires it, or when the release was ranked as the preferred language but the
+     * file itself only has another language (a catalogue flag list, for example).
+     */
+    fun shouldFailOver(verdict: AudioVerdict, enforce: Boolean, claimed: LanguageMatch?): Boolean {
+        if (!enforce) return false
+        if (verdict.strictFailure) return true
+        val believedPrimary = claimed == LanguageMatch.PRIMARY || claimed == LanguageMatch.PRIMARY_PROBABLE
+        return believedPrimary && verdict.match != LanguageMatch.PRIMARY && verdict.match != LanguageMatch.UNKNOWN
+    }
 }
 
 /** One embedded text track as the player lists it. */
