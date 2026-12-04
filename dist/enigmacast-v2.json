@@ -1,8 +1,8 @@
 {
-  "versionCode": 148,
-  "versionName": "1.0.10",
+  "versionCode": 149,
+  "versionName": "1.0.11",
   "apkUrl": "https://github.com/ecannemeijer/enigmacast/releases/latest/download/enigmacast.apk",
-  "notes": "Torrent movies and series can now start automatically with the best available stream. EnigmaCast chooses based on picture quality, what this TV can play, language, file size and how readily the stream is available. If a stream does not start or stops working, it tries the next best one. You can still choose a stream yourself, and the player shows information about the stream that is playing. You can turn this on and change the preferences in Settings under Torrent.",
+  "notes": "EnigmaCast is better at choosing the audio language you prefer for torrent playback. If there is no stream in your language, it tells you and asks before playing another language.",
   "companion": {
     "versionCode": 121,
     "versionName": "1.0.0",
