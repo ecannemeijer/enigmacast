@@ -2162,4 +2162,8 @@
     <string name="smart_info_download">Download: %1$s · %2$d Peers</string>
     <string name="smart_info_buffer">Puffer: %1$d s voraus</string>
     <!-- /Smart torrent stream selection -->
+    <string name="smart_no_language_title">Kein Stream auf %1$s gefunden</string>
+    <string name="smart_play_original">Originalsprache abspielen</string>
+    <string name="smart_play_secondary">Zweitsprache (%1$s)</string>
+    <string name="smart_choose_myself">Selbst wählen</string>
 </resources>

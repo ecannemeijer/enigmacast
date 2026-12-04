@@ -2164,4 +2164,8 @@
     <string name="smart_info_download">İndirme: %1$s · %2$d eş</string>
     <string name="smart_info_buffer">Arabellek: %1$d sn ileride</string>
     <!-- /Smart torrent stream selection -->
+    <string name="smart_no_language_title">%1$s dilinde yayın bulunamadı</string>
+    <string name="smart_play_original">Orijinal dili oynat</string>
+    <string name="smart_play_secondary">İkincil dil (%1$s)</string>
+    <string name="smart_choose_myself">Kendim seçeceğim</string>
 </resources>

@@ -61,6 +61,9 @@ class FailoverPlan(candidates: List<RankedStream>, val maxAttempts: Int) {
     fun cancel() { cancelled = true; current = null }
 
     val remaining: Int get() = queue.count { it.key !in failed }
+
+    /** Candidates not yet tried and not marked failed. */
+    fun remainingCandidates(): List<RankedStream> = queue.filter { it.key !in failed }
 }
 
 /**

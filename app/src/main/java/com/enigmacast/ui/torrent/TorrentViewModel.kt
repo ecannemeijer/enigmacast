@@ -105,6 +105,20 @@ sealed interface TorrentOverlay {
     data class AutoFailed(val title: TmdbTitle, val subtitle: String, val reason: com.enigmacast.domain.torrent.smart.FailureReason?, val noStreams: Boolean) : TorrentOverlay
     /** Play on a title with a saved place and a remembered stream: resume it, start over, or pick another source. */
     data class ResumeSource(val title: TmdbTitle, val subtitle: String, val atMs: Long, val stream: TorrentStream) : TorrentOverlay
+    /**
+     * No playable stream is in the preferred audio language. Ask before playing another language.
+     * [choices] is the button order shown (original / secondary / manual / cancel).
+     */
+    data class LanguageMissing(
+        val title: TmdbTitle,
+        val subtitle: String,
+        val key: String,
+        val streams: List<TorrentStream>,
+        val ranking: com.enigmacast.domain.torrent.smart.SelectionResult,
+        val preferred: com.enigmacast.domain.torrent.smart.StreamLanguage,
+        val secondary: com.enigmacast.domain.torrent.smart.StreamLanguage,
+        val choices: List<com.enigmacast.domain.torrent.smart.LanguageFallbackChoice>,
+    ) : TorrentOverlay
 }
 
 @HiltViewModel
@@ -396,6 +410,7 @@ class TorrentViewModel @Inject constructor(
     private fun searchStreams(title: TmdbTitle, season: Int?, episode: Int?, episodeName: String?) {
         stepJob?.cancel()
         cancelAuto()
+        languageFallbackAccepted = false
         streamSeason = season
         streamEpisode = episode
         streamEpisodeName = episodeName
@@ -410,8 +425,15 @@ class TorrentViewModel @Inject constructor(
         val saved = library.resume(row.kind, row.id)?.positionMs ?: 0L
         val remembered = lastStreams.getString(LastStream.key(row.kind, row.id), null)?.let(LastStream::decode)
         if (remembered != null && saved >= ResumePolicy.MIN_RESUME_MS) {
-            overlay = TorrentOverlay.ResumeSource(title, subtitle, saved, remembered)
-            return
+            // Continue-watching replays the stream saved last time. When that stream is not in
+            // the preferred audio language, do not offer it: select again, still at the saved place.
+            if (com.enigmacast.domain.torrent.smart.LanguageFallback.rememberedConflicts(remembered, selection, streamOriginalLanguage)) {
+                seekOnStart = saved
+                EnigmaLog.smart("smart: remembered stream is not in the preferred language, selecting again")
+            } else {
+                overlay = TorrentOverlay.ResumeSource(title, subtitle, saved, remembered)
+                return
+            }
         }
         openStreams(title, season, episode, subtitle)
     }
@@ -1480,6 +1502,8 @@ class TorrentViewModel @Inject constructor(
 
     private var autoRun: AutoRun? = null
     private var manualAudioDone = false
+    /** The user accepted another language on the language dialog for this playback. */
+    private var languageFallbackAccepted = false
     private var autoJob: Job? = null
     /** The last automatic run's input, for Retry / Select manually on the failure dialog. */
     private var lastAuto: Triple<TmdbTitle, String, List<TorrentStream>?>? = null
@@ -1579,6 +1603,66 @@ class TorrentViewModel @Inject constructor(
         }
     }
 
+
+    private fun languagePrompt(
+        title: TmdbTitle,
+        subtitle: String,
+        key: String,
+        streams: List<TorrentStream>,
+        ranking: com.enigmacast.domain.torrent.smart.SelectionResult,
+    ): TorrentOverlay.LanguageMissing {
+        val s = selection
+        val choices = buildList {
+            add(com.enigmacast.domain.torrent.smart.LanguageFallbackChoice.ORIGINAL)
+            if (com.enigmacast.domain.torrent.smart.LanguageFallback.secondaryOffered(s, ranking, streamOriginalLanguage)) {
+                add(com.enigmacast.domain.torrent.smart.LanguageFallbackChoice.SECONDARY)
+            }
+            add(com.enigmacast.domain.torrent.smart.LanguageFallbackChoice.MANUAL)
+            add(com.enigmacast.domain.torrent.smart.LanguageFallbackChoice.CANCEL)
+        }
+        return TorrentOverlay.LanguageMissing(title, subtitle, key, streams, ranking, s.audioPrimary, s.audioSecondary, choices)
+    }
+
+    /** Dialog answer: play the original language, the fallback language, choose yourself, or cancel. */
+    fun answerLanguageMissing(choice: Int) {
+        val o = overlay as? TorrentOverlay.LanguageMissing ?: return
+        val picked = o.choices.getOrNull(choice) ?: com.enigmacast.domain.torrent.smart.LanguageFallbackChoice.CANCEL
+        when (picked) {
+            com.enigmacast.domain.torrent.smart.LanguageFallbackChoice.CANCEL -> overlay = TorrentOverlay.None
+            com.enigmacast.domain.torrent.smart.LanguageFallbackChoice.MANUAL -> {
+                overlay = TorrentOverlay.Streams(o.title, o.subtitle, o.streams, false, o.key, o.ranking)
+            }
+            com.enigmacast.domain.torrent.smart.LanguageFallbackChoice.ORIGINAL,
+            com.enigmacast.domain.torrent.smart.LanguageFallbackChoice.SECONDARY,
+            -> {
+                languageFallbackAccepted = true
+                val want = if (picked == com.enigmacast.domain.torrent.smart.LanguageFallbackChoice.ORIGINAL) {
+                    com.enigmacast.domain.torrent.smart.StreamLanguage.ORIGINAL
+                } else {
+                    selection.audioSecondary
+                }
+                viewModelScope.launch {
+                    val relaxed = selection.copy(strictLanguage = false, allowOtherLanguages = true, audioPrimary = want, languageBeforeResolution = true)
+                    val ranking = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Default) {
+                        com.enigmacast.domain.torrent.smart.SmartStreamSelector.select(o.streams, relaxed, selectionContext(o.title))
+                    }
+                    if (ranking.ranked.isEmpty()) {
+                        overlay = TorrentOverlay.Streams(o.title, o.subtitle, o.streams, false, o.key, o.ranking)
+                        return@launch
+                    }
+                    val run = AutoRun(
+                        o.title, o.subtitle, o.key, o.streams, ranking,
+                        com.enigmacast.domain.torrent.smart.FailoverPlan(ranking.ranked, relaxed.maxAttempts),
+                        relaxed,
+                    )
+                    autoRun = run
+                    overlay = TorrentOverlay.Loading(o.title, o.subtitle, streamLogo, AutoProgress(com.enigmacast.domain.torrent.smart.AutoStatus.PREPARING))
+                    prepareAndPlay(run, retrying = false)
+                }
+            }
+        }
+    }
+
     private suspend fun runAuto(title: TmdbTitle, subtitle: String, key: String, streams: List<TorrentStream>) {
         lastAuto = Triple(title, subtitle, streams)
         lastAutoKey = key
@@ -1589,7 +1673,16 @@ class TorrentViewModel @Inject constructor(
         overlay = TorrentOverlay.Loading(title, subtitle, streamLogo, AutoProgress(com.enigmacast.domain.torrent.smart.AutoStatus.SELECTING))
         if (ranking.ranked.isEmpty()) {
             EnigmaLog.smart("smart: no suitable stream")
-            overlay = TorrentOverlay.AutoFailed(title, subtitle, null, noStreams = true)
+            if (com.enigmacast.domain.torrent.smart.LanguageFallback.shouldAsk(s, ranking) && s.autoSelect) {
+                overlay = languagePrompt(title, subtitle, key, streams, ranking)
+            } else {
+                overlay = TorrentOverlay.AutoFailed(title, subtitle, null, noStreams = true)
+            }
+            return
+        }
+        if (s.autoPlay && com.enigmacast.domain.torrent.smart.LanguageFallback.shouldAsk(s, ranking)) {
+            EnigmaLog.smart("smart: no stream in the preferred language, asking")
+            overlay = languagePrompt(title, subtitle, key, streams, ranking)
             return
         }
         if (!s.autoPlay) {
@@ -1744,8 +1837,44 @@ class TorrentViewModel @Inject constructor(
             EnigmaLog.smart("smart: no decodable audio track")
             autoFail(com.enigmacast.domain.torrent.smart.FailureReason.CODEC_UNSUPPORTED); return
         }
-        applyPreferredAudio(p, run.settings, enforce = true, claimed = run.current?.language)?.let { autoFail(it); return }
+        val fail = applyPreferredAudio(p, run.settings, enforce = true, claimed = run.current?.language)
+        val remainingPreferred = run.plan.remainingCandidates().any {
+            com.enigmacast.domain.torrent.smart.LanguageFallback.isPreferred(it.language)
+        }
+        val wants = com.enigmacast.domain.torrent.smart.LanguageFallback.wantsSpecificLanguage(run.settings)
+        val played = audioVerdictOf(p, run.settings)
+        val playedPreferred = played == null || com.enigmacast.domain.torrent.smart.LanguageFallback.isPreferred(played) || played == com.enigmacast.domain.torrent.smart.LanguageMatch.UNKNOWN
+        if (wants && !playedPreferred && remainingPreferred) {
+            autoFail(com.enigmacast.domain.torrent.smart.FailureReason.LANGUAGE_UNAVAILABLE); return
+        }
+        if (wants && !playedPreferred && !remainingPreferred && !languageFallbackAccepted) {
+            askLanguageAfterPrepare(run)
+            return
+        }
+        if (fail != null) { autoFail(fail); return }
         autoBanner = null
+    }
+
+
+    private fun audioVerdictOf(p: ExoPlayer, s: com.enigmacast.domain.torrent.smart.TorrentSelectionSettings): com.enigmacast.domain.torrent.smart.LanguageMatch? {
+        val languages = p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
+            .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g.getTrackFormat(it).language } }
+        if (languages.isEmpty()) return null
+        return com.enigmacast.domain.torrent.smart.AudioLanguageCheck.verify(languages, s, streamOriginalLanguage).match
+    }
+
+    /** The prepared file is not in the preferred language and no other preferred-language stream is left. */
+    private fun askLanguageAfterPrepare(run: AutoRun) {
+        viewModelScope.launch {
+            kotlinx.coroutines.yield()
+            if (autoRun !== run) return@launch
+            val at = player?.currentPosition ?: 0L
+            seekOnStart = at.takeIf { it >= ResumePolicy.MIN_RESUME_MS } ?: seekOnStart
+            releasePlayback()
+            autoBanner = null
+            autoRun = null
+            overlay = languagePrompt(run.title, run.subtitle, run.key, run.streams, run.selection)
+        }
     }
 
     /**

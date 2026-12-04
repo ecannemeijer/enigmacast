@@ -146,6 +146,25 @@ fun TorrentScreen(
                 stacked = true,
             )
             is TorrentOverlay.Loading -> if (dash != null) FullScreenLayer(onBack = model::cancelLoading) { LoadingPage(o, model) } else LoadingPage(o, model)
+            is TorrentOverlay.LanguageMissing -> {
+                val preferred = languageName(o.preferred)
+                val secondary = languageName(o.secondary)
+                TvChoiceDialog(
+                    title = stringResource(R.string.smart_no_language_title, preferred),
+                    message = listOf(o.title.title, o.subtitle).filter { it.isNotBlank() }.joinToString("\n"),
+                    choices = o.choices.map { c ->
+                        when (c) {
+                            com.enigmacast.domain.torrent.smart.LanguageFallbackChoice.ORIGINAL -> stringResource(R.string.smart_play_original)
+                            com.enigmacast.domain.torrent.smart.LanguageFallbackChoice.SECONDARY -> stringResource(R.string.smart_play_secondary, secondary)
+                            com.enigmacast.domain.torrent.smart.LanguageFallbackChoice.MANUAL -> stringResource(R.string.smart_choose_myself)
+                            com.enigmacast.domain.torrent.smart.LanguageFallbackChoice.CANCEL -> stringResource(R.string.cancel)
+                        }
+                    },
+                    onChoose = model::answerLanguageMissing,
+                    onDismiss = { model.answerLanguageMissing(o.choices.lastIndex) },
+                    stacked = true,
+                )
+            }
             is TorrentOverlay.AutoFailed -> TvChoiceDialog(
                 title = stringResource(R.string.smart_failed_title),
                 message = listOf(o.title.title, o.subtitle, failureText(o.reason, o.noStreams)).filter { it.isNotBlank() }.joinToString("\n"),
@@ -939,3 +958,20 @@ object TorrentFormat {
         else -> "$buffering ${(p.buffer * 100).toInt()}%  ·  ${speed(p.downloadBps)}  ·  👤 ${p.peers}"
     }
 }
+
+@Composable
+private fun languageName(language: com.enigmacast.domain.torrent.smart.StreamLanguage): String = stringResource(
+    when (language) {
+        com.enigmacast.domain.torrent.smart.StreamLanguage.ORIGINAL -> R.string.smart_lang_original
+        com.enigmacast.domain.torrent.smart.StreamLanguage.ENGLISH -> R.string.smart_lang_en
+        com.enigmacast.domain.torrent.smart.StreamLanguage.DUTCH -> R.string.smart_lang_nl
+        com.enigmacast.domain.torrent.smart.StreamLanguage.ITALIAN -> R.string.smart_lang_it
+        com.enigmacast.domain.torrent.smart.StreamLanguage.GERMAN -> R.string.smart_lang_de
+        com.enigmacast.domain.torrent.smart.StreamLanguage.FRENCH -> R.string.smart_lang_fr
+        com.enigmacast.domain.torrent.smart.StreamLanguage.SPANISH -> R.string.smart_lang_es
+        com.enigmacast.domain.torrent.smart.StreamLanguage.PORTUGUESE -> R.string.smart_lang_pt
+        com.enigmacast.domain.torrent.smart.StreamLanguage.POLISH -> R.string.smart_lang_pl
+        com.enigmacast.domain.torrent.smart.StreamLanguage.TURKISH -> R.string.smart_lang_tr
+        com.enigmacast.domain.torrent.smart.StreamLanguage.ANY -> R.string.smart_lang_any
+    },
+)
