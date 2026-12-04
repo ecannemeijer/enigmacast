@@ -37,6 +37,9 @@ class UserSyncScheduler @Inject constructor(
     private val bouquets: HomeBouquetStore,
     private val hidden: IptvHiddenCategories,
     private val playlist: IptvPlaylistStore,
+    private val torrentSync: TorrentSyncStore,
+    private val torrentMeta: TorrentSyncMeta,
+    private val scraper: com.enigmacast.data.torrent.ScraperRepository,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -53,6 +56,7 @@ class UserSyncScheduler @Inject constructor(
         }
         watchSettings()
         watchPlaylist()
+        watchTorrent()
         scope.launch {
             runCatching { engine.importProfiles() }
             engine.sync(reason = "start")
@@ -136,6 +140,46 @@ class UserSyncScheduler @Inject constructor(
                         engine.sync(reason = "playlist")
                     }
                 }
+        }
+    }
+
+
+    /** Manifest URL and Settings > Torrent choices are device-wide and use their own sync entity. */
+    private fun watchTorrent() {
+        scope.launch {
+            var primedManifest = false
+            scraper.manifestRevision.collect {
+                if (!primedManifest) {
+                    primedManifest = true
+                    return@collect
+                }
+                if (torrentMeta.applying) return@collect
+                torrentSync.onLocalChange()
+            }
+        }
+        scope.launch {
+            var primed = false
+            var last: com.enigmacast.domain.torrent.smart.TorrentSelectionSettings? = null
+            var debounce: Job? = null
+            settings.settings.map { it.torrentSelection.sanitized() }.distinctUntilChanged().collect { selection ->
+                if (!primed) {
+                    primed = true
+                    last = selection
+                    return@collect
+                }
+                if (torrentMeta.applying) {
+                    last = selection
+                    return@collect
+                }
+                if (selection == last) return@collect
+                last = selection
+                debounce?.cancel()
+                debounce = scope.launch {
+                    delay(1_500)
+                    if (torrentMeta.applying) return@launch
+                    torrentSync.onLocalChange()
+                }
+            }
         }
     }
 

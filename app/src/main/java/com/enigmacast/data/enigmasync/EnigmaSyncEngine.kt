@@ -66,6 +66,7 @@ class EnigmaSyncEngine @Inject constructor(
     private val watchNext: com.enigmacast.data.xtream.WatchNextPublisher,
     private val boost: com.enigmacast.data.player.AudioBoostStore,
     private val database: com.enigmacast.data.db.UserDatabase,
+    private val torrentSync: TorrentSyncStore,
 ) {
     /**
      * Copies server profiles onto this device so the picker can show them.
@@ -212,6 +213,7 @@ class EnigmaSyncEngine @Inject constructor(
         val config = client.config() ?: return
         if (!pullAllowed) {
             // After incomplete runs only this TV's own changes go up until the pause is over.
+            runCatching { torrentSync.enqueue() }
             runCatching { push(config) }
                 .onFailure { EnigmaLog.service("sync: push (pauze) mislukt: ${SyncPullPolicy.compactError(it)}") }
             runCatching { pushSettings(config) }
@@ -253,6 +255,24 @@ class EnigmaSyncEngine @Inject constructor(
                     EnigmaLog.service("sync: pull profiel ${uuid.take(8)} mislukt: ${SyncPullPolicy.compactError(it)}")
                 }
         }
+        // Device-wide torrent document lives under profile "*", which the per-profile pulls skip.
+        var sawTorrent = false
+        var torrentPullOk = false
+        runCatching { pull(config, com.enigmacast.domain.sync.TorrentSync.SHARED_PROFILE, uuids.size, uuids.size) }
+            .onSuccess { saw ->
+                sawTorrent = saw
+                torrentPullOk = true
+            }
+            .onFailure {
+                if (it is kotlinx.coroutines.CancellationException) throw it
+                otherFailed = true
+                EnigmaLog.service("sync: pull torrent mislukt: " + SyncPullPolicy.compactError(it))
+            }
+        if (torrentPullOk) runCatching { torrentSync.backfillIfNeeded(sawTorrent) }
+            .onFailure { otherFailed = true; EnigmaLog.service("sync: torrent backfill mislukt: " + SyncPullPolicy.compactError(it)) }
+        runCatching { torrentSync.enqueue() }
+            .onFailure { otherFailed = true; EnigmaLog.service("sync: torrent enqueue mislukt: " + SyncPullPolicy.compactError(it)) }
+
         // Settings go up even when a pull failed: they are this TV's own changes.
         runCatching { pushSettings(config) }
             .onFailure { otherFailed = true; EnigmaLog.service("sync: instellingen push mislukt: ${SyncPullPolicy.compactError(it)}") }
@@ -393,7 +413,14 @@ class EnigmaSyncEngine @Inject constructor(
         if (pending.isEmpty()) return
         val batch = LibrarySync.batch(pending)
         batch.send.chunked(LibrarySync.PUSH_CHUNK).forEach { chunk ->
-            client.request(config, "POST", "/api/v1/sync/push", LibrarySync.pushBody(chunk).toByteArray())
+            val text = client.request(config, "POST", "/api/v1/sync/push", LibrarySync.pushBody(chunk).toByteArray())
+            val results = runCatching { JSONObject(text).optJSONArray("results") }.getOrNull()
+            chunk.forEachIndexed { index, row ->
+                if (row.entity == com.enigmacast.domain.sync.TorrentSync.ENTITY) {
+                    val result = results?.optString(index).orEmpty()
+                    torrentSync.onPushResult(row.changeId, result)
+                }
+            }
         }
         database.withTransaction { batch.settled.forEach { outbox.delete(it) } }
         EnigmaLog.service("sync: push klaar ${batch.send.size} items")
@@ -419,6 +446,7 @@ class EnigmaSyncEngine @Inject constructor(
         val startCursor = outbox.cursor(profileId)?.cursor?.toIntOrNull() ?: 0
         var cursor = startCursor
         var sawSettings = false
+        var sawTorrentPage = false
         var attempt = 0
         var pages = 0
         var applied = 0
@@ -437,6 +465,7 @@ class EnigmaSyncEngine @Inject constructor(
                     // Also after a broken stream: what arrived is applied, and TruncatedPull.lastRev is its end.
                     if (buffered.isNotEmpty()) {
                         if (buffered.any { it.optString("entity") == "settings" }) sawSettings = true
+                        if (buffered.any { it.optString("entity") == com.enigmacast.domain.sync.TorrentSync.ENTITY }) sawTorrentPage = true
                         applyPage(profileId, buffered)
                         applied += buffered.size
                         appliedThisRun += buffered.size
@@ -485,7 +514,7 @@ class EnigmaSyncEngine @Inject constructor(
             "sync: pull klaar profiel $index/$total ${profileId.take(8)} rev $startCursor→$cursor, $applied wijzigingen, " +
                 "$pages pagina's, ${(System.currentTimeMillis() - started) / 1000}s",
         )
-        return sawSettings
+        return if (profileId == com.enigmacast.domain.sync.TorrentSync.SHARED_PROFILE) sawTorrentPage else sawSettings
     }
 
     private fun fastKey(host: String) = "server-fast-pages:$host"
@@ -806,6 +835,13 @@ class EnigmaSyncEngine @Inject constructor(
         }
     }
 
+
+    /** Pull payloads may be a JSON string or an object; both become JSON text. */
+    private fun payloadText(change: JSONObject): String {
+        val value = change.opt("payload") ?: return ""
+        return if (value is String) value else value.toString()
+    }
+
     private suspend fun apply(profileId: String, change: JSONObject) {
         val entity = change.optString("entity")
         if (entity == "settings") {
@@ -814,6 +850,14 @@ class EnigmaSyncEngine @Inject constructor(
         }
         if (entity == LibrarySync.HISTORY) {
             applyHistory(profileId, change)
+            return
+        }
+        if (entity == com.enigmacast.domain.sync.TorrentSync.ENTITY) {
+            torrentSync.applyRemote(
+                payloadText(change),
+                change.optLong("updated_ms"),
+                change.optString("change_id"),
+            )
             return
         }
         if (entity == com.enigmacast.domain.sync.AudioBoostSync.ENTITY) {

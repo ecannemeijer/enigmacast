@@ -77,16 +77,36 @@ class ScraperRepository @Inject constructor(private val secrets: SecretStore) {
     /** The custom URL, masked; null when none is saved. */
     fun masked(): String? = custom()?.let { StremioManifest.mask(it.manifest) }
 
+    /** The saved manifest URL, for sync. Never log this; use [masked]. */
+    fun savedManifest(): String? = custom()?.manifest
+
+    private val _manifestRevision = MutableStateFlow(0)
+    /** Bumped when the user saves or removes the manifest URL. Not bumped when sync writes it. */
+    val manifestRevision: StateFlow<Int> = _manifestRevision.asStateFlow()
+
     /** Saves and checks [input]; an empty value removes the scraper. */
     suspend fun save(input: String): ScraperStatus {
+        val before = savedManifest().orEmpty()
         if (input.isBlank()) {
             // No URL: Torrent is off.
             withContext(Dispatchers.IO) { secrets.write(KEY, null) }
+            if (before.isNotEmpty()) _manifestRevision.value = _manifestRevision.value + 1
             return check()
         }
         val url = StremioManifest.normalize(input) ?: return ScraperStatus.Invalid(ManifestError.URL).also { _status.value = it }
         withContext(Dispatchers.IO) { secrets.write(KEY, url.manifest) }
+        if (before != url.manifest) _manifestRevision.value = _manifestRevision.value + 1
         return check()
+    }
+
+    /**
+     * Sync applied a manifest from another TV. Empty removes it (Torrent off).
+     * Does not bump [manifestRevision], so this write is not uploaded again.
+     */
+    suspend fun replaceManifestFromSync(manifest: String) {
+        val normalized = manifest.trim().takeIf { it.isNotEmpty() }?.let(StremioManifest::normalize)?.manifest
+        withContext(Dispatchers.IO) { secrets.write(KEY, normalized) }
+        check()
     }
 
     suspend fun check(): ScraperStatus = withContext(Dispatchers.IO) {
