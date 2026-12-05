@@ -297,6 +297,14 @@ private fun TorrentBrowser(model: TorrentViewModel, onBack: () -> Unit, dash: To
                     onDismiss = { closePicker(FilterPicker.GENRE) },
                 )
             }
+            if (model.kind == TorrentKind.MOVIE) {
+                ChoiceChip(
+                    label = stringResource(R.string.torrent_now_cinema),
+                    selected = model.nowInCinema,
+                    onClick = { model.toggleNowInCinema() },
+                    modifier = Modifier.focusProperties { up = FocusRequester.Cancel },
+                )
+            }
             Box {
                 ChoiceChip(
                     label = stringResource(R.string.torrent_filter_sort, stringResource(sortLabel(model.sort))),

@@ -241,6 +241,7 @@ fun FilmInfoDialog(
                             } else if (vod.onPlay != null) {
                                 EnigmaGlassButton(stringResource(R.string.iptv_play), vod.onPlay, Modifier.focusRequester(watchFocus))
                             }
+                            TrailerActions(movie.isSeries, movie.id)
                             if (plot.length > PLOT_MORE_CHARS) {
                                 EnigmaGlassButton(stringResource(R.string.home_more), { showPlot = true })
                             }
@@ -336,6 +337,56 @@ data class VodDetail(
     val onChooseStream: (() -> Unit)? = null,
     val chooseStreamLabel: String? = null,
 )
+
+/**
+ * Trailer for an IPTV or torrent film or series. Hidden until a YouTube trailer is known,
+ * and hidden on the live-TV info page (that page has no [vod] block).
+ */
+@Composable
+private fun TrailerActions(isSeries: Boolean, rawId: Int) {
+    val model = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel<com.enigmacast.ui.trailer.TrailerViewModel>()
+    val trailerFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    var restore by remember { androidx.compose.runtime.mutableIntStateOf(0) }
+    androidx.compose.runtime.LaunchedEffect(isSeries, rawId) { model.prepare(isSeries, rawId) }
+    androidx.compose.runtime.LaunchedEffect(restore) {
+        if (restore > 0) trailerFocus.requestWhenReady()
+    }
+    if (model.clips.isNotEmpty()) {
+        EnigmaGlassButton(
+            stringResource(R.string.trailer_watch),
+            model::playBest,
+            Modifier.focusRequester(trailerFocus),
+        )
+        if (model.clips.size > 1) {
+            EnigmaGlassButton(stringResource(R.string.trailer_select), model::showChoices)
+        }
+    }
+    if (model.choosing) {
+        com.enigmacast.ui.theme.TvChoiceDialog(
+            title = stringResource(R.string.trailer_select),
+            message = stringResource(R.string.trailer_official),
+            choices = model.clips.map { clip ->
+                clip.name.ifBlank { stringResource(R.string.trailer_official) }
+            },
+            onChoose = model::play,
+            onDismiss = model::dismissChoices,
+            stacked = true,
+        )
+    }
+    if (model.open) {
+        com.enigmacast.ui.trailer.TrailerPlayerScreen(
+            clips = model.clips,
+            startIndex = model.startIndex,
+            autoPlay = model.autoPlay,
+            fullscreen = model.fullscreen,
+            owner = model.owner,
+            onClose = {
+                model.close()
+                restore += 1
+            },
+        )
+    }
+}
 
 /** "More": the whole plot (and tagline) in a small window; Back or OK closes it. */
 @Composable

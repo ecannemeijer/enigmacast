@@ -1993,6 +1993,30 @@ private fun PlaybackSettingsPanel(
             onCheckedChange = viewModel::setAutoReconnect,
         )
     }
+    val trailer = viewModel.settings.collectAsStateWithLifecycle().value.playback
+    val trailerLanguages = listOf("", "en", "nl", "it", "de", "fr", "es")
+    SettingsCard(stringResource(R.string.trailer_settings)) {
+        ChoiceRow(
+            title = stringResource(R.string.trailer_language),
+            description = stringResource(R.string.trailer_language_desc),
+            options = listOf(
+                stringResource(R.string.trailer_language_auto),
+                stringResource(R.string.trailer_lang_en),
+                stringResource(R.string.trailer_lang_nl),
+                stringResource(R.string.trailer_lang_it),
+                stringResource(R.string.trailer_lang_de),
+                stringResource(R.string.trailer_lang_fr),
+                stringResource(R.string.trailer_lang_es),
+            ),
+            selectedIndex = trailerLanguages.indexOf(trailer.trailerLanguage).coerceAtLeast(0),
+            onSelect = { viewModel.setTrailerLanguage(trailerLanguages[it]) },
+        )
+        ToggleRow(stringResource(R.string.trailer_fallback), trailer.trailerEnglishFallback, viewModel::setTrailerEnglishFallback)
+        ToggleRow(stringResource(R.string.trailer_official_pref), trailer.trailerPreferOfficial, viewModel::setTrailerPreferOfficial)
+        ToggleRow(stringResource(R.string.trailer_teasers), trailer.trailerAllowTeasers, viewModel::setTrailerAllowTeasers)
+        ToggleRow(stringResource(R.string.trailer_autoplay), trailer.trailerAutoPlay, viewModel::setTrailerAutoPlay)
+        ToggleRow(stringResource(R.string.trailer_fullscreen), trailer.trailerFullscreen, viewModel::setTrailerFullscreen)
+    }
 }
 
 /**

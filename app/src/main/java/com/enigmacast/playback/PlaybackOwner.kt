@@ -13,7 +13,7 @@ import javax.inject.Singleton
  */
 @Singleton
 class PlaybackOwner @Inject constructor() {
-    enum class Owner { ENIGMA2, IPTV, TORRENT, RADIO }
+    enum class Owner { ENIGMA2, IPTV, TORRENT, RADIO, TRAILER }
 
     private val stoppers = LinkedHashMap<Owner, () -> Unit>()
 

@@ -27,6 +27,7 @@ wireguard = "1.0.20260102"
 room = "2.8.5"
 work = "2.12.0"
 commonsNet = "3.11.1"
+youtubePlayer = "13.1.0"
 
 [libraries]
 jlibtorrent = { group = "com.frostwire", name = "jlibtorrent", version.ref = "jlibtorrent" }
@@ -75,6 +76,7 @@ media3-exoplayer-hls = { group = "androidx.media3", name = "media3-exoplayer-hls
 media3-exoplayer-dash = { group = "androidx.media3", name = "media3-exoplayer-dash", version.ref = "media3" }
 nextlib-media3ext = { group = "io.github.anilbeesetti", name = "nextlib-media3ext", version.ref = "nextlib" }
 junit = { group = "junit", name = "junit", version.ref = "junit" }
+youtube-player = { group = "com.pierfrancescosoffritti.androidyoutubeplayer", name = "core", version.ref = "youtubePlayer" }
 wireguard-tunnel = { group = "com.wireguard.android", name = "tunnel", version.ref = "wireguard" }
 
 [plugins]

@@ -111,6 +111,7 @@ class OwnTunerSession @Inject constructor(
     private val profiles: com.enigmacast.data.profile.ProfileStore,
     private val owner: com.enigmacast.playback.PlaybackOwner,
     private val reachability: com.enigmacast.data.network.ReceiverReachability,
+    private val guideCache: com.enigmacast.domain.sync.GuideCacheReader,
 ) {
     /**
      * IPTV live (continuing in the mini player) or a torrent holds the output: starts nobody
@@ -369,31 +370,40 @@ class OwnTunerSession @Inject constructor(
         }
     }
 
-    private fun showLoad(label: UiText, progress: Float) {
-        _state.update {
-            it.copy(
-                loadingChannels = true,
-                loadingLabel = label,
-                loadingProgress = progress.coerceIn(0f, 1f),
-                tuner = TunerState(TunerStatus.CHECKING, label),
-            )
-        }
-    }
-
     private fun hideLoad() {
         if (!_state.value.loadingChannels && _state.value.loadingLabel.isEmpty()) return
         _state.update { it.copy(loadingChannels = false, loadingLabel = UiText.Empty, loadingProgress = 0f) }
     }
 
+    /**
+     * The last bouquet from Room, so the channel list can be scrolled while the receiver
+     * is still being asked. No wait dialog: bouquets and programme data refresh behind the list.
+     */
+    private suspend fun showCachedList(receiver: ReceiverConfig, last: LastChannel) {
+        if (_state.value.channels.isNotEmpty()) return
+        val ref = last.bouquetReference
+        if (ref.isBlank()) return
+        val cached = runCatching { guideCache.channelsInBouquet(receiver, ref) }.getOrNull()?.takeIf { it.isNotEmpty() } ?: return
+        val name = runCatching { guideCache.televisionBouquets(receiver) }.getOrNull()
+            ?.firstOrNull { it.reference == ref }?.name.orEmpty()
+        _state.update {
+            it.copy(
+                channels = cached,
+                bouquetName = name.ifBlank { it.bouquetName },
+                bouquetReference = ref,
+                noChannels = false,
+            )
+        }
+    }
+
     private fun loadInitial(startPlayback: Boolean) {
         startAfterLoad = startPlayback
-        // Wait dialog only when this TV has no channel list yet. Reloads and menu refreshes
-        // keep the list on screen and update it quietly in the background.
-        val dialog = !channelLoadFailed && _state.value.channels.isEmpty()
         startJob = scope.launch {
             try {
                 val settings = settingsRepository.current()
                 val receiver = settings.activeReceiver() ?: return@launch
+                val last = ChannelMemory.lastFor(settings, receiver.id)
+                showCachedList(receiver, last)
                 // No progress bar for a receiver that does not answer: the notice says so instead.
                 if (!reachability.check(receiver)) {
                     channelLoadFailed = true
@@ -401,12 +411,9 @@ class OwnTunerSession @Inject constructor(
                     _state.update { it.copy(tuner = TunerState(TunerStatus.PROBLEM, UiText.res(R.string.receiver_unreachable_short))) }
                     return@launch
                 }
-                if (dialog) showLoad(UiText.res(R.string.load_channels), 0.05f)
                 boundReceiverId = receiver.id
-                val last = ChannelMemory.lastFor(settings, receiver.id)
                 val list = runCatching {
                     if (last.bouquetReference.isNotBlank()) {
-                        if (dialog) showLoad(UiText.res(R.string.load_channels), 0.12f)
                         val channels = runCatching { serviceSource.channelsInBouquet(receiver, last.bouquetReference) }
                             .getOrElse { error ->
                                 if (error is CancellationException) throw error
@@ -414,18 +421,15 @@ class OwnTunerSession @Inject constructor(
                                 null
                             }
                         if (channels != null) {
-                            if (dialog) showLoad(UiText.res(R.string.load_bouquets), 0.45f)
                             val name = runCatching {
                                 serviceSource.televisionBouquets(receiver) + serviceSource.radioBouquets(receiver)
                             }.getOrDefault(emptyList()).firstOrNull { it.reference == last.bouquetReference }?.name.orEmpty()
                             Triple(name, last.bouquetReference, channels)
                         } else {
-                            if (dialog) showLoad(UiText.res(R.string.load_bouquets), 0.2f)
                             val current = serviceSource.currentBouquetChannels(receiver)
                             Triple(current.bouquetName, current.bouquetReference, current.channels)
                         }
                     } else {
-                        if (dialog) showLoad(UiText.res(R.string.load_bouquets), 0.15f)
                         val current = serviceSource.currentBouquetChannels(receiver)
                         Triple(current.bouquetName, current.bouquetReference, current.channels)
                     }
@@ -461,15 +465,7 @@ class OwnTunerSession @Inject constructor(
                             "zenderlijst=${channels.size}" + if (channels.isEmpty()) " (leeg)" else "",
                     )
                 }
-                if (dialog && target != null) {
-                    showLoad(UiText.res(R.string.load_programme), 0.75f)
-                    runCatching { serviceSource.channelGuide(receiver, target.reference, target.name) }
-                        .onSuccess { guide -> _state.update { it.copy(guide = guide) } }
-                        .onFailure { error ->
-                            if (error is CancellationException) throw error
-                            EnigmaLog.service("programme load failed: ${error.javaClass.simpleName}")
-                        }
-                }
+                // Programme data is loaded with the stream (startNow), not in front of the list.
                 hideLoad()
                 preparedTarget = target
                 if (!startAfterLoad || playback.isFilePlayback()) return@launch

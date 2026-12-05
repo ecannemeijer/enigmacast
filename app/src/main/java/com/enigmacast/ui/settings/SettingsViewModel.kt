@@ -112,6 +112,12 @@ class SettingsViewModel @Inject constructor(
         )
     }
     fun setSubtitlesEnabled(enabled: Boolean) = update { it.copy(playback = it.playback.copy(subtitlesEnabled = enabled)) }
+    fun setTrailerLanguage(language: String) = update { it.copy(playback = it.playback.copy(trailerLanguage = language)) }
+    fun setTrailerEnglishFallback(enabled: Boolean) = update { it.copy(playback = it.playback.copy(trailerEnglishFallback = enabled)) }
+    fun setTrailerPreferOfficial(enabled: Boolean) = update { it.copy(playback = it.playback.copy(trailerPreferOfficial = enabled)) }
+    fun setTrailerAllowTeasers(enabled: Boolean) = update { it.copy(playback = it.playback.copy(trailerAllowTeasers = enabled)) }
+    fun setTrailerAutoPlay(enabled: Boolean) = update { it.copy(playback = it.playback.copy(trailerAutoPlay = enabled)) }
+    fun setTrailerFullscreen(enabled: Boolean) = update { it.copy(playback = it.playback.copy(trailerFullscreen = enabled)) }
     fun setOsdFormat(format: String) = update { it.copy(osd = it.osd.copy(format = format)) }
     fun setFastPolling(enabled: Boolean) = update { it.copy(osd = it.osd.copy(fastPolling = enabled)) }
     fun setDebugOverlay(enabled: Boolean) = update { it.copy(debug = it.debug.copy(overlay = enabled)) }

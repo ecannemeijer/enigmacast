@@ -152,6 +152,10 @@ class TorrentViewModel @Inject constructor(
         private set
     var sort by mutableStateOf(TorrentSort.POPULAR)
         private set
+    /** Movies only: TMDB's now-playing list (in cinemas in this country) instead of popular/genre. */
+    var nowInCinema by mutableStateOf(false)
+        private set
+    private val country = Locale.getDefault().country.ifBlank { "US" }
     /** The current kind's genres, or empty while loading / without TMDB. */
     var genres by mutableStateOf<List<TmdbGenre>>(emptyList())
         private set
@@ -191,21 +195,32 @@ class TorrentViewModel @Inject constructor(
     fun selectKind(k: TorrentKind) {
         if (k == kind) return
         kind = k
-        // Movie and series genres are different lists (ids too).
+        // Movie and series genres are different lists (ids too). Series have no cinema list.
         genre = null
+        nowInCinema = false
         loadGenres()
         reload()
     }
 
     fun selectGenre(g: TmdbGenre?) {
-        if (g == genre) return
+        if (g == genre && !nowInCinema) return
         genre = g
+        nowInCinema = false
         reload()
     }
 
     fun selectSort(s: TorrentSort) {
-        if (s == sort) return
+        if (s == sort && !nowInCinema) return
         sort = s
+        nowInCinema = false
+        reload()
+    }
+
+    /** Films currently in cinemas. A second press returns to the popular or genre list. */
+    fun toggleNowInCinema() {
+        if (kind != TorrentKind.MOVIE) return
+        nowInCinema = !nowInCinema
+        if (nowInCinema) genre = null
         reload()
     }
 
@@ -262,8 +277,10 @@ class TorrentViewModel @Inject constructor(
         listJob = viewModelScope.launch {
             val g = genre?.id
             val s = sort
+            val cinema = nowInCinema
             val body = when {
                 q.length >= 2 -> tmdb.searchPage(k == TorrentKind.TV, q, next, language)
+                TorrentTmdb.usesNowPlaying(k, cinema, q) -> tmdb.nowPlaying(next, language, country)
                 TorrentTmdb.needsDiscover(g, s) -> tmdb.discover(k == TorrentKind.TV, TorrentTmdb.discoverParams(k, g, s, next, language))
                 else -> tmdb.popular(k == TorrentKind.TV, next, language)
             }
@@ -288,7 +305,6 @@ class TorrentViewModel @Inject constructor(
     var restoreToken by mutableIntStateOf(0)
         private set
     private var infoJob: Job? = null
-    private val country = Locale.getDefault().country.ifBlank { "US" }
 
     /** OK on a card: the info page, filled in with TMDB details (runtime, genres, cast, seasons). */
     fun openTitle(title: TmdbTitle, resumeAt: Pair<Int, Int>? = null) {

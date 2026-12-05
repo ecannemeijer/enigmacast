@@ -116,6 +116,7 @@ dependencies {
     implementation(libs.commons.net)
     implementation("com.github.mwiede:jsch:0.2.21")
     implementation(libs.media3.exoplayer)
+    implementation(libs.youtube.player)
     implementation(libs.media3.ui.compose)
     implementation(libs.media3.datasource.okhttp)
     implementation(libs.media3.exoplayer.hls)

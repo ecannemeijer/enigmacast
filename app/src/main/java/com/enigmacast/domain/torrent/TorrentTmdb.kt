@@ -40,6 +40,10 @@ object TorrentTmdb {
     /** /discover is needed for a genre or any order other than popular. */
     fun needsDiscover(genre: Int?, sort: TorrentSort) = genre != null || sort != TorrentSort.POPULAR
 
+    /** Movies that are in cinemas now: /movie/now_playing. A search, or series, keeps its own list. */
+    fun usesNowPlaying(kind: TorrentKind, nowInCinema: Boolean, query: String) =
+        kind == TorrentKind.MOVIE && nowInCinema && query.trim().length < 2
+
     /** Query of /discover/movie or /discover/tv for [genre] (null = all) in [sort] order. */
     fun discoverParams(kind: TorrentKind, genre: Int?, sort: TorrentSort, page: Int, language: String): List<Pair<String, String>> = buildList {
         add("language" to language)

@@ -286,7 +286,8 @@ internal fun XtreamVodPage(
 
 /**
  * IPTV Films or Series inside the dashboard: the same poster grid as Enigma Movies.
- * The category column hides after a choice and opens again on Left. Playing a title opens the full player.
+ * The first category opens on its own. Left brings the category column back.
+ * Playing a title opens the full player.
  */
 @Composable
 internal fun IptvLibraryPage(
@@ -300,34 +301,35 @@ internal fun IptvLibraryPage(
     val categoryFocus = remember { FocusRequester() }
     val gridFocus = remember { FocusRequester() }
     var gridActive by remember { mutableStateOf(false) }
+    // Left into the category column must stay there until the user opens a category or the grid.
+    var stayOnCategories by remember { mutableStateOf(false) }
     val detection by model.detection.collectAsStateWithLifecycle()
     LaunchedEffect(section) {
         model.requestSection(section)
         model.prepareLibrary()
+        stayOnCategories = false
         if (model.detail != null) return@LaunchedEffect
         if (model.vodFromDashboard && model.cards.isNotEmpty()) {
             gridActive = true
             gridFocus.requestWhenReady(24)
             model.consumeVodFromDashboard()
-        } else {
-            gridActive = false
-            categoryFocus.requestWhenReady()
         }
     }
     LaunchedEffect(sectionEnter) {
         if (sectionEnter == 0) return@LaunchedEffect
-        gridActive = false
-        categoryFocus.requestWhenReady()
-    }
-    LaunchedEffect(model.categoriesReady) {
-        if (model.categoriesReady > 0 && !gridActive && model.detail == null) {
-            categoryFocus.requestWhenReady()
-        }
-    }
-    LaunchedEffect(model.itemsReady) {
-        if (gridActive && model.itemsReady > 0 && model.cards.isNotEmpty() && model.detail == null) {
+        stayOnCategories = false
+        if (model.detail != null) return@LaunchedEffect
+        if (model.cards.isNotEmpty() && model.section == section) {
+            gridActive = true
             gridFocus.requestWhenReady(24)
         }
+    }
+    // Posters of the category the page loaded (the first one, until another is chosen).
+    LaunchedEffect(model.itemsReady) {
+        if (stayOnCategories || model.detail != null || model.itemsReady == 0) return@LaunchedEffect
+        if (model.section != section || model.category == null) return@LaunchedEffect
+        gridActive = true
+        if (model.cards.isNotEmpty()) gridFocus.requestWhenReady(24)
     }
     val accounts = detection?.accounts.orEmpty()
     Box(Modifier.fillMaxSize()) {
@@ -345,9 +347,13 @@ internal fun IptvLibraryPage(
                 gridActive = gridActive,
                 categoryFocus = categoryFocus,
                 gridFocus = gridFocus,
-                onGrid = { gridActive = true },
+                onGrid = {
+                    stayOnCategories = false
+                    gridActive = true
+                },
                 onCategories = {
                     gridActive = false
+                    stayOnCategories = true
                     onRetreatTo(menuFocus)
                 },
                 // As a Left move: the menu takes it on the IPTV item (see drawerEdges).

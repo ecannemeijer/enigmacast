@@ -102,16 +102,15 @@ class StreamGuideViewModel @Inject constructor(
         private set
     var channels by mutableStateOf<List<BouquetEntry>>(emptyList())
         private set
-    /** True only while the first channel list is fetched. The wait dialog uses this. */
+    /** Kept for the own-tuner mirror. Startup no longer raises the wait dialog from here. */
     var loadingChannels by mutableStateOf(false)
         private set
-    /** Which step the wait dialog is on: bouquets, channels or programme information. */
+    /** Which step a wait dialog would name. Startup loads bouquets and programmes without one. */
     var loadingLabel by mutableStateOf(UiText.Empty)
         private set
     /** Finished share of the load steps, from 0 to 1. */
     var loadingProgress by mutableStateOf(0f)
         private set
-    private var sideLoading = false
     var bouquetName by mutableStateOf("")
         private set
     var bouquets by mutableStateOf<List<BouquetEntry>>(emptyList())
@@ -548,7 +547,7 @@ class StreamGuideViewModel @Inject constructor(
             loadingChannels = true
             if (state.loadingLabel.isNotEmpty()) loadingLabel = state.loadingLabel
             loadingProgress = state.loadingProgress
-        } else if (!sideLoading) {
+        } else {
             loadingChannels = false
             loadingLabel = UiText.Empty
             loadingProgress = 0f
@@ -987,43 +986,48 @@ class StreamGuideViewModel @Inject constructor(
     }
 
     /**
-     * First follow-mode load with nothing on screen keeps the wait dialog up and names each step.
-     * Later refreshes (menu open, periodic check) keep the list and update quietly.
+     * Follow mode: paint the cached bouquet immediately, then refresh bouquets and programme
+     * data without a wait dialog so the list can be scrolled while the receiver answers.
      */
     private suspend fun loadFollowing() {
-        val initial = mode != StreamMode.OWN_TUNER && !bouquetLoaded && channels.isEmpty() && bouquets.isEmpty()
-        if (initial) {
+        val cold = mode != StreamMode.OWN_TUNER && !bouquetLoaded && channels.isEmpty() && bouquets.isEmpty()
+        if (cold) showCachedGuide()
+        if (!bouquetLoaded && channels.isEmpty() && bouquets.isEmpty()) {
             val receiver = settingsRepository.current().activeReceiver()
             if (receiver != null && !reachability.check(receiver)) {
                 status = UiText.res(R.string.receiver_unreachable_short)
                 return
             }
         }
-        if (initial) {
-            sideLoading = true
-            loadingChannels = true
-            loadingLabel = UiText.res(R.string.load_bouquets)
-            loadingProgress = 0.15f
-        }
         try {
-            if (!bouquetLoaded || channels.isEmpty()) loadBouquet()
+            if (cold || !bouquetLoaded || channels.isEmpty()) loadBouquet()
             if (browsingAwayFromTuned()) {
                 reloadShownGuide()
             } else {
-                if (initial) {
-                    loadingLabel = UiText.res(R.string.load_programme)
-                    loadingProgress = 0.75f
-                }
                 loadGuide()
             }
         } finally {
-            if (initial) {
-                sideLoading = false
-                loadingChannels = false
-                loadingLabel = UiText.Empty
-                loadingProgress = 0f
-            }
+            loadingChannels = false
+            loadingLabel = UiText.Empty
+            loadingProgress = 0f
         }
+    }
+
+    /** Last synced bouquet and its channels, shown before the receiver is asked again. */
+    private suspend fun showCachedGuide() {
+        if (medium != GuideMedium.Television) return
+        val receiver = settingsRepository.current().activeReceiver() ?: return
+        val settings = settingsRepository.current()
+        val last = com.enigmacast.domain.model.ChannelMemory.lastFor(settings, receiver.id)
+        val cachedBouquets = guideCache.televisionBouquets(receiver).orEmpty()
+        if (bouquets.isEmpty() && cachedBouquets.isNotEmpty()) bouquets = cachedBouquets
+        val ref = last.bouquetReference.ifBlank { cachedBouquets.firstOrNull()?.reference.orEmpty() }
+        if (ref.isBlank() || channels.isNotEmpty()) return
+        val cached = guideCache.channelsInBouquet(receiver, ref)?.takeIf { it.isNotEmpty() } ?: return
+        channels = cached
+        selectedBouquetReference = ref
+        bouquetName = cachedBouquets.firstOrNull { it.reference == ref }?.name ?: bouquetName
+        bouquetLoaded = true
     }
 
     private fun browsingAwayFromTuned(): Boolean {
@@ -1121,27 +1125,19 @@ class StreamGuideViewModel @Inject constructor(
     private suspend fun loadBouquet() {
         val receiver = settingsRepository.current().activeReceiver() ?: return
         if (!bouquetPinned) {
-                if (sideLoading) {
-                    loadingLabel = UiText.res(R.string.load_bouquets)
-                    loadingProgress = 0.15f
+            runCatching { bouquetsFor(receiver, medium) }.onSuccess { bouquets = it }
+        }
+        if (medium == GuideMedium.Radio) {
+            if (!bouquetLoaded) {
+                bouquets.firstOrNull()?.let { first ->
+                    bouquetPinned = true
+                    selectedBouquetReference = first.reference
+                    showBouquet(first, ++bouquetToken)
                 }
-                runCatching { bouquetsFor(receiver, medium) }.onSuccess { bouquets = it }
             }
-            if (medium == GuideMedium.Radio) {
-                if (!bouquetLoaded) {
-                    bouquets.firstOrNull()?.let { first ->
-                        bouquetPinned = true
-                        selectedBouquetReference = first.reference
-                        showBouquet(first, ++bouquetToken)
-                    }
-                }
-                return
-            }
-            if (sideLoading) {
-                loadingLabel = UiText.res(R.string.load_channels)
-                loadingProgress = 0.45f
-            }
-            runCatching { serviceSource.currentBouquetChannels(receiver) }
+            return
+        }
+        runCatching { serviceSource.currentBouquetChannels(receiver) }
                 .onSuccess { loaded ->
                     if (bouquetPinned) return@onSuccess
                     if (loaded.channels.isEmpty()) return@onSuccess

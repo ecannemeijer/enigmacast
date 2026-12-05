@@ -73,6 +73,14 @@ class TmdbHttp @Inject constructor(
     suspend fun popular(tv: Boolean, page: Int, language: String): String? =
         get(if (tv) "/tv/popular" else "/movie/popular", listOf("language" to language, "page" to page.toString()))
 
+    /** YouTube and other videos TMDB lists for a movie or series. Cached like the other calls. */
+    suspend fun videos(tv: Boolean, id: Int, language: String): String? =
+        get(com.enigmacast.domain.trailer.TrailerTmdb.path(tv, id), com.enigmacast.domain.trailer.TrailerTmdb.videoParams(language))
+
+    /** Films in cinemas now for [region] (ISO 3166-1). Same page shape as /movie/popular. */
+    suspend fun nowPlaying(page: Int, language: String, region: String): String? =
+        get("/movie/now_playing", listOf("language" to language, "page" to page.toString(), "region" to region.ifBlank { "US" }))
+
     /** Torrent grid filter: /discover/movie or /discover/tv with [params] (genre, sort_by…). */
     suspend fun discover(tv: Boolean, params: List<Pair<String, String>>): String? =
         get(if (tv) "/discover/tv" else "/discover/movie", params)

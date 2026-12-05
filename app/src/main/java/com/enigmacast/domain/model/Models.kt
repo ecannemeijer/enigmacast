@@ -116,6 +116,13 @@ data class PlaybackSettings(
      * films, 60 Hz for 30/60 fps) while a player fills the screen. Missing in older settings, so off.
      */
     val autoFrameRate: AutoFrameRateMode = AutoFrameRateMode.OFF,
+    /** Blank follows the app language. Otherwise a two-letter trailer language (en, nl, it, de, fr, es). */
+    val trailerLanguage: String = "",
+    val trailerEnglishFallback: Boolean = true,
+    val trailerPreferOfficial: Boolean = true,
+    val trailerAllowTeasers: Boolean = true,
+    val trailerAutoPlay: Boolean = true,
+    val trailerFullscreen: Boolean = true,
 )
 
 /** Off; switch once when fullscreen playback starts; or follow every change (zaps, next episode). */

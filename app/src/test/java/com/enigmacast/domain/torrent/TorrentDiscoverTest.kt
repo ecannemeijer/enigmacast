@@ -6,6 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class TorrentDiscoverTest {
+    @Test fun nowPlayingIsMoviesOnlyAndYieldsToSearch() {
+        assertTrue(TorrentTmdb.usesNowPlaying(TorrentKind.MOVIE, nowInCinema = true, query = ""))
+        assertTrue(TorrentTmdb.usesNowPlaying(TorrentKind.MOVIE, nowInCinema = true, query = "a"))
+        assertFalse(TorrentTmdb.usesNowPlaying(TorrentKind.MOVIE, nowInCinema = true, query = "dune"))
+        assertFalse(TorrentTmdb.usesNowPlaying(TorrentKind.MOVIE, nowInCinema = false, query = ""))
+        assertFalse(TorrentTmdb.usesNowPlaying(TorrentKind.TV, nowInCinema = true, query = ""))
+    }
+
     @Test fun popularWithoutGenreUsesThePopularList() {
         assertFalse(TorrentTmdb.needsDiscover(null, TorrentSort.POPULAR))
         assertTrue(TorrentTmdb.needsDiscover(28, TorrentSort.POPULAR))
