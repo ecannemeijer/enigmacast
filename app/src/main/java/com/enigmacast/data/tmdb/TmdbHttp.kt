@@ -73,6 +73,13 @@ class TmdbHttp @Inject constructor(
     suspend fun popular(tv: Boolean, page: Int, language: String): String? =
         get(if (tv) "/tv/popular" else "/movie/popular", listOf("language" to language, "page" to page.toString()))
 
+    /** Titles TMDB lists as recommendations, then the looser "similar" list when that is empty. */
+    suspend fun recommendations(tv: Boolean, id: Int, language: String): String? =
+        get(if (tv) "/tv/$id/recommendations" else "/movie/$id/recommendations", listOf("language" to language))
+
+    suspend fun similar(tv: Boolean, id: Int, language: String): String? =
+        get(if (tv) "/tv/$id/similar" else "/movie/$id/similar", listOf("language" to language))
+
     /** YouTube and other videos TMDB lists for a movie or series. Cached like the other calls. */
     suspend fun videos(tv: Boolean, id: Int, language: String): String? =
         get(com.enigmacast.domain.trailer.TrailerTmdb.path(tv, id), com.enigmacast.domain.trailer.TrailerTmdb.videoParams(language))

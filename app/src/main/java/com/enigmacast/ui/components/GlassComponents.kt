@@ -12,18 +12,22 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.focusable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsFocusedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
@@ -37,6 +41,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -82,24 +87,21 @@ fun EnigmaGlassButton(
     text: String,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
+    icon: ImageVector? = null,
+    compact: Boolean = false,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     val spec = LocalMotionSpec.current
     val scale by animateFloatAsState(
-        targetValue = if (focused && spec.animate) 1.08f else 1f,
+        targetValue = if (focused && spec.animate) (if (compact) 1.04f else 1.08f) else 1f,
         animationSpec = spec.focusTween(),
         label = "glassButton",
     )
-    val shape = skinShape(12.dp)
-    Text(
-        text = text,
-        color = if (focused) EnigmaColors.OnFocus else EnigmaColors.Text,
-        fontSize = EnigmaType.Body,
-        fontWeight = EnigmaType.Strong,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = modifier
+    val shape = skinShape(if (compact) 10.dp else 12.dp)
+    val content = if (focused) EnigmaColors.OnFocus else EnigmaColors.Text
+    Row(
+        modifier
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
@@ -113,8 +115,114 @@ fun EnigmaGlassButton(
                 confirm
             }
             .focusable(interactionSource = interaction)
-            .padding(horizontal = 22.dp, vertical = 12.dp),
+            .padding(
+                horizontal = if (compact) 14.dp else if (icon != null) 18.dp else 22.dp,
+                vertical = if (compact) 8.dp else 12.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
+    ) {
+        if (icon != null) Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(if (compact) 16.dp else 20.dp))
+        Text(
+            text = text,
+            color = content,
+            fontSize = if (compact) EnigmaType.Label else EnigmaType.Body,
+            fontWeight = EnigmaType.Strong,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+/** Small square next to Trailer: opens the list when more than one clip exists. */
+@Composable
+fun EnigmaGlassIconButton(
+    icon: ImageVector,
+    contentDescription: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val spec = LocalMotionSpec.current
+    val scale by animateFloatAsState(
+        targetValue = if (focused && spec.animate) 1.08f else 1f,
+        animationSpec = spec.focusTween(),
+        label = "glassIcon",
     )
+    val shape = skinShape(12.dp)
+    val tint = if (focused) EnigmaColors.OnFocus else EnigmaColors.Text
+    Box(
+        modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .size(40.dp)
+            .clip(shape)
+            .background(if (focused) EnigmaColors.Focus else EnigmaColors.Raised)
+            .border(1.dp, if (focused && spec.glow) EnigmaColors.Cyan else EnigmaColors.CardBorder, shape)
+            .onKeyEvent { event ->
+                val confirm = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
+                if (confirm && event.type == KeyEventType.KeyUp) onClick()
+                confirm
+            }
+            .focusable(interactionSource = interaction),
+        contentAlignment = Alignment.Center,
+    ) {
+        Icon(icon, contentDescription = contentDescription, tint = tint, modifier = Modifier.size(18.dp))
+    }
+}
+
+/** Icon with a short word, for the secondary actions under Play. */
+@Composable
+fun EnigmaIconAction(
+    icon: ImageVector,
+    label: String,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    val spec = LocalMotionSpec.current
+    val scale by animateFloatAsState(
+        targetValue = if (focused && spec.animate) 1.06f else 1f,
+        animationSpec = spec.focusTween(),
+        label = "iconAction",
+    )
+    val shape = skinShape(12.dp)
+    val content = if (focused) EnigmaColors.OnFocus else EnigmaColors.Text
+    Column(
+        modifier
+            .graphicsLayer {
+                scaleX = scale
+                scaleY = scale
+            }
+            .widthIn(min = 64.dp, max = 88.dp)
+            .clip(shape)
+            .background(if (focused) EnigmaColors.Focus else EnigmaColors.Raised)
+            .border(1.dp, if (focused && spec.glow) EnigmaColors.Cyan else EnigmaColors.CardBorder, shape)
+            .onKeyEvent { event ->
+                val confirm = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
+                if (confirm && event.type == KeyEventType.KeyUp) onClick()
+                confirm
+            }
+            .focusable(interactionSource = interaction)
+            .padding(horizontal = 6.dp, vertical = 6.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Icon(icon, contentDescription = null, tint = content, modifier = Modifier.size(18.dp))
+        Text(
+            label,
+            color = content,
+            fontSize = EnigmaType.Caption,
+            fontWeight = EnigmaType.Strong,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+            textAlign = TextAlign.Center,
+        )
+    }
 }
 
 @Composable

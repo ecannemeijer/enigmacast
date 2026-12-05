@@ -551,6 +551,7 @@ private fun TorrentInfoPage(i: TorrentInfo, model: TorrentViewModel) {
             onChooseStream = if (model.autoSelectEnabled && !isSeries) model::chooseStreamManually else null,
             chooseStreamLabel = stringResource(R.string.smart_choose_stream),
         ),
+        onOpenSimilar = model::openSimilar,
     )
 }
 
@@ -586,7 +587,6 @@ private fun TorrentEpisodes(i: TorrentInfo, model: TorrentViewModel) {
                         Modifier.focusProperties {
                             if (index == 0) left = FocusRequester.Cancel
                             if (index == i.episodes.lastIndex) right = FocusRequester.Cancel
-                            down = FocusRequester.Cancel
                         },
                     ) { model.chooseEpisode(e) }
                 }

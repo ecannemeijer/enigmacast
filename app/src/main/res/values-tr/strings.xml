@@ -723,6 +723,7 @@
     <string name="skin_glass_wave">Cam Dalga</string>
     <string name="home_director">Müdür</string>
     <string name="home_cast">Döküm</string>
+    <string name="home_similar">Benzer</string>
     <string name="home_runtime">%d dk</string>
     <string name="settings_home">Ana sayfa</string>
     <string name="home_country">Ülke</string>
@@ -1391,6 +1392,11 @@
     <string name="iptv_subtitles_count">%1$d / %2$d açık</string>
     <string name="iptv_library_add">Kitaplığa Ekle</string>
     <string name="iptv_library_remove">Kitaplıktan kaldır</string>
+    <string name="info_library">Kitaplık</string>
+    <string name="info_library_in">Kayıtlı</string>
+    <string name="info_download">İndir</string>
+    <string name="info_season">Sezon</string>
+    <string name="info_stream">Yayın</string>
     <string name="library_continue">İzlemeye devam et</string>
     <string name="library_iptv_favorites">IPTV favorileri</string>
     <string name="library_torrent_favorites">Torrent favorileri</string>

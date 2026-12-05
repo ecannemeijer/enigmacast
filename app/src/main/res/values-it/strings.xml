@@ -721,6 +721,7 @@
     <string name="skin_glass_wave">Vetro Onda</string>
     <string name="home_director">Regia</string>
     <string name="home_cast">Cast</string>
+    <string name="home_similar">Simili</string>
     <string name="home_runtime">%d min</string>
     <string name="settings_home">Pagina iniziale</string>
     <string name="home_country">Paese</string>
@@ -1362,6 +1363,11 @@
     <string name="iptv_subtitles_count">%1$d di %2$d attive</string>
     <string name="iptv_library_add">Aggiungi alla Libreria</string>
     <string name="iptv_library_remove">Rimuovi dalla Libreria</string>
+    <string name="info_library">Libreria</string>
+    <string name="info_library_in">Salvato</string>
+    <string name="info_download">Scarica</string>
+    <string name="info_season">Stagione</string>
+    <string name="info_stream">Stream</string>
     <string name="library_continue">Continua a guardare</string>
     <string name="library_iptv_favorites">Preferiti IPTV</string>
     <string name="library_torrent_favorites">Preferiti Torrent</string>

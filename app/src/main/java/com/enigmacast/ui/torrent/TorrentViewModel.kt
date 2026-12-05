@@ -305,11 +305,16 @@ class TorrentViewModel @Inject constructor(
     var restoreToken by mutableIntStateOf(0)
         private set
     private var infoJob: Job? = null
+    /** Info pages opened from the similar row. Back walks back to the title they were opened from. */
+    private val similarBack = ArrayDeque<TmdbTitle>()
 
     /** OK on a card: the info page, filled in with TMDB details (runtime, genres, cast, seasons). */
-    fun openTitle(title: TmdbTitle, resumeAt: Pair<Int, Int>? = null) {
-        returnOrigin = null
-        focusKey = title.key
+    fun openTitle(title: TmdbTitle, resumeAt: Pair<Int, Int>? = null, keepReturn: Boolean = false) {
+        if (!keepReturn) {
+            returnOrigin = null
+            similarBack.clear()
+            focusKey = title.key
+        }
         stepJob?.cancel()
         infoJob?.cancel()
         // A series continues at its latest saved episode (Continue watching or an earlier visit).
@@ -327,6 +332,15 @@ class TorrentViewModel @Inject constructor(
             val start = current.resumeEpisode?.first?.takeIf { n -> seasons.any { it.number == n } } ?: seasons.firstOrNull()?.number
             start?.let { chooseSeason(it) }
         }
+    }
+
+    /** OK on a similar title: that title's info page. Back returns to this one. */
+    fun openSimilar(title: TmdbTitle) {
+        val current = info?.title ?: return
+        if (current.key == title.key) return
+        similarBack.addLast(current)
+        while (similarBack.size > 8) similarBack.removeFirst()
+        openTitle(title, keepReturn = true)
     }
 
     /** The open info page, for "where to watch" on its actor pages to come back to. */
@@ -359,8 +373,12 @@ class TorrentViewModel @Inject constructor(
         return true
     }
 
-    /** Back on the info page: to the grid, on the same card. */
+    /** Back on the info page: to the title it was opened from, else the grid, on the same card. */
     fun closeInfo() {
+        similarBack.removeLastOrNull()?.let { parent ->
+            openTitle(parent, keepReturn = true)
+            return
+        }
         infoJob?.cancel()
         stepJob?.cancel()
         info = null

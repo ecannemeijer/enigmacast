@@ -723,6 +723,7 @@
     <string name="skin_glass_wave">Glass Wave</string>
     <string name="home_director">Director</string>
     <string name="home_cast">Cast</string>
+    <string name="home_similar">Similar</string>
     <string name="home_runtime">%d min</string>
     <string name="settings_home">Home page</string>
     <string name="home_country">Country</string>
@@ -1391,6 +1392,11 @@
     <string name="iptv_subtitles_count">%1$d of %2$d on</string>
     <string name="iptv_library_add">Add to Library</string>
     <string name="iptv_library_remove">Remove from Library</string>
+    <string name="info_library">Library</string>
+    <string name="info_library_in">Saved</string>
+    <string name="info_download">Download</string>
+    <string name="info_season">Season</string>
+    <string name="info_stream">Stream</string>
     <string name="library_continue">Continue watching</string>
     <string name="library_iptv_favorites">IPTV favorites</string>
     <string name="library_torrent_favorites">Torrent favorites</string>

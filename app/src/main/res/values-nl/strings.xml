@@ -720,6 +720,7 @@
     <string name="skin_glass_wave">Glas Golf</string>
     <string name="home_director">Regie</string>
     <string name="home_cast">Cast</string>
+    <string name="home_similar">Vergelijkbaar</string>
     <string name="home_runtime">%d min</string>
     <string name="settings_home">Startpagina</string>
     <string name="home_country">Land</string>
@@ -1383,6 +1384,11 @@
     <string name="iptv_subtitles_count">%1$d van %2$d aan</string>
     <string name="iptv_library_add">Toevoegen aan Bibliotheek</string>
     <string name="iptv_library_remove">Verwijderen uit Bibliotheek</string>
+    <string name="info_library">Bibliotheek</string>
+    <string name="info_library_in">Bewaard</string>
+    <string name="info_download">Download</string>
+    <string name="info_season">Seizoen</string>
+    <string name="info_stream">Stream</string>
     <string name="library_continue">Verder kijken</string>
     <string name="library_iptv_favorites">IPTV-favorieten</string>
     <string name="library_torrent_favorites">Torrent-favorieten</string>

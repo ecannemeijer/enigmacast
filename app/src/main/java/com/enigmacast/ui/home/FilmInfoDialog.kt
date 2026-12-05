@@ -21,7 +21,6 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,7 +30,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -41,6 +39,17 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.filled.Bookmark
+import androidx.compose.material.icons.filled.BookmarkBorder
+import androidx.compose.material.icons.filled.Download
+import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.Refresh
+import androidx.compose.material.icons.filled.VideoLibrary
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.focusProperties
@@ -69,6 +78,8 @@ import com.enigmacast.domain.films.HomeFilm
 import com.enigmacast.domain.films.TmdbCastMember
 import com.enigmacast.domain.model.BouquetEntry
 import com.enigmacast.ui.components.EnigmaGlassButton
+import com.enigmacast.ui.components.EnigmaGlassIconButton
+import com.enigmacast.ui.components.EnigmaIconAction
 import com.enigmacast.ui.components.EnigmaProgramProgress
 import com.enigmacast.ui.remote.Picon
 import com.enigmacast.ui.theme.EnigmaColors
@@ -96,6 +107,11 @@ fun FilmInfoDialog(
     vod: VodDetail? = null,
     /** This page as a place "where to watch" on its actor pages can come back to (null: no way back). */
     trail: com.enigmacast.domain.person.TrailOrigin? = null,
+    /**
+     * OK on a similar title. Null opens it on the Torrent page.
+     * The Torrent page itself replaces this info page, so Back returns to the title it came from.
+     */
+    onOpenSimilar: ((com.enigmacast.domain.torrent.TmdbTitle) -> Unit)? = null,
 ) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
       androidx.compose.runtime.CompositionLocalProvider(com.enigmacast.ui.person.LocalTrailOrigin provides trail) {
@@ -128,21 +144,23 @@ fun FilmInfoDialog(
                 ),
             )
             Box(Modifier.fillMaxSize().background(Brush.verticalGradient(0.5f to Color.Transparent, 1f to EnigmaColors.Canvas)))
-            // A series page pins the header. A film page still scrolls: header, then the rest, then cast.
+            // The page scrolls: the plot stays readable, then similar titles, then the cast.
             val scroll = androidx.compose.foundation.rememberScrollState()
             val scope = androidx.compose.runtime.rememberCoroutineScope()
-            val pageModifier = if (pinBelow) {
-                Modifier.fillMaxSize().padding(horizontal = EnigmaColors.SafeHorizontal, vertical = EnigmaColors.SafeVertical)
-            } else {
-                Modifier.fillMaxSize().verticalScroll(scroll).padding(horizontal = EnigmaColors.SafeHorizontal, vertical = EnigmaColors.SafeVertical)
-            }
             Column(
-                pageModifier,
+                Modifier
+                    .fillMaxSize()
+                    .verticalScroll(scroll)
+                    .padding(horizontal = EnigmaColors.SafeHorizontal, vertical = EnigmaColors.SafeVertical),
                 verticalArrangement = Arrangement.spacedBy(if (pinBelow) 8.dp else 10.dp),
             ) {
                 val posterW = if (pinBelow) 104.dp else 150.dp
                 val posterH = if (pinBelow) 156.dp else 225.dp
-                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(24.dp)) {
+                Row(
+                    Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(24.dp),
+                    verticalAlignment = Alignment.Top,
+                ) {
                     Box(
                         Modifier
                             .width(posterW)
@@ -214,8 +232,6 @@ fun FilmInfoDialog(
                                 color = EnigmaColors.Muted,
                                 fontSize = 14.sp,
                                 lineHeight = 19.sp,
-                                maxLines = if (pinBelow) 3 else Int.MAX_VALUE,
-                                overflow = if (pinBelow) TextOverflow.Ellipsis else TextOverflow.Clip,
                                 modifier = Modifier.fillMaxWidth(),
                             )
                         }
@@ -234,29 +250,7 @@ fun FilmInfoDialog(
                         }
                         if (airing && vod == null) EnigmaProgramProgress(film.event.progress(nowSec), Modifier.width(320.dp))
                         if (vod?.watch != null) com.enigmacast.ui.components.VodWatchLine(vod.watch)
-                        if (vod != null) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp).onFocusChanged { if (it.hasFocus) scope.launch { scroll.animateScrollTo(0) } }) {
-                            if (vod.resumeLabel != null && vod.onResume != null) {
-                                EnigmaGlassButton(vod.resumeLabel, vod.onResume, Modifier.focusRequester(watchFocus))
-                                vod.onPlay?.let { EnigmaGlassButton(stringResource(R.string.iptv_play_start), it) }
-                            } else if (vod.onPlay != null) {
-                                EnigmaGlassButton(stringResource(R.string.iptv_play), vod.onPlay, Modifier.focusRequester(watchFocus))
-                            }
-                            TrailerActions(movie.isSeries, movie.id)
-                            if (plot.length > PLOT_MORE_CHARS) {
-                                EnigmaGlassButton(stringResource(R.string.home_more), { showPlot = true })
-                            }
-                            vod.onFavorite?.let { toggle ->
-                                EnigmaGlassButton(stringResource(if (vod.favorite) R.string.iptv_library_remove else R.string.iptv_library_add), toggle)
-                            }
-                            vod.onDownload?.let { EnigmaGlassButton(vod.downloadLabel ?: stringResource(R.string.iptv_download), it) }
-                            vod.onDownloadSeason?.let { EnigmaGlassButton(stringResource(R.string.iptv_download_season), it) }
-                            vod.onChooseStream?.let { EnigmaGlassButton(vod.chooseStreamLabel.orEmpty(), it) }
-                            EnigmaGlassButton(
-                                stringResource(R.string.home_close),
-                                onClose,
-                                if (vod.onPlay == null && vod.onResume == null) Modifier.focusRequester(watchFocus) else Modifier,
-                            )
-                        }
+                        if (vod != null) VodActions(vod, plot, movie.isSeries, movie.id, watchFocus, onPlot = { showPlot = true }, onFocused = { scope.launch { scroll.animateScrollTo(0) } })
                         if (vod == null) FlowRow(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth().padding(top = 4.dp).onFocusChanged { if (it.hasFocus) scope.launch { scroll.animateScrollTo(0) } }) {
                             EnigmaGlassButton(
                                 stringResource(if (airing || ended) R.string.home_watch else R.string.home_watch_channel),
@@ -279,17 +273,32 @@ fun FilmInfoDialog(
                         }
                     }
                 }
-                val belowContent = vod?.below
                 if (pinBelow) {
-                    Box(Modifier.weight(1f).fillMaxWidth().fillMaxHeight()) {
-                        belowContent?.let { it() }
+                    Box(Modifier.fillMaxWidth()) {
+                        vod?.below?.let { it() }
                     }
-                } else {
-                    // A series page shows its episodes first, then the cast under them.
-                    belowContent?.let { it() }
-                    if (movie.cast.isNotEmpty() || movie.directors.isNotEmpty()) {
-                        CastRow(movie.cast, movie.directors)
+                }
+                val similarModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel<SimilarViewModel>()
+                LaunchedEffect(movie.id, movie.isSeries) { similarModel.prepare(movie.isSeries, movie.id) }
+                val similarFocus = remember { FocusRequester() }
+                val castFocus = remember { FocusRequester() }
+                val similarTitles = similarModel.titles
+                val hasCast = movie.cast.isNotEmpty() || movie.directors.isNotEmpty()
+                if (similarTitles.isNotEmpty()) {
+                    val nav = com.enigmacast.ui.person.LocalTitleNavigation.current
+                    SimilarRow(
+                        similarTitles,
+                        similarFocus,
+                        down = if (hasCast) castFocus else FocusRequester.Cancel,
+                    ) { title ->
+                        if (onOpenSimilar != null) onOpenSimilar(title) else {
+                            similarModel.openOnTorrent(title)
+                            nav?.onTorrent?.invoke()
+                        }
                     }
+                }
+                if (hasCast) {
+                    CastRow(movie.cast, movie.directors, firstFocus = castFocus)
                 }
             }
             if (showPlot) {
@@ -339,26 +348,166 @@ data class VodDetail(
 )
 
 /**
- * Trailer for an IPTV or torrent film or series. Hidden until a YouTube trailer is known,
- * and hidden on the live-TV info page (that page has no [vod] block).
+ * Play and Trailer on one row. Library, download, season, stream and the full plot sit
+ * under them as icons, so a long title never wraps the row. Back still closes the page.
  */
 @Composable
-private fun TrailerActions(isSeries: Boolean, rawId: Int) {
+private fun VodActions(
+    vod: VodDetail,
+    plot: String,
+    isSeries: Boolean,
+    rawId: Int,
+    watchFocus: FocusRequester,
+    onPlot: () -> Unit,
+    onFocused: () -> Unit,
+) {
+    val below = remember { FocusRequester() }
+    val playShown = (vod.resumeLabel != null && vod.onResume != null) || vod.onPlay != null
+    val lead = when {
+        vod.onFavorite != null -> "library"
+        vod.onDownload != null -> "download"
+        vod.onDownloadSeason != null -> "season"
+        vod.onChooseStream != null -> "stream"
+        plot.length > PLOT_MORE_CHARS -> "more"
+        else -> null
+    }
+    val tail = when {
+        plot.length > PLOT_MORE_CHARS -> "more"
+        vod.onChooseStream != null -> "stream"
+        vod.onDownloadSeason != null -> "season"
+        vod.onDownload != null -> "download"
+        vod.onFavorite != null -> "library"
+        else -> null
+    }
+    val down = if (lead != null) below else null
+    fun slot(id: String): Modifier = Modifier
+        .then(if (id == lead) Modifier.focusRequester(below) else Modifier)
+        .then(if (!playShown && id == lead) Modifier.focusRequester(watchFocus) else Modifier)
+        .focusProperties {
+            if (id == lead) left = FocusRequester.Cancel
+            if (id == tail) right = FocusRequester.Cancel
+        }
+    Column(Modifier.fillMaxWidth().padding(top = 4.dp).onFocusChanged { if (it.hasFocus) onFocused() }) {
+        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+            if (vod.resumeLabel != null && vod.onResume != null) {
+                EnigmaGlassButton(
+                    vod.resumeLabel,
+                    vod.onResume,
+                    Modifier.focusRequester(watchFocus).downTo(down),
+                    icon = Icons.Filled.PlayArrow,
+                    compact = true,
+                )
+                vod.onPlay?.let {
+                    EnigmaGlassButton(
+                        stringResource(R.string.iptv_play_start),
+                        it,
+                        Modifier.downTo(down),
+                        icon = Icons.Filled.Refresh,
+                        compact = true,
+                    )
+                }
+            } else if (vod.onPlay != null) {
+                EnigmaGlassButton(
+                    stringResource(R.string.iptv_play),
+                    vod.onPlay,
+                    Modifier.focusRequester(watchFocus).downTo(down),
+                    icon = Icons.Filled.PlayArrow,
+                    compact = true,
+                )
+            }
+            TrailerActions(isSeries, rawId, down, initialFocus = if (playShown || lead != null) null else watchFocus)
+        }
+        if (lead != null) {
+            val genericDownload = stringResource(R.string.iptv_download)
+            val downloadLabel = vod.downloadLabel?.takeIf { it.isNotBlank() && it != genericDownload }
+                ?: stringResource(R.string.info_download)
+            Row(
+                Modifier.padding(top = 8.dp),
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.Top,
+            ) {
+                vod.onFavorite?.let { toggle ->
+                    EnigmaIconAction(
+                        icon = if (vod.favorite) Icons.Filled.Bookmark else Icons.Filled.BookmarkBorder,
+                        label = stringResource(if (vod.favorite) R.string.info_library_in else R.string.info_library),
+                        onClick = toggle,
+                        modifier = slot("library"),
+                    )
+                }
+                vod.onDownload?.let { action ->
+                    EnigmaIconAction(
+                        icon = Icons.Filled.Download,
+                        label = downloadLabel,
+                        onClick = action,
+                        modifier = slot("download"),
+                    )
+                }
+                vod.onDownloadSeason?.let { action ->
+                    EnigmaIconAction(
+                        icon = Icons.Filled.VideoLibrary,
+                        label = stringResource(R.string.info_season),
+                        onClick = action,
+                        modifier = slot("season"),
+                    )
+                }
+                vod.onChooseStream?.let { action ->
+                    EnigmaIconAction(
+                        icon = Icons.AutoMirrored.Filled.List,
+                        label = stringResource(R.string.info_stream),
+                        onClick = action,
+                        modifier = slot("stream"),
+                    )
+                }
+                if (plot.length > PLOT_MORE_CHARS) {
+                    EnigmaIconAction(
+                        icon = Icons.Filled.Info,
+                        label = stringResource(R.string.home_more),
+                        onClick = onPlot,
+                        modifier = slot("more"),
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun Modifier.downTo(target: FocusRequester?): Modifier =
+    if (target == null) this else focusProperties { down = target }
+
+/**
+ * Trailer for an IPTV or torrent film or series. Hidden until a YouTube trailer is known.
+ * Extra clips open from the chevron beside the button, not from a second full-width pill.
+ */
+@Composable
+private fun TrailerActions(isSeries: Boolean, rawId: Int, down: FocusRequester?, initialFocus: FocusRequester?) {
     val model = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel<com.enigmacast.ui.trailer.TrailerViewModel>()
-    val trailerFocus = remember { androidx.compose.ui.focus.FocusRequester() }
+    val trailerFocus = remember { FocusRequester() }
     var restore by remember { androidx.compose.runtime.mutableIntStateOf(0) }
     androidx.compose.runtime.LaunchedEffect(isSeries, rawId) { model.prepare(isSeries, rawId) }
     androidx.compose.runtime.LaunchedEffect(restore) {
         if (restore > 0) trailerFocus.requestWhenReady()
     }
     if (model.clips.isNotEmpty()) {
-        EnigmaGlassButton(
-            stringResource(R.string.trailer_watch),
-            model::playBest,
-            Modifier.focusRequester(trailerFocus),
-        )
-        if (model.clips.size > 1) {
-            EnigmaGlassButton(stringResource(R.string.trailer_select), model::showChoices)
+        Row(horizontalArrangement = Arrangement.spacedBy(4.dp), verticalAlignment = Alignment.CenterVertically) {
+            EnigmaGlassButton(
+                stringResource(R.string.trailer_watch),
+                model::playBest,
+                Modifier
+                    .focusRequester(trailerFocus)
+                    .then(if (initialFocus != null) Modifier.focusRequester(initialFocus) else Modifier)
+                    .downTo(down)
+                    .then(if (model.clips.size > 1) Modifier else Modifier.focusProperties { right = FocusRequester.Cancel }),
+                icon = Icons.Filled.Movie,
+                compact = true,
+            )
+            if (model.clips.size > 1) {
+                EnigmaGlassIconButton(
+                    icon = Icons.Filled.KeyboardArrowDown,
+                    contentDescription = stringResource(R.string.trailer_select),
+                    onClick = model::showChoices,
+                    modifier = Modifier.downTo(down).focusProperties { right = FocusRequester.Cancel },
+                )
+            }
         }
     }
     if (model.choosing) {
@@ -410,12 +559,84 @@ internal fun PlotDialog(title: String, plot: String, onClose: () -> Unit) {
     }
 }
 
+/** Similar titles above the cast. Down from the last poster continues to the cast. */
+@Composable
+private fun SimilarRow(
+    titles: List<com.enigmacast.domain.torrent.TmdbTitle>,
+    firstFocus: FocusRequester,
+    down: FocusRequester,
+    onOpen: (com.enigmacast.domain.torrent.TmdbTitle) -> Unit,
+) {
+    val focus = remember(titles) { List(titles.size) { FocusRequester() } }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        Text(stringResource(R.string.home_similar), color = EnigmaColors.Text, fontSize = 15.sp, fontWeight = EnigmaType.Strong)
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 2.dp, horizontal = 2.dp)) {
+            itemsIndexed(titles, key = { _, it -> it.key }) { index, title ->
+                SimilarCard(
+                    title,
+                    Modifier.focusRequester(if (index == 0) firstFocus else focus[index]).focusProperties {
+                        if (index == 0) left = FocusRequester.Cancel
+                        if (index == titles.lastIndex) right = FocusRequester.Cancel
+                        this.down = down
+                    },
+                ) { onOpen(title) }
+            }
+        }
+    }
+}
+
+@Composable
+private fun SimilarCard(
+    title: com.enigmacast.domain.torrent.TmdbTitle,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    val interaction = remember { MutableInteractionSource() }
+    val focused by interaction.collectIsFocusedAsState()
+    Column(
+        modifier.width(112.dp).clickable(interactionSource = interaction, indication = null, onClick = onClick),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Box(
+            Modifier
+                .fillMaxWidth()
+                .height(168.dp)
+                .clip(skinShape(8.dp))
+                .background(EnigmaColors.Card)
+                .border(if (focused) 2.dp else 1.dp, if (focused) EnigmaColors.Cyan else EnigmaColors.CardBorder, skinShape(8.dp)),
+        ) {
+            val poster = title.poster
+            if (!poster.isNullOrBlank()) {
+                AsyncImage(
+                    model = poster,
+                    contentDescription = title.title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
+        }
+        Text(
+            title.title,
+            color = if (focused) EnigmaColors.Text else EnigmaColors.Muted,
+            fontSize = 12.sp,
+            fontWeight = EnigmaType.Strong,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
 /**
  * The cast of a film or series. OK on an actor opens their page (bio and filmography); Back
  * there returns to the same actor card.
  */
 @Composable
-private fun CastRow(actors: List<TmdbCastMember>, directors: List<String> = emptyList()) {
+private fun CastRow(
+    actors: List<TmdbCastMember>,
+    directors: List<String> = emptyList(),
+    firstFocus: FocusRequester? = null,
+    down: FocusRequester = FocusRequester.Cancel,
+) {
     // The directors lead the row as cards of their own: OK opens their page (what they directed).
     val directorLabel = stringResource(R.string.home_director)
     val cast = remember(actors, directors, directorLabel) {
@@ -423,7 +644,8 @@ private fun CastRow(actors: List<TmdbCastMember>, directors: List<String> = empt
     }
     var actorIndex by remember { mutableStateOf<Int?>(null) }
     var returnTo by remember { mutableStateOf<Int?>(null) }
-    val focus = remember(cast) { List(cast.size) { FocusRequester() } }
+    val ownFocus = remember(cast) { List(cast.size) { FocusRequester() } }
+    val focus = if (firstFocus != null && ownFocus.isNotEmpty()) listOf(firstFocus) + ownFocus.drop(1) else ownFocus
     Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
         Text(stringResource(R.string.home_cast), color = EnigmaColors.Text, fontSize = 15.sp, fontWeight = EnigmaType.Strong)
         LazyRow(horizontalArrangement = Arrangement.spacedBy(10.dp), contentPadding = PaddingValues(vertical = 2.dp, horizontal = 2.dp)) {
@@ -431,10 +653,9 @@ private fun CastRow(actors: List<TmdbCastMember>, directors: List<String> = empt
                 CastCard(
                     member,
                     Modifier.focusRequester(focus[index]).focusProperties {
-                        // The last row of the page: no way out sideways or down.
                         if (index == 0) left = FocusRequester.Cancel
                         if (index == cast.lastIndex) right = FocusRequester.Cancel
-                        down = FocusRequester.Cancel
+                        this.down = down
                     },
                 ) { actorIndex = index }
             }

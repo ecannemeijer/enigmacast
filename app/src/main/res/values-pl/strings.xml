@@ -723,6 +723,7 @@
     <string name="skin_glass_wave">Fala szklana</string>
     <string name="home_director">Dyrektor</string>
     <string name="home_cast">Obsada</string>
+    <string name="home_similar">Podobne</string>
     <string name="home_runtime">%d min</string>
     <string name="settings_home">Strona główna</string>
     <string name="home_country">Kraj</string>
@@ -1391,6 +1392,11 @@
     <string name="iptv_subtitles_count">%1$d %2$d</string>
     <string name="iptv_library_add">Dodaj do biblioteki</string>
     <string name="iptv_library_remove">Usuń z biblioteki</string>
+    <string name="info_library">Biblioteka</string>
+    <string name="info_library_in">Zapisane</string>
+    <string name="info_download">Pobierz</string>
+    <string name="info_season">Sezon</string>
+    <string name="info_stream">Strumień</string>
     <string name="library_continue">Kontynuuj oglądanie</string>
     <string name="library_iptv_favorites">Ulubione IPTV</string>
     <string name="library_torrent_favorites">Ulubione torrenty</string>
