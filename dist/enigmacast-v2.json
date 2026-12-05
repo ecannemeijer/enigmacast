@@ -1,8 +1,8 @@
 {
-  "versionCode": 149,
-  "versionName": "1.0.11",
+  "versionCode": 155,
+  "versionName": "1.0.17",
   "apkUrl": "https://github.com/ecannemeijer/enigmacast/releases/latest/download/enigmacast.apk",
-  "notes": "EnigmaCast is better at choosing the audio language you prefer for torrent playback. If there is no stream in your language, it tells you and asks before playing another language.",
+  "notes": "- Trailers for films and series play inside EnigmaCast. Live TV has no trailer button, and a trailer does not start the film.\n- Film and series info pages group Play and Resume, then Trailer. Library, Download, Season, Stream and More are on the next row. Similar titles sit under the plot, and the cast sits under those titles. The page scrolls so the full plot stays readable.\n- An embedded subtitle language chosen on one episode of a series is selected again on the next episode, for IPTV and torrents.\n- Torrents can be sorted by Trending, using TMDB's list for the week.\n- Cinema Mode can play a short local intro before an IPTV movie or a torrent movie. It is off by default. Series stay off until you turn them on. Live TV, radio and the trailer button are unchanged.\n- The intro is only the video. There is no skip button, title, logo or theme picture on top of it.\n- The mark at the top of the menu is now a picture instead of a vector icon.\n- Torrent source choices in Settings stay in sync with the torrent manifest.",
   "companion": {
     "versionCode": 121,
     "versionName": "1.0.0",

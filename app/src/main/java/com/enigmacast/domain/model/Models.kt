@@ -2,6 +2,7 @@ package com.enigmacast.domain.model
 
 import androidx.annotation.StringRes
 import com.enigmacast.R
+import com.enigmacast.domain.cinema.CinemaSettings
 import com.enigmacast.domain.network.AccessMode
 import com.enigmacast.domain.network.StreamProfile
 import com.enigmacast.domain.network.TranscodePreset
@@ -381,6 +382,8 @@ data class AppSettings(
     val fallbackEpgCountries: List<String> = emptyList(),
     /** Settings › Torrent: automatic stream selection; missing in older settings, so it stays off. */
     val torrentSelection: com.enigmacast.domain.torrent.smart.TorrentSelectionSettings = com.enigmacast.domain.torrent.smart.TorrentSelectionSettings(),
+    /** Settings › Cinema Mode. Missing in older settings, so it stays off. */
+    val cinema: CinemaSettings = CinemaSettings(),
 ) {
     fun activeReceiver(): ReceiverConfig? {
         return receivers.firstOrNull { it.id == activeReceiverId } ?: receivers.firstOrNull()

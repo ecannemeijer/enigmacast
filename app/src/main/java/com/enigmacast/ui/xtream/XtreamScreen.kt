@@ -848,6 +848,30 @@ fun XtreamScreen(
                 )
             }
         }
+        model.cinema?.let { face ->
+            com.enigmacast.ui.cinema.CinemaStage(
+                title = face.title,
+                year = face.year,
+                theme = face.theme,
+                showTitle = face.showTitle,
+                showStatus = face.showStatus,
+                status = stringResource(if (face.playIntro) R.string.cinema_status_intro else R.string.cinema_status_preparing),
+                allowSkip = face.allowSkip,
+                sound = face.sound,
+                volumePercent = face.volume,
+                curtains = face.curtains,
+                fade = face.fade,
+                playIntro = face.playIntro,
+                owner = model.cinemaOwner,
+                onFinished = model::finishCinemaIntro,
+                onCancel = model::cancelCinema,
+            )
+        }
+        if (model.cinemaIntermission && model.playing != null && !model.playerState.playing && model.playerState.playbackState == "READY" &&
+            model.playing?.item?.section != com.enigmacast.domain.xtream.XtreamSection.LIVE
+        ) {
+            com.enigmacast.ui.cinema.CinemaIntermission(model.cinemaTheme, model.playing?.item?.name)
+        }
     }
 }
 

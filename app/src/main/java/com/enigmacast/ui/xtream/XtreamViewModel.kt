@@ -351,9 +351,39 @@ class XtreamViewModel @Inject constructor(
 
     /** HDMI passthrough setting for the IPTV players (off: audio decoded to PCM). */
     @Volatile private var hdmiPassthrough = false
+    @Volatile private var cinemaSettings = com.enigmacast.domain.cinema.CinemaSettings()
+    private var cinemaIntroDone = false
+    private var cinemaRun: com.enigmacast.domain.cinema.CinemaRun? = null
+    private var cinemaReady: (() -> Unit)? = null
+    private var cinemaFrameOverride = false
+    var cinema by mutableStateOf<CinemaFace?>(null)
+        private set
+    var cinemaIntermission by mutableStateOf(false)
+        private set
+    var cinemaTheme by mutableStateOf(com.enigmacast.domain.cinema.CinemaTheme.GOLD)
+        private set
+
+    data class CinemaFace(
+        val title: String,
+        val year: String?,
+        val playIntro: Boolean,
+        val theme: com.enigmacast.domain.cinema.CinemaTheme,
+        val showTitle: Boolean,
+        val showStatus: Boolean,
+        val allowSkip: Boolean,
+        val sound: Boolean,
+        val volume: Int,
+        val curtains: Boolean,
+        val fade: Boolean,
+    )
+
+    internal val cinemaOwner: com.enigmacast.playback.PlaybackOwner get() = playbackOwner
 
     init {
-        viewModelScope.launch { settingsRepository.settings.collect { hdmiPassthrough = it.playback.hdmiPassthrough } }
+        viewModelScope.launch { settingsRepository.settings.collect {
+            hdmiPassthrough = it.playback.hdmiPassthrough
+            cinemaSettings = it.cinema.sanitized()
+        } }
         // A level changed on another device (sync pull) applies to the channel that plays, too.
         viewModelScope.launch {
             kotlinx.coroutines.flow.combine(boostKey, boostStore.levels) { key, levels -> if (key.isBlank()) 0 else levels[key] ?: 0 }
@@ -1428,7 +1458,77 @@ class XtreamViewModel @Inject constructor(
 
     fun seekBy(deltaMs: Long) { player?.let { seekTo(it.currentPosition + deltaMs) } }
 
+    private fun armCinema(title: String, year: String?, content: com.enigmacast.domain.cinema.CinemaContent, resuming: Boolean): Boolean {
+        if (cinemaRun != null) return false
+        val settings = cinemaSettings
+        val show = com.enigmacast.domain.cinema.CinemaPolicy.wantsIntro(settings, content, resuming, cinemaIntroDone)
+        val series = content == com.enigmacast.domain.cinema.CinemaContent.IPTV_SERIES
+        if (!show) {
+            if (series && com.enigmacast.domain.cinema.CinemaPolicy.applies(settings, content) && settings.introOncePerSeriesSession && resuming && settings.skipIntroWhenResuming) {
+                cinemaIntroDone = true
+            }
+            return false
+        }
+        cinemaIntroDone = true
+        cinemaRun = com.enigmacast.domain.cinema.CinemaRun.reduce(com.enigmacast.domain.cinema.CinemaRun(), com.enigmacast.domain.cinema.CinemaEvent.Start)
+        cinemaTheme = settings.theme
+        cinema = CinemaFace(
+            title, year, true, settings.theme, settings.showTitle, settings.showStatus,
+            settings.allowSkip, settings.introSound, settings.introVolume, settings.animatedCurtains, settings.fadeTransition,
+        )
+        return true
+    }
+
+    private fun cinemaReadyToPlay(play: () -> Unit) {
+        cinemaReady = play
+        val current = cinemaRun ?: return
+        val next = com.enigmacast.domain.cinema.CinemaRun.reduce(current, com.enigmacast.domain.cinema.CinemaEvent.ContentReady)
+        cinemaRun = next
+        if (next.step == com.enigmacast.domain.cinema.CinemaStep.HandedOff) handoffCinema()
+    }
+
+    fun finishCinemaIntro() {
+        val current = cinemaRun ?: return
+        val next = com.enigmacast.domain.cinema.CinemaRun.reduce(current, com.enigmacast.domain.cinema.CinemaEvent.IntroEnded)
+        cinemaRun = next
+        cinema = cinema?.copy(playIntro = false)
+        if (next.step == com.enigmacast.domain.cinema.CinemaStep.HandedOff) handoffCinema()
+    }
+
+    fun cancelCinema() {
+        cinemaIntroDone = false
+        dismissCinema()
+    }
+
+    private fun handoffCinema() {
+        val play = cinemaReady
+        dismissCinema()
+        if (cinemaSettings.matchFrameRate && com.enigmacast.playback.AutoFrameRate.mode == com.enigmacast.domain.model.AutoFrameRateMode.OFF) {
+            com.enigmacast.playback.AutoFrameRate.mode = com.enigmacast.domain.model.AutoFrameRateMode.START
+            cinemaFrameOverride = true
+        }
+        cinemaIntermission = cinemaSettings.intermissionOnPause
+        play?.invoke()
+    }
+
+    private fun dismissCinema() {
+        cinema = null
+        cinemaRun = null
+        cinemaReady = null
+        com.enigmacast.ui.cinema.CinemaIntroBridge.requestStop()
+    }
+
     fun playFilm(item: XtreamItem, fromStart: Boolean) {
+        val year = detailFilm?.movie?.year?.takeIf { it > 0 }?.toString()
+        val resuming = !fromStart && resumeOf(item) > 0L
+        if (armCinema(item.name, year, com.enigmacast.domain.cinema.CinemaContent.IPTV_MOVIE, resuming)) {
+            cinemaReadyToPlay { playFilmNow(item, fromStart) }
+            return
+        }
+        playFilmNow(item, fromStart)
+    }
+
+    private fun playFilmNow(item: XtreamItem, fromStart: Boolean) {
         val account = accountFor(item.providerId) ?: return
         if (launchOrigin == null) vodFromDashboard = true
         val remote = item.url.ifBlank { XtreamUrls.movie(account, item.id, item.extension) }
@@ -2178,6 +2278,17 @@ class XtreamViewModel @Inject constructor(
     }
 
     fun playEpisode(episode: XtreamEpisode, show: XtreamItem? = series, fromStart: Boolean = false) {
+        val title = listOfNotNull(show?.name, episode.title).filter { it.isNotBlank() }.joinToString(" · ").ifBlank { episode.title }
+        val year = detailFilm?.movie?.year?.takeIf { it > 0 }?.toString()
+        val resuming = !fromStart && resumeOf(episode, show) > 0L
+        if (armCinema(title, year, com.enigmacast.domain.cinema.CinemaContent.IPTV_SERIES, resuming)) {
+            cinemaReadyToPlay { playEpisodeNow(episode, show, fromStart) }
+            return
+        }
+        playEpisodeNow(episode, show, fromStart)
+    }
+
+    private fun playEpisodeNow(episode: XtreamEpisode, show: XtreamItem? = series, fromStart: Boolean = false) {
         val account = show?.let { accountFor(it.providerId) } ?: account ?: return
         if (launchOrigin == null) vodFromDashboard = true
         val series = show
@@ -2868,13 +2979,14 @@ class XtreamViewModel @Inject constructor(
 
     /** Leaving the page: the stream stops, the lists stay for next time. */
     fun stop() {
+        val keepIntro = cinema != null
         iptvRecoveryJob?.cancel()
         iptvRecoveryJob = null
         iptvRetries.reset()
         providerLimitRetries.reset()
         tickJob?.cancel()
-        saveResume()
-        resumeKey = null
+        if (!keepIntro) saveResume()
+        if (!keepIntro) resumeKey = null
         clearExternalSubtitles()
         cues = emptyList()
         playbackOwner.release(com.enigmacast.playback.PlaybackOwner.Owner.IPTV)
@@ -2882,8 +2994,17 @@ class XtreamViewModel @Inject constructor(
         player?.clearMediaItems()
         streamConnections.closeAll()
         titleJob?.cancel()
-        titleInfo = null
+        if (!keepIntro) titleInfo = null
         playing = null
+        if (!keepIntro) {
+            cinemaIntroDone = false
+            dismissCinema()
+            if (cinemaFrameOverride) {
+                com.enigmacast.playback.AutoFrameRate.mode = com.enigmacast.domain.model.AutoFrameRateMode.OFF
+                cinemaFrameOverride = false
+            }
+            cinemaIntermission = false
+        }
     }
 
     fun setForeground(front: Boolean) {

@@ -25,6 +25,7 @@ class SettingsViewModel @Inject constructor(
     private val syncEngine: com.enigmacast.sync.SyncEngine,
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
     private val tvHome: com.enigmacast.data.tvhome.TvHomePublisher,
+    val playbackOwner: com.enigmacast.playback.PlaybackOwner,
 ) : ViewModel() {
     /** Settings › Receivers "Refresh channels & bouquets now": per receiver id. */
     sealed interface ChannelRefresh {
@@ -134,6 +135,9 @@ class SettingsViewModel @Inject constructor(
     /** Same path as the Red key: frees the old box's tuner, saves, full sync, Premium check on Free. */
     fun selectReceiver(id: String) = switcher.switchTo(id)
     fun removeReceiver(id: String) = update { ReceiverList.remove(it, id) }
+    fun updateCinema(transform: (com.enigmacast.domain.cinema.CinemaSettings) -> com.enigmacast.domain.cinema.CinemaSettings) =
+        update { it.copy(cinema = transform(it.cinema).sanitized()) }
+
     fun setInsecureCertificates(enabled: Boolean) = update { current ->
         val active = current.activeReceiver() ?: return@update current
         val updated = active.copy(allowInsecureCertificates = enabled)

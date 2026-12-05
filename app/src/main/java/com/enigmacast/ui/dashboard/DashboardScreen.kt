@@ -175,6 +175,7 @@ private enum class SettingPage {
     Receivers,
     Receiver,
     Playback,
+    Cinema,
     Viewing,
     Keys,
     Guide,
@@ -1631,6 +1632,7 @@ private fun SettingsHub(
                 SettingNav(NavIconStyle.Enigma, stringResource(R.string.settings_receivers), page == SettingPage.Receivers, navFocus.getValue(SettingPage.Receivers), pageFocus, menuFocus, pageContentFocus, opensPage = true, onFocus = { showPage(SettingPage.Receivers) }) { enterPage(SettingPage.Receivers) }
                 SettingNav(EnigmaIcons.Power, stringResource(R.string.nav_receiver), page == SettingPage.Receiver, navFocus.getValue(SettingPage.Receiver), pageFocus, menuFocus, pageContentFocus, opensPage = true, onFocus = { showPage(SettingPage.Receiver) }) { enterPage(SettingPage.Receiver) }
                 SettingNav(Icons.Filled.PlayArrow, stringResource(R.string.settings_playback), page == SettingPage.Playback, navFocus.getValue(SettingPage.Playback), pageFocus, menuFocus, pageContentFocus, opensPage = true, onFocus = { showPage(SettingPage.Playback) }) { enterPage(SettingPage.Playback) }
+                SettingNav(Icons.Filled.PlayArrow, stringResource(R.string.settings_cinema), page == SettingPage.Cinema, navFocus.getValue(SettingPage.Cinema), pageFocus, menuFocus, pageContentFocus, opensPage = true, onFocus = { showPage(SettingPage.Cinema) }) { enterPage(SettingPage.Cinema) }
                 SettingNav(EnigmaIcons.Layers, stringResource(R.string.settings_viewing), page == SettingPage.Viewing, navFocus.getValue(SettingPage.Viewing), pageFocus, menuFocus, pageContentFocus, opensPage = true, onFocus = { showPage(SettingPage.Viewing) }) { enterPage(SettingPage.Viewing) }
                 SettingNav(Icons.Filled.Settings, stringResource(R.string.settings_keys), page == SettingPage.Keys, navFocus.getValue(SettingPage.Keys), pageFocus, menuFocus, pageContentFocus, opensPage = true, onFocus = { showPage(SettingPage.Keys) }) { enterPage(SettingPage.Keys) }
                 SettingNav(EnigmaIcons.Guide, stringResource(R.string.settings_guide_home), page == SettingPage.Guide, navFocus.getValue(SettingPage.Guide), pageFocus, menuFocus, pageContentFocus, opensPage = true, onFocus = { showPage(SettingPage.Guide) }) { enterPage(SettingPage.Guide) }
@@ -1708,6 +1710,12 @@ private fun SettingsHub(
                     SettingPage.Companion -> com.enigmacast.companionbridge.ui.CompanionLinkPanel(pageContentFocus)
                     SettingPage.Account -> com.enigmacast.ui.account.AccountSettingsPanel(pageContentFocus)
                     SettingPage.Remote -> RemoteAccessSettingsPanel(contentFocus = pageContentFocus)
+                    SettingPage.Cinema -> com.enigmacast.ui.cinema.CinemaSettingsPanel(
+                        settings.cinema,
+                        viewModel::updateCinema,
+                        viewModel.playbackOwner,
+                        pageContentFocus,
+                    )
                     SettingPage.Playback -> PlaybackSettingsPanel(
                         settings.streamMode,
                         settings.playback.lowLatency,

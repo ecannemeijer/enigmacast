@@ -181,6 +181,35 @@ class TorrentViewModel @Inject constructor(
     @Volatile private var hdmiPassthrough = false
     /** Settings › Torrent: automatic stream selection and its preferences. */
     @Volatile private var selection = com.enigmacast.domain.torrent.smart.TorrentSelectionSettings()
+    @Volatile private var cinemaSettings = com.enigmacast.domain.cinema.CinemaSettings()
+    /** Intro already used in this viewing. Cleared when playback is left, not on the next episode or a retry. */
+    private var cinemaIntroDone = false
+    private var cinemaRun: com.enigmacast.domain.cinema.CinemaRun? = null
+    private var cinemaReady: (() -> Unit)? = null
+    private var cinemaFrameOverride = false
+    var cinema by mutableStateOf<CinemaFace?>(null)
+        private set
+    var cinemaIntermission by mutableStateOf(false)
+        private set
+    var cinemaTheme by mutableStateOf(com.enigmacast.domain.cinema.CinemaTheme.GOLD)
+        private set
+
+    /** What the intro screen shows. The film player starts only after this goes away. */
+    data class CinemaFace(
+        val title: String,
+        val year: String?,
+        val playIntro: Boolean,
+        val theme: com.enigmacast.domain.cinema.CinemaTheme,
+        val showTitle: Boolean,
+        val showStatus: Boolean,
+        val allowSkip: Boolean,
+        val sound: Boolean,
+        val volume: Int,
+        val curtains: Boolean,
+        val fade: Boolean,
+    )
+
+    internal val cinemaOwner: PlaybackOwner get() = owner
 
     init {
         reload(); loadGenres()
@@ -188,6 +217,7 @@ class TorrentViewModel @Inject constructor(
             settingsRepository.settings.collect {
                 hdmiPassthrough = it.playback.hdmiPassthrough
                 selection = it.torrentSelection.sanitized()
+                cinemaSettings = it.cinema.sanitized()
             }
         }
     }
@@ -679,10 +709,85 @@ class TorrentViewModel @Inject constructor(
     }
 
     private fun startPrepared(o: TorrentOverlay.Streams, stream: TorrentStream, rememberKey: String?) {
+        if (holdForCinema(o.title)) startPreparedNow(o, stream, rememberKey, holdPlay = true)
+        else startPreparedNow(o, stream, rememberKey, holdPlay = false)
+    }
+
+    private fun holdForCinema(title: TmdbTitle): Boolean {
+        if (cinemaRun != null) return false
+        val content = if (title.kind == TorrentKind.TV) com.enigmacast.domain.cinema.CinemaContent.TORRENT_SERIES else com.enigmacast.domain.cinema.CinemaContent.TORRENT_MOVIE
+        val resuming = (seekOnStart ?: 0L) >= ResumePolicy.MIN_RESUME_MS
+        val settings = cinemaSettings
+        val show = com.enigmacast.domain.cinema.CinemaPolicy.wantsIntro(settings, content, resuming, cinemaIntroDone)
+        val series = content == com.enigmacast.domain.cinema.CinemaContent.TORRENT_SERIES
+        if (!show) {
+            if (series && com.enigmacast.domain.cinema.CinemaPolicy.applies(settings, content) && settings.introOncePerSeriesSession && resuming && settings.skipIntroWhenResuming) {
+                cinemaIntroDone = true
+            }
+            return false
+        }
+        cinemaIntroDone = true
+        cinemaRun = com.enigmacast.domain.cinema.CinemaRun.reduce(com.enigmacast.domain.cinema.CinemaRun(), com.enigmacast.domain.cinema.CinemaEvent.Start)
+        cinemaTheme = settings.theme
+        cinema = CinemaFace(
+            title.title, title.year?.takeIf { it > 0 }?.toString(), true, settings.theme,
+            settings.showTitle, settings.showStatus, settings.allowSkip, settings.introSound, settings.introVolume,
+            settings.animatedCurtains, settings.fadeTransition,
+        )
+        return true
+    }
+
+    private fun cinemaReadyToPlay(play: () -> Unit) {
+        cinemaReady = play
+        val current = cinemaRun ?: return
+        val next = com.enigmacast.domain.cinema.CinemaRun.reduce(current, com.enigmacast.domain.cinema.CinemaEvent.ContentReady)
+        cinemaRun = next
+        if (next.step == com.enigmacast.domain.cinema.CinemaStep.HandedOff) handoffCinema()
+    }
+
+    fun finishCinemaIntro() {
+        val current = cinemaRun ?: return
+        val next = com.enigmacast.domain.cinema.CinemaRun.reduce(current, com.enigmacast.domain.cinema.CinemaEvent.IntroEnded)
+        cinemaRun = next
+        cinema = cinema?.copy(playIntro = false)
+        if (next.step == com.enigmacast.domain.cinema.CinemaStep.HandedOff) handoffCinema()
+    }
+
+    fun cancelCinema() {
+        cinemaIntroDone = false
+        cinema = null
+        cinemaRun = null
+        cinemaReady = null
+        com.enigmacast.ui.cinema.CinemaIntroBridge.requestStop()
+        cancelLoading()
+    }
+
+    private fun handoffCinema() {
+        val play = cinemaReady
+        cinema = null
+        cinemaRun = null
+        cinemaReady = null
+        com.enigmacast.ui.cinema.CinemaIntroBridge.requestStop()
+        if (cinemaSettings.matchFrameRate && com.enigmacast.playback.AutoFrameRate.mode == com.enigmacast.domain.model.AutoFrameRateMode.OFF) {
+            com.enigmacast.playback.AutoFrameRate.mode = com.enigmacast.domain.model.AutoFrameRateMode.START
+            cinemaFrameOverride = true
+        }
+        cinemaIntermission = cinemaSettings.intermissionOnPause
+        play?.invoke()
+    }
+
+    private fun dismissCinema() {
+        cinema = null
+        cinemaRun = null
+        cinemaReady = null
+        com.enigmacast.ui.cinema.CinemaIntroBridge.requestStop()
+    }
+
+    private fun startPreparedNow(o: TorrentOverlay.Streams, stream: TorrentStream, rememberKey: String?, holdPlay: Boolean) {
         val url = stream.url
         if (url != null) {
             overlay = TorrentOverlay.None
-            play(url, o.title.title)
+            if (holdPlay) cinemaReadyToPlay { play(url, o.title.title) } else play(url, o.title.title)
             return
         }
         overlay = TorrentOverlay.Loading(o.title, o.subtitle, streamLogo)
@@ -698,10 +803,11 @@ class TorrentViewModel @Inject constructor(
                 // Remembered for the next resume of this title/episode (torrents only, never a link).
                 rememberKey?.let { k -> LastStream.encode(stream)?.let { v -> lastStreams.edit().putString(k, v).apply() } }
                 overlay = TorrentOverlay.None
-                play(it, o.title.title)
+                if (holdPlay) cinemaReadyToPlay { play(it, o.title.title) } else play(it, o.title.title)
             }
                 .onFailure {
                     if (it is kotlinx.coroutines.CancellationException) return@onFailure
+                    if (holdPlay) dismissCinema()
                     TorrentStreamingService.stop(context)
                     if (it is com.enigmacast.torrent.TorrentUnavailableException) {
                         overlay = TorrentOverlay.Streams(o.title, o.subtitle, o.streams, false, o.resumeKey)
@@ -1447,6 +1553,21 @@ class TorrentViewModel @Inject constructor(
 
     /** Back/stop/end: the position is kept, the player released and the torrent removed with its files. */
     fun stopPlayback() {
+        if (cinema != null) {
+            // The intro took the audio. Keep the torrent preparation that is already running.
+            player?.release()
+            player = null
+            playing = null
+            owner.release(PlaybackOwner.Owner.TORRENT)
+            return
+        }
+        cinemaIntroDone = false
+        dismissCinema()
+        if (cinemaFrameOverride) {
+            com.enigmacast.playback.AutoFrameRate.mode = com.enigmacast.domain.model.AutoFrameRateMode.OFF
+            cinemaFrameOverride = false
+        }
+        cinemaIntermission = false
         // Leaving playback stops any automatic retry at once.
         cancelAuto()
         // Back on the grid, focus on the card that was played (or Library/Home, where it was started).
@@ -1580,6 +1701,8 @@ class TorrentViewModel @Inject constructor(
     }
 
     override fun onCleared() {
+        cinema = null
+        cinemaRun = null
         cancelAuto()
         loadJob?.cancel()
         if (playing != null || overlay is TorrentOverlay.Loading) stopPlayback()
@@ -1826,6 +1949,9 @@ class TorrentViewModel @Inject constructor(
 
     /** Prepares the next candidate of [run] and plays it; out of candidates: the failure dialog. */
     private suspend fun prepareAndPlay(run: AutoRun, retrying: Boolean) {
+        // The automatic stream search is the usual play path. The intro overlaps engine.open,
+        // and a retry of the same play does not start it again.
+        if (!retrying) holdForCinema(run.title)
         val resumeAt = seekOnStart?.takeIf { it >= ResumePolicy.MIN_RESUME_MS } ?: 0L
         val row = resumeRowFor(run.title)
         val savedDuration = library.resume(row.kind, row.id)?.durationMs ?: 0L
@@ -1865,10 +1991,12 @@ class TorrentViewModel @Inject constructor(
                 }
                 autoBanner = AutoProgress(com.enigmacast.domain.torrent.smart.AutoStatus.PREPARING, run.plan.attempts, run.plan.maxAttempts, c.meta.resolution, summaryOf(c))
                 overlay = TorrentOverlay.None
-                play(outcome.address, run.title.title)
+                if (cinemaRun != null) cinemaReadyToPlay { play(outcome.address, run.title.title) }
+                else play(outcome.address, run.title.title)
             }
             is com.enigmacast.domain.torrent.smart.PrepareOutcome.Exhausted -> {
                 if (autoRun !== run) return
+                dismissCinema()
                 EnigmaLog.smart("smart: gave up after ${run.plan.attempts} attempts (${outcome.reason ?: "no candidate"})")
                 autoRun = null
                 TorrentStreamingService.stop(context)

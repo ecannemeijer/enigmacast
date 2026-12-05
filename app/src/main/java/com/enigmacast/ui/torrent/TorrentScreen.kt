@@ -145,7 +145,7 @@ fun TorrentScreen(
                 onDismiss = model::dismissOverlay,
                 stacked = true,
             )
-            is TorrentOverlay.Loading -> if (dash != null) FullScreenLayer(onBack = model::cancelLoading) { LoadingPage(o, model) } else LoadingPage(o, model)
+            is TorrentOverlay.Loading -> if (model.cinema != null) Unit else if (dash != null) FullScreenLayer(onBack = model::cancelLoading) { LoadingPage(o, model) } else LoadingPage(o, model)
             is TorrentOverlay.LanguageMissing -> {
                 val preferred = languageName(o.preferred)
                 val secondary = languageName(o.secondary)
@@ -174,6 +174,30 @@ fun TorrentScreen(
                 stacked = true,
             )
             TorrentOverlay.None -> Unit
+        }
+        model.cinema?.let { face ->
+            FullScreenLayer(onBack = model::cancelCinema) {
+                com.enigmacast.ui.cinema.CinemaStage(
+                    title = face.title,
+                    year = face.year,
+                    theme = face.theme,
+                    showTitle = face.showTitle,
+                    showStatus = face.showStatus,
+                    status = stringResource(if (face.playIntro) R.string.cinema_status_intro else R.string.cinema_status_preparing),
+                    allowSkip = face.allowSkip,
+                    sound = face.sound,
+                    volumePercent = face.volume,
+                    curtains = face.curtains,
+                    fade = face.fade,
+                    playIntro = face.playIntro,
+                    owner = model.cinemaOwner,
+                    onFinished = model::finishCinemaIntro,
+                    onCancel = model::cancelCinema,
+                )
+            }
+        }
+        if (model.cinemaIntermission && model.playing != null && !model.playerState.playing && model.playerState.playbackState == "READY") {
+            com.enigmacast.ui.cinema.CinemaIntermission(model.cinemaTheme, model.playing)
         }
         model.message?.let { m ->
             TvChoiceDialog(
