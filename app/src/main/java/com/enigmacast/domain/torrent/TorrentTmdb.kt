@@ -28,8 +28,8 @@ data class TmdbSeason(val number: Int, val name: String, val episodes: Int)
 data class TmdbEpisode(val number: Int, val name: String, val still: String?, val overview: String)
 
 /** TMDB lists for the Torrent page: popular / search pages, IMDb id, seasons and episodes. */
-/** Order of the Torrent grid. POPULAR without a genre is TMDB's /popular list; the rest is /discover. */
-enum class TorrentSort { POPULAR, YEAR, SCORE }
+/** Order of the Torrent grid. POPULAR and TRENDING are TMDB's own lists; the rest is /discover. */
+enum class TorrentSort { POPULAR, TRENDING, YEAR, SCORE }
 
 data class TmdbGenre(val id: Int, val name: String)
 
@@ -37,8 +37,12 @@ object TorrentTmdb {
     /** Fewer votes than this and a 10/10 from three people would top the "score" order. */
     const val SCORE_MIN_VOTES = 200
 
-    /** /discover is needed for a genre or any order other than popular. */
-    fun needsDiscover(genre: Int?, sort: TorrentSort) = genre != null || sort != TorrentSort.POPULAR
+    /** /discover is needed for a genre or an order that is not one of TMDB's own lists. */
+    fun needsDiscover(genre: Int?, sort: TorrentSort) = genre != null || (sort != TorrentSort.POPULAR && sort != TorrentSort.TRENDING)
+
+    /** TMDB's trending list (/trending/movie|tv/week). A genre or a search keeps its own list. */
+    fun usesTrending(sort: TorrentSort, genre: Int?, query: String) =
+        sort == TorrentSort.TRENDING && genre == null && query.trim().length < 2
 
     /** Movies that are in cinemas now: /movie/now_playing. A search, or series, keeps its own list. */
     fun usesNowPlaying(kind: TorrentKind, nowInCinema: Boolean, query: String) =
@@ -51,7 +55,7 @@ object TorrentTmdb {
         add("include_adult" to "false")
         add(
             "sort_by" to when (sort) {
-                TorrentSort.POPULAR -> "popularity.desc"
+                TorrentSort.POPULAR, TorrentSort.TRENDING -> "popularity.desc"
                 TorrentSort.YEAR -> if (kind == TorrentKind.MOVIE) "primary_release_date.desc" else "first_air_date.desc"
                 TorrentSort.SCORE -> "vote_average.desc"
             },
@@ -64,7 +68,7 @@ object TorrentTmdb {
                 add((if (kind == TorrentKind.MOVIE) "primary_release_date.lte" else "first_air_date.lte") to java.time.LocalDate.now().toString())
                 add("vote_count.gte" to "10")
             }
-            TorrentSort.POPULAR -> Unit
+            TorrentSort.POPULAR, TorrentSort.TRENDING -> Unit
         }
     }
 

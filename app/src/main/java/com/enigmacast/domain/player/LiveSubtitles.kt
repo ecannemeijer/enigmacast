@@ -50,7 +50,32 @@ data class LiveSubtitles(
         /** The choice the viewer just made on [track] (null = off). */
         fun of(track: Track?): LiveSubtitles =
             if (track == null) OFF
-            else LiveSubtitles(Mode.ON, normalizeLanguage(track.language), track.label.trim(), track.mime, track.hearing)
+            else LiveSubtitles(Mode.ON, languageOf(track), track.label.trim(), track.mime, track.hearing)
+
+        /**
+         * ISO 639-1 of a track. A file often leaves the code empty and puts "Nederlands" or
+         * "Dutch" in the label; the next episode then has a real code, or the other way around.
+         */
+        fun languageOf(track: Track): String =
+            normalizeLanguage(track.language).ifBlank { languageFromLabel(track.label) }
+
+        /** "Nederlands", "Dutch", "NL" → "nl". Unknown labels stay empty. */
+        fun languageFromLabel(label: String): String {
+            val tokens = label.trim().lowercase(Locale.ROOT).split(Regex("[^a-z0-9]+")).filter { it.isNotBlank() }
+            if (tokens.isEmpty()) return ""
+            fun has(vararg words: String) = words.any { it in tokens }
+            return when {
+                has("nl", "nld", "dut", "dutch", "nederlands", "nederlandse") -> "nl"
+                has("en", "eng", "english", "engels") -> "en"
+                has("de", "deu", "ger", "german", "duits", "deutsch") -> "de"
+                has("fr", "fra", "fre", "french", "frans", "francais") -> "fr"
+                has("it", "ita", "italian", "italiaans", "italiano") -> "it"
+                has("es", "spa", "spanish", "spaans", "espanol") -> "es"
+                has("pl", "pol", "polish", "pools", "polski") -> "pl"
+                has("tr", "tur", "turkish", "turks", "turkce") -> "tr"
+                else -> ""
+            }
+        }
 
         /**
          * The track [preference] asks for among [tracks]: the same language first (then the same
@@ -102,10 +127,11 @@ data class LiveSubtitles(
             map
         }
 
-        /** "dut", "nld", "NL", "nl-NL" → "nl". Unknown codes stay as they are (lower case). */
+        /** "dut", "nld", "NL", "nl-NL", "Dutch", "Nederlands" → "nl". Unknown codes stay as they are (lower case). */
         fun normalizeLanguage(code: String?): String {
             val raw = code?.trim()?.lowercase(Locale.ROOT).orEmpty()
             if (raw.isBlank() || raw == "und" || raw == "unk") return ""
+            languageFromLabel(raw).takeIf { it.isNotBlank() }?.let { return it }
             val base = raw.substringBefore('-').substringBefore('_')
             return when (base.length) {
                 2 -> base

@@ -1471,6 +1471,7 @@
     <string name="torrent_filter_sort">Sortierung: %1$s</string>
     <string name="torrent_sort">Sortieren nach</string>
     <string name="torrent_sort_popular">Beliebt</string>
+    <string name="torrent_sort_trending">Im Trend</string>
     <string name="torrent_sort_year">Jahr (neueste)</string>
     <string name="torrent_sort_score">TMDB-Bewertung</string>
     <string name="torrent_resume_other_source">Andere Quelle wählen</string>

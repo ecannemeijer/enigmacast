@@ -405,6 +405,7 @@ private enum class FilterPicker { GENRE, SORT }
 
 private fun sortLabel(s: com.enigmacast.domain.torrent.TorrentSort) = when (s) {
     com.enigmacast.domain.torrent.TorrentSort.POPULAR -> R.string.torrent_sort_popular
+    com.enigmacast.domain.torrent.TorrentSort.TRENDING -> R.string.torrent_sort_trending
     com.enigmacast.domain.torrent.TorrentSort.YEAR -> R.string.torrent_sort_year
     com.enigmacast.domain.torrent.TorrentSort.SCORE -> R.string.torrent_sort_score
 }

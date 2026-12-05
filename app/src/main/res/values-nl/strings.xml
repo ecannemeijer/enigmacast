@@ -1496,6 +1496,7 @@
     <string name="torrent_filter_sort">Sorteren: %1$s</string>
     <string name="torrent_sort">Sorteren op</string>
     <string name="torrent_sort_popular">Populair</string>
+    <string name="torrent_sort_trending">Trending</string>
     <string name="torrent_sort_year">Jaar (nieuwste)</string>
     <string name="torrent_sort_score">TMDB-score</string>
     <string name="torrent_resume_other_source">Andere bron kiezen</string>

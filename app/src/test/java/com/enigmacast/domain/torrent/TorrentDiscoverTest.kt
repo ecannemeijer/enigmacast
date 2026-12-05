@@ -16,8 +16,12 @@ class TorrentDiscoverTest {
 
     @Test fun popularWithoutGenreUsesThePopularList() {
         assertFalse(TorrentTmdb.needsDiscover(null, TorrentSort.POPULAR))
+        assertFalse(TorrentTmdb.needsDiscover(null, TorrentSort.TRENDING))
         assertTrue(TorrentTmdb.needsDiscover(28, TorrentSort.POPULAR))
         assertTrue(TorrentTmdb.needsDiscover(null, TorrentSort.SCORE))
+        assertTrue(TorrentTmdb.usesTrending(TorrentSort.TRENDING, null, ""))
+        assertFalse(TorrentTmdb.usesTrending(TorrentSort.TRENDING, 28, ""))
+        assertFalse(TorrentTmdb.usesTrending(TorrentSort.TRENDING, null, "dune"))
     }
 
     @Test fun scoreNeedsEnoughVotes() {

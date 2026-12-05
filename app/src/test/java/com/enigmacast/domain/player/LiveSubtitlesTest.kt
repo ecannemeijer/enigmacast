@@ -21,6 +21,8 @@ class LiveSubtitlesTest {
         assertEquals("en", LiveSubtitles.normalizeLanguage("ENG"))
         assertEquals("", LiveSubtitles.normalizeLanguage("und"))
         assertEquals("", LiveSubtitles.normalizeLanguage(null))
+        assertEquals("nl", LiveSubtitles.normalizeLanguage("Dutch"))
+        assertEquals("nl", LiveSubtitles.normalizeLanguage("Nederlands"))
     }
 
     @Test fun choiceIsRememberedByWhatTheTrackIs() {

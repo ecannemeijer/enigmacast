@@ -27,13 +27,25 @@ object SeriesSubtitles {
     /**
      * The embedded track for [preference]: the same language (then kind/label/hearing). Unlike
      * live TV no "any track" fallback: a missing language is looked for among the SubSource files.
+     * A choice that was itself a download still takes the file's own track when it has that language.
      */
     fun pickEmbedded(preference: LiveSubtitles?, tracks: List<LiveSubtitles.Track>): LiveSubtitles.Track? {
-        if (preference == null || preference.mode != Mode.ON || preference.mime == SUBSOURCE) return null
-        val language = LiveSubtitles.normalizeLanguage(preference.language)
+        if (preference == null || preference.mode != Mode.ON) return null
+        val language = LiveSubtitles.normalizeLanguage(preference.language).ifBlank { LiveSubtitles.languageFromLabel(preference.label) }
         if (language.isBlank()) return LiveSubtitles.pick(preference, tracks)
-        val same = tracks.filter { LiveSubtitles.normalizeLanguage(it.language) == language }
+        val same = tracks.filter { LiveSubtitles.languageOf(it) == language }
+            .map { it.copy(language = LiveSubtitles.languageOf(it)) }
         return if (same.isEmpty()) null else LiveSubtitles.pick(preference, same)
+    }
+
+    /**
+     * The remembered choice was a track inside the file. A download must wait until that file
+     * has listed its text tracks, and must not replace one that is already the right language.
+     */
+    fun keepEmbedded(preference: LiveSubtitles?, tracks: List<LiveSubtitles.Track>): Boolean {
+        if (preference == null || preference.mode != Mode.ON) return false
+        if (tracks.isEmpty()) return true
+        return pickEmbedded(preference, tracks) != null
     }
 
     /** A SubSource file in the remembered language (hearing-impaired flag as before when there is a choice). */

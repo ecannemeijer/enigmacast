@@ -69,6 +69,10 @@ class TmdbHttp @Inject constructor(
         ),
     )
 
+    /** TMDB trending for the last week: /trending/movie/week or /trending/tv/week. Same page shape as /popular. */
+    suspend fun trending(tv: Boolean, page: Int, language: String): String? =
+        get(if (tv) "/trending/tv/week" else "/trending/movie/week", listOf("language" to language, "page" to page.toString()))
+
     /** Torrent page: popular movies (/movie/popular) or series (/tv/popular), [page] from 1. */
     suspend fun popular(tv: Boolean, page: Int, language: String): String? =
         get(if (tv) "/tv/popular" else "/movie/popular", listOf("language" to language, "page" to page.toString()))

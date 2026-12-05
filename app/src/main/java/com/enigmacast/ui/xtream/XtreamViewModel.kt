@@ -472,6 +472,8 @@ class XtreamViewModel @Inject constructor(
     /** The playing episode's series, and its remembered choice (null: none yet, Settings › Playback rules). */
     private var seriesKey: String? = null
     private var seriesPref: com.enigmacast.domain.player.LiveSubtitles? = null
+    /** The series [seriesPref] belongs to, so the next episode keeps it before settings are written. */
+    private var seriesPrefKey: String? = null
     /** The series choice was applied to this episode, or the viewer picked one himself. */
     private var seriesPrefApplied = false
     private fun seriesKeyOf(what: XtreamPlaying): String? {
@@ -2360,6 +2362,14 @@ class XtreamViewModel @Inject constructor(
                         // The end of an episode starts the next one; the screen then never sees
                         // "ENDED" (which closes the player after a start from Library or Home).
                         val advancing = state == Player.STATE_ENDED && advanceAtEnd()
+                        if (state == Player.STATE_READY && selectedExternalId == null && !holdAutoText && !seriesPrefApplied) {
+                            if (!applySeriesSubtitles(p) && seriesPref?.mode == com.enigmacast.domain.player.LiveSubtitles.Mode.ON) {
+                                val tracks = com.enigmacast.playback.TrackMenus.textTracks(p.currentTracks) { it.id?.startsWith(EXTERNAL_PREFIX) == true }
+                                if (tracks.isNotEmpty() && com.enigmacast.playback.SubtitleSafety.canSwitchEmbedded(p.isCurrentMediaItemSeekable, p.currentPosition)) {
+                                    applySeriesExternal()
+                                }
+                            }
+                        }
                         playerState = playerState.copy(
                             playbackState = when (state) {
                                 Player.STATE_BUFFERING -> "BUFFERING"
@@ -2589,8 +2599,16 @@ class XtreamViewModel @Inject constructor(
         playerState = com.enigmacast.domain.model.PlayerState(filePlayback = !live)
         val liveChannel = live && !archive
         livePreferenceApplied = false
-        seriesKey = if (live) null else seriesKeyOf(what)
-        seriesPref = seriesKey?.let { seriesSubtitleMap[it] }
+        val nextSeries = if (live) null else seriesKeyOf(what)
+        val stored = nextSeries?.let { seriesSubtitleMap[it] }
+        seriesPref = when {
+            nextSeries == null -> null
+            // The choice just made on this series beats a settings write that has not landed yet.
+            seriesPrefKey == nextSeries && seriesPref != null -> seriesPref
+            else -> stored
+        }
+        seriesKey = nextSeries
+        seriesPrefKey = nextSeries
         seriesPrefApplied = false
         subtitlesHidden = if (liveChannel && liveChoiceMade()) liveSubtitles.mode == com.enigmacast.domain.player.LiveSubtitles.Mode.OFF
         else seriesPref?.let { it.mode == com.enigmacast.domain.player.LiveSubtitles.Mode.OFF } ?: !playbackSubtitles
@@ -2655,10 +2673,12 @@ class XtreamViewModel @Inject constructor(
             .build()
     }
 
-    fun chooseSubtitles(id: String?) {
+    fun chooseSubtitles(id: String?) = chooseSubtitles(id, remember = true)
+
+    private fun chooseSubtitles(id: String?, remember: Boolean) {
         val p = player ?: return
         if (liveChannelPlays() && id?.startsWith(EXTERNAL_PREFIX) != true) rememberLiveSubtitles(p, id)
-        if (!liveChannelPlays()) rememberSeriesSubtitles(p, id)
+        if (!liveChannelPlays() && remember) rememberSeriesSubtitles(p, id)
         val before = snapshot(p)
         EnigmaLog.subs("iptv choose ${id ?: "off"} at ${com.enigmacast.playback.SubtitleSafety.describe(before)} live=$mediaLive")
         if (id == null) {
@@ -2907,10 +2927,17 @@ class XtreamViewModel @Inject constructor(
     }
 
 
+    /** Bumped when a lookup is dropped, so a finished search cannot mark a newer playback ready. */
+    private var subtitleSearch = 0
+    /** The SubSource lookup for this playback has finished (with or without files). */
+    private var externalSubsReady = false
+
     private fun clearExternalSubtitles() {
+        subtitleSearch++
         subtitleJob?.cancel()
         downloadJob?.cancel()
         externalHits = emptyList()
+        externalSubsReady = false
         selectedExternalId = null
         pendingEmbeddedId = null
         dropExternalCues()
@@ -2920,34 +2947,44 @@ class XtreamViewModel @Inject constructor(
     private fun loadExternalSubtitles(what: XtreamPlaying, account: XtreamAccount) {
         val item = what.item ?: return
         if (item.section == XtreamSection.LIVE && what.episode == null) return
+        val search = ++subtitleSearch
+        externalSubsReady = false
+        subtitleJob?.cancel()
         subtitleJob = viewModelScope.launch {
-            val saved = settingsRepository.current().iptvSubtitleLanguages
-            val languages = saved ?: listOfNotNull(
-                com.enigmacast.domain.subsource.SubSourceLanguages.forAppTag(
-                    com.enigmacast.locale.AppLanguageStore.current(context).tag,
-                ),
-            )
-            if (languages.isEmpty()) return@launch
-            val (title, nameYear) = com.enigmacast.domain.subsource.SubSourceMatch.cleanName(item.name)
-            val year = nameYear ?: if (account !== M3U_ACCOUNT) {
-                runCatching { repository.vodInfo(account, item)?.year }.getOrNull()
-            } else {
-                null
+            val still = { search == subtitleSearch && playing == what }
+            try {
+                val saved = settingsRepository.current().iptvSubtitleLanguages
+                val languages = saved ?: listOfNotNull(
+                    com.enigmacast.domain.subsource.SubSourceLanguages.forAppTag(
+                        com.enigmacast.locale.AppLanguageStore.current(context).tag,
+                    ),
+                )
+                if (languages.isEmpty() || !still()) return@launch
+                val (title, nameYear) = com.enigmacast.domain.subsource.SubSourceMatch.cleanName(item.name)
+                val year = nameYear ?: if (account !== M3U_ACCOUNT) {
+                    runCatching { repository.vodInfo(account, item)?.year }.getOrNull()
+                } else {
+                    null
+                }
+                val episode = what.episode
+                val hits = subtitles.find(
+                    com.enigmacast.domain.subsource.SubSourceQuery(
+                        title = title,
+                        year = year,
+                        season = episode?.season?.takeIf { it > 0 },
+                        episode = episode?.episode?.takeIf { it > 0 },
+                        languages = languages,
+                    ),
+                )
+                if (!still()) return@launch
+                externalHits = hits
+                player?.let(::publishTracks)
+            } finally {
+                if (still()) {
+                    externalSubsReady = true
+                    applySeriesExternal()
+                }
             }
-            val episode = what.episode
-            val hits = subtitles.find(
-                com.enigmacast.domain.subsource.SubSourceQuery(
-                    title = title,
-                    year = year,
-                    season = episode?.season?.takeIf { it > 0 },
-                    episode = episode?.episode?.takeIf { it > 0 },
-                    languages = languages,
-                ),
-            )
-            if (playing != what) return@launch
-            externalHits = hits
-            player?.let(::publishTracks)
-            applySeriesExternal()
         }
     }
 
@@ -3006,6 +3043,7 @@ class XtreamViewModel @Inject constructor(
             else -> com.enigmacast.domain.player.LiveSubtitles.of(com.enigmacast.playback.TrackMenus.textTrack(p.currentTracks, id) ?: return)
         }
         seriesPref = choice
+        seriesPrefKey = key
         seriesPrefApplied = true
         seriesSubtitleMap = com.enigmacast.domain.player.SeriesSubtitles.remember(seriesSubtitleMap, key, choice)
         EnigmaLog.subs("iptv series subtitles remembered: ${if (choice.mode == com.enigmacast.domain.player.LiveSubtitles.Mode.OFF) "off" else choice.language.ifBlank { "-" } + " " + choice.mime}")
@@ -3021,12 +3059,15 @@ class XtreamViewModel @Inject constructor(
         val tracks = com.enigmacast.playback.TrackMenus.textTracks(p.currentTracks) { it.id?.startsWith(EXTERNAL_PREFIX) == true }
         if (tracks.isEmpty()) return false
         val track = com.enigmacast.domain.player.SeriesSubtitles.pickEmbedded(pref, tracks) ?: return false
-        seriesPrefApplied = true
-        if (com.enigmacast.playback.TrackMenus.textSelected(p.currentTracks, track.id)) return true
-        if (!com.enigmacast.playback.SubtitleSafety.canSwitchEmbedded(p.isCurrentMediaItemSeekable, p.currentPosition)) {
-            EnigmaLog.subs("iptv series subtitles: switch skipped at ${p.currentPosition}ms, not seekable")
+        if (com.enigmacast.playback.TrackMenus.textSelected(p.currentTracks, track.id)) {
+            seriesPrefApplied = true
             return true
         }
+        if (!com.enigmacast.playback.SubtitleSafety.canSwitchEmbedded(p.isCurrentMediaItemSeekable, p.currentPosition)) {
+            EnigmaLog.subs("iptv series subtitles: switch skipped at ${p.currentPosition}ms, not seekable")
+            return false
+        }
+        seriesPrefApplied = true
         EnigmaLog.subs("iptv series subtitles: remembered track ${track.id}")
         holdAutoText = true
         applyEmbeddedSubtitles(p, track.id)
@@ -3040,11 +3081,18 @@ class XtreamViewModel @Inject constructor(
         val pref = seriesPref ?: return
         if (seriesPrefApplied || selectedExternalId != null || pref.mode != com.enigmacast.domain.player.LiveSubtitles.Mode.ON) return
         val tracks = com.enigmacast.playback.TrackMenus.textTracks(p.currentTracks) { it.id?.startsWith(EXTERNAL_PREFIX) == true }
-        if (pref.mime != com.enigmacast.domain.player.SeriesSubtitles.SUBSOURCE && com.enigmacast.domain.player.SeriesSubtitles.pickEmbedded(pref, tracks) != null) return
-        val hit = com.enigmacast.domain.player.SeriesSubtitles.pickExternal(pref, externalHits) ?: return
+        // A Dutch track inside the file stays selected. A download is only for a file that has none.
+        if (com.enigmacast.domain.player.SeriesSubtitles.keepEmbedded(pref, tracks)) return
+        if (!externalSubsReady && externalHits.isEmpty()) return
+        val hit = com.enigmacast.domain.player.SeriesSubtitles.pickExternal(pref, externalHits)
+        if (hit == null) {
+            if (externalSubsReady) seriesPrefApplied = true
+            return
+        }
         seriesPrefApplied = true
         EnigmaLog.subs("iptv series subtitles: remembered SubSource ${hit.id}")
-        chooseSubtitles("$EXTERNAL_PREFIX${hit.id}")
+        val wasEmbedded = pref.mime != com.enigmacast.domain.player.SeriesSubtitles.SUBSOURCE
+        chooseSubtitles("$EXTERNAL_PREFIX${hit.id}", remember = !wasEmbedded)
     }
 
     /** A new live channel: its track for the remembered choice. False leaves the old automatic pick. */

@@ -1504,6 +1504,7 @@
     <string name="torrent_filter_sort">Sırala: %1$s</string>
     <string name="torrent_sort">Göre sırala</string>
     <string name="torrent_sort_popular">Popüler</string>
+    <string name="torrent_sort_trending">Trend</string>
     <string name="torrent_sort_year">Yıl (en yeni)</string>
     <string name="torrent_sort_score">TMDB puanı</string>
     <string name="torrent_resume_other_source">Başka bir kaynak seçin</string>

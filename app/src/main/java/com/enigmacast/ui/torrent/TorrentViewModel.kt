@@ -203,16 +203,19 @@ class TorrentViewModel @Inject constructor(
     }
 
     fun selectGenre(g: TmdbGenre?) {
-        if (g == genre && !nowInCinema) return
+        if (g == genre && !nowInCinema && sort != TorrentSort.TRENDING) return
         genre = g
         nowInCinema = false
+        // Trending is TMDB's own list and has no genre filter.
+        if (g != null && sort == TorrentSort.TRENDING) sort = TorrentSort.POPULAR
         reload()
     }
 
     fun selectSort(s: TorrentSort) {
-        if (s == sort && !nowInCinema) return
+        if (s == sort && !nowInCinema && (s != TorrentSort.TRENDING || genre == null)) return
         sort = s
         nowInCinema = false
+        if (s == TorrentSort.TRENDING) genre = null
         reload()
     }
 
@@ -281,6 +284,7 @@ class TorrentViewModel @Inject constructor(
             val body = when {
                 q.length >= 2 -> tmdb.searchPage(k == TorrentKind.TV, q, next, language)
                 TorrentTmdb.usesNowPlaying(k, cinema, q) -> tmdb.nowPlaying(next, language, country)
+                TorrentTmdb.usesTrending(s, g, q) -> tmdb.trending(k == TorrentKind.TV, next, language)
                 TorrentTmdb.needsDiscover(g, s) -> tmdb.discover(k == TorrentKind.TV, TorrentTmdb.discoverParams(k, g, s, next, language))
                 else -> tmdb.popular(k == TorrentKind.TV, next, language)
             }
@@ -763,7 +767,12 @@ class TorrentViewModel @Inject constructor(
                             Player.STATE_BUFFERING -> "BUFFERING"; Player.STATE_READY -> "READY"
                             Player.STATE_ENDED -> if (advancing) "BUFFERING" else "ENDED"; else -> "IDLE"
                         })
-                        if (state == Player.STATE_READY) offerResume()
+                        if (state == Player.STATE_READY) {
+                            offerResume()
+                            // The file can become seekable only once it is ready: apply the
+                            // series' subtitle then, if the first track list came too early.
+                            if (selectedExternalId == null && !holdAutoText) applyRememberedSubtitles(p)
+                        }
                         if (state == Player.STATE_BUFFERING && playerState.playbackState == "BUFFERING" && autoRun != null) {
                             EnigmaLog.smart("smart buffering at ${p.currentPosition / 1000}s")
                         }
@@ -779,14 +788,8 @@ class TorrentViewModel @Inject constructor(
                             holdAutoText = true
                             applyEmbeddedSubtitles(p, pending)
                             holdAutoText = false
-                        } else if (selectedExternalId == null && !holdAutoText && !autoTextDone && t.groups.isNotEmpty()) {
-                            // Once per file: a new override while playing makes progressive media re-read
-                            // from the current place (a codec flush and a new Range request).
-                            autoTextDone = true
-                            if (!applySeriesSubtitles(p)) {
-                                val waitForFile = seriesPref?.let { it.mode == com.enigmacast.domain.player.LiveSubtitles.Mode.ON } == true && !seriesPrefApplied
-                                if (!waitForFile) { if (!selectAutoTextTrack(p)) selectFirstTextTrack(p) } else applySeriesExternal()
-                            }
+                        } else if (selectedExternalId == null && !holdAutoText && t.groups.isNotEmpty()) {
+                            applyRememberedSubtitles(p)
                         }
                         publishTracks(p)
                     }
@@ -797,6 +800,7 @@ class TorrentViewModel @Inject constructor(
                     }
                     override fun onTimelineChanged(timeline: androidx.media3.common.Timeline, reason: Int) {
                         EnigmaLog.subs("torrent timeline: dur=${p.duration}ms seekable=${p.isCurrentMediaItemSeekable} (reason $reason)")
+                        if (p.isCurrentMediaItemSeekable && selectedExternalId == null && !holdAutoText) applyRememberedSubtitles(p)
                     }
                     override fun onCues(cueGroup: androidx.media3.common.text.CueGroup) {
                         val textOn = !p.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)
@@ -829,6 +833,8 @@ class TorrentViewModel @Inject constructor(
     /** The playing episode's series and its remembered subtitle choice (see SeriesSubtitles). */
     private var seriesKey: String? = null
     private var seriesPref: com.enigmacast.domain.player.LiveSubtitles? = null
+    /** The series [seriesPref] belongs to, so the next episode keeps it before settings are written. */
+    private var seriesPrefKey: String? = null
     private var seriesPrefApplied = false
 
     private fun play(url: String, title: String) {
@@ -875,7 +881,17 @@ class TorrentViewModel @Inject constructor(
                     .setSelectUndeterminedTextLanguage(true)
                     .apply { if (audioTags.isNotEmpty()) setPreferredAudioLanguages(*audioTags) }
                     .build()
-                seriesPref = seriesKey?.takeIf { !sel.autoSelect || sel.rememberSubtitles }?.let { settingsRepository.current().seriesSubtitles[it] }
+                val key = seriesKey
+                val remember = key != null && (!sel.autoSelect || sel.rememberSubtitles)
+                val stored = key?.takeIf { remember }?.let { settingsRepository.current().seriesSubtitles[it] }
+                // The choice made on the previous episode is kept when the settings write is still on its way.
+                seriesPref = when {
+                    !remember -> null
+                    // The choice just made on this series beats a settings write that has not landed yet.
+                    seriesPrefKey == key && seriesPref != null -> seriesPref
+                    else -> stored
+                }
+                seriesPrefKey = key
                 seriesPrefApplied = false
                 val onByDefault = if (sel.autoSelect && sel.autoSubtitles) sel.subtitlesOnByDefault else playbackSubtitles
                 subtitlesHidden = seriesPref?.let { it.mode == com.enigmacast.domain.player.LiveSubtitles.Mode.OFF } ?: !onByDefault
@@ -1073,12 +1089,14 @@ class TorrentViewModel @Inject constructor(
         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
             .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, track)).build()
     }
-    /** Off, an embedded track, or a SubSource file (downloaded, then added to the media item). */
-    fun chooseSubtitles(id: String?) {
+    /** Off, an embedded track, or a SubSource file (downloaded, then shown beside the video). */
+    fun chooseSubtitles(id: String?) = chooseSubtitles(id, remember = true)
+
+    private fun chooseSubtitles(id: String?, remember: Boolean) {
         val p = player ?: return
         val before = snapshot(p)
         EnigmaLog.subs("torrent choose ${id ?: "off"} at ${com.enigmacast.playback.SubtitleSafety.describe(before)}")
-        rememberSeriesSubtitles(p, id)
+        if (remember) rememberSeriesSubtitles(p, id)
         if (id == null) {
             // Off only hides the lines: no track change, so switching on again never re-reads the file.
             selectedExternalId = null
@@ -1147,8 +1165,35 @@ class TorrentViewModel @Inject constructor(
             else -> com.enigmacast.domain.player.LiveSubtitles.of(TrackMenus.textTrack(p.currentTracks, id) ?: return)
         }
         seriesPref = choice
+        seriesPrefKey = key
         seriesPrefApplied = true
         viewModelScope.launch { settingsRepository.update { it.copy(seriesSubtitles = com.enigmacast.domain.player.SeriesSubtitles.remember(it.seriesSubtitles, key, choice)) } }
+    }
+
+    /**
+     * The series' subtitle on this episode. While that choice is still waiting for its track
+     * (or for the file to become seekable) nothing else picks a track, so the next callback can.
+     */
+    private fun applyRememberedSubtitles(p: ExoPlayer) {
+        if (applySeriesSubtitles(p)) {
+            autoTextDone = true
+            return
+        }
+        val waiting = seriesPref?.mode == com.enigmacast.domain.player.LiveSubtitles.Mode.ON && !seriesPrefApplied
+        if (waiting) {
+            val tracks = TrackMenus.textTracks(p.currentTracks) { it.id?.startsWith(EXTERNAL_PREFIX) == true }
+            val ready = tracks.isNotEmpty() && com.enigmacast.playback.SubtitleSafety.canSwitchEmbedded(p.isCurrentMediaItemSeekable, p.currentPosition)
+            if (!ready || com.enigmacast.domain.player.SeriesSubtitles.keepEmbedded(seriesPref, tracks)) return
+            applySeriesExternal()
+            if (!seriesPrefApplied && !externalSubsReady) return
+            if (!seriesPrefApplied) seriesPrefApplied = true
+            autoTextDone = true
+            return
+        }
+        if (autoTextDone) return
+        // Once per file: a new override while playing makes progressive media re-read from here.
+        autoTextDone = true
+        if (!selectAutoTextTrack(p)) selectFirstTextTrack(p)
     }
 
     private fun applySeriesSubtitles(p: ExoPlayer): Boolean {
@@ -1156,10 +1201,14 @@ class TorrentViewModel @Inject constructor(
         if (seriesPrefApplied || pref.mode != com.enigmacast.domain.player.LiveSubtitles.Mode.ON) return false
         if (p.trackSelectionParameters.disabledTrackTypes.contains(C.TRACK_TYPE_TEXT)) return false
         val tracks = TrackMenus.textTracks(p.currentTracks) { it.id?.startsWith(EXTERNAL_PREFIX) == true }
+        if (tracks.isEmpty()) return false
         val track = com.enigmacast.domain.player.SeriesSubtitles.pickEmbedded(pref, tracks) ?: return false
+        if (TrackMenus.textSelected(p.currentTracks, track.id)) {
+            seriesPrefApplied = true
+            return true
+        }
+        if (!com.enigmacast.playback.SubtitleSafety.canSwitchEmbedded(p.isCurrentMediaItemSeekable, p.currentPosition)) return false
         seriesPrefApplied = true
-        if (TrackMenus.textSelected(p.currentTracks, track.id)) return true
-        if (!com.enigmacast.playback.SubtitleSafety.canSwitchEmbedded(p.isCurrentMediaItemSeekable, p.currentPosition)) return true
         EnigmaLog.subs("torrent series subtitles: remembered track ${track.id}")
         holdAutoText = true
         applyEmbeddedSubtitles(p, track.id)
@@ -1172,11 +1221,18 @@ class TorrentViewModel @Inject constructor(
         val pref = seriesPref ?: return
         if (seriesPrefApplied || selectedExternalId != null || pref.mode != com.enigmacast.domain.player.LiveSubtitles.Mode.ON) return
         val tracks = TrackMenus.textTracks(p.currentTracks) { it.id?.startsWith(EXTERNAL_PREFIX) == true }
-        if (pref.mime != com.enigmacast.domain.player.SeriesSubtitles.SUBSOURCE && com.enigmacast.domain.player.SeriesSubtitles.pickEmbedded(pref, tracks) != null) return
-        val hit = com.enigmacast.domain.player.SeriesSubtitles.pickExternal(pref, externalHits) ?: return
+        // A Dutch track inside the file stays selected. A download is only for a file that has none.
+        if (com.enigmacast.domain.player.SeriesSubtitles.keepEmbedded(pref, tracks)) return
+        if (!externalSubsReady && externalHits.isEmpty()) return
+        val hit = com.enigmacast.domain.player.SeriesSubtitles.pickExternal(pref, externalHits)
+        if (hit == null) {
+            if (externalSubsReady) seriesPrefApplied = true
+            return
+        }
         seriesPrefApplied = true
         EnigmaLog.subs("torrent series subtitles: remembered SubSource ${hit.id}")
-        chooseSubtitles("$EXTERNAL_PREFIX${hit.id}")
+        val wasEmbedded = pref.mime != com.enigmacast.domain.player.SeriesSubtitles.SUBSOURCE
+        chooseSubtitles("$EXTERNAL_PREFIX${hit.id}", remember = !wasEmbedded)
     }
     private var lastDurationMs = 0L
     private var guardJob: Job? = null
@@ -1242,10 +1298,17 @@ class TorrentViewModel @Inject constructor(
         return builder.build()
     }
 
+    /** Bumped when a lookup is dropped, so a finished search cannot mark a newer playback ready. */
+    private var subtitleSearch = 0
+    /** The SubSource lookup for this playback has finished (with or without files). */
+    private var externalSubsReady = false
+
     private fun clearExternalSubtitles() {
+        subtitleSearch++
         subtitleJob?.cancel()
         downloadJob?.cancel()
         externalHits = emptyList()
+        externalSubsReady = false
         selectedExternalId = null
         pendingEmbeddedId = null
         dropExternalCues()
@@ -1257,34 +1320,43 @@ class TorrentViewModel @Inject constructor(
      * title; files whose release matches the torrent's file name come first.
      */
     private fun loadExternalSubtitles(target: TorrentSubtitleTarget, url: String) {
+        val search = ++subtitleSearch
+        externalSubsReady = false
         subtitleJob?.cancel()
         subtitleJob = viewModelScope.launch {
-            val saved = settingsRepository.current().iptvSubtitleLanguages
-            val languages = saved ?: listOfNotNull(
-                com.enigmacast.domain.subsource.SubSourceLanguages.forAppTag(
-                    com.enigmacast.locale.AppLanguageStore.current(context).tag,
-                ),
-            )
-            if (languages.isEmpty()) return@launch
-            var hits = emptyList<com.enigmacast.domain.subsource.SubSourceHit>()
-            for (title in target.titles()) {
-                hits = runCatching {
-                    subtitles.find(
-                        com.enigmacast.domain.subsource.SubSourceQuery(
-                            title = title,
-                            year = target.year,
-                            season = target.season?.takeIf { it > 0 },
-                            episode = target.episode?.takeIf { it > 0 },
-                            languages = languages,
-                        ),
-                    )
-                }.getOrDefault(emptyList())
-                if (hits.isNotEmpty()) break
+            val still = { search == subtitleSearch && mediaUrl == url && playing != null }
+            try {
+                val saved = settingsRepository.current().iptvSubtitleLanguages
+                val languages = saved ?: listOfNotNull(
+                    com.enigmacast.domain.subsource.SubSourceLanguages.forAppTag(
+                        com.enigmacast.locale.AppLanguageStore.current(context).tag,
+                    ),
+                )
+                if (languages.isEmpty() || !still()) return@launch
+                var hits = emptyList<com.enigmacast.domain.subsource.SubSourceHit>()
+                for (title in target.titles()) {
+                    hits = runCatching {
+                        subtitles.find(
+                            com.enigmacast.domain.subsource.SubSourceQuery(
+                                title = title,
+                                year = target.year,
+                                season = target.season?.takeIf { it > 0 },
+                                episode = target.episode?.takeIf { it > 0 },
+                                languages = languages,
+                            ),
+                        )
+                    }.getOrDefault(emptyList())
+                    if (hits.isNotEmpty()) break
+                }
+                if (!still()) return@launch
+                externalHits = com.enigmacast.domain.subsource.SubSourceMatch.byRelease(hits, target.fileName)
+                player?.let(::publishTracks)
+            } finally {
+                if (still()) {
+                    externalSubsReady = true
+                    applySeriesExternal()
+                }
             }
-            if (mediaUrl != url || playing == null) return@launch
-            externalHits = com.enigmacast.domain.subsource.SubSourceMatch.byRelease(hits, target.fileName)
-            player?.let(::publishTracks)
-            applySeriesExternal()
         }
     }
 
