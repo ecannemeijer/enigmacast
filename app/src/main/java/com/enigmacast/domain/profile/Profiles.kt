@@ -22,6 +22,11 @@ data class Profile(
     val uuid: String = "",
     /** When a photo from the phone was set (millis); 0 = the bundled [avatar]. The photo stays on this TV. */
     val photo: Long = 0,
+    /**
+     * Highest TMDB age that plays without the profile PIN. 0 is off.
+     * Titles stay visible; see [AgeGate].
+     */
+    val ageLimit: Int = 0,
 )
 
 /**
@@ -175,6 +180,12 @@ object ProfileRules {
 
     fun edit(state: ProfileState, id: String, name: String, avatar: Int): ProfileState =
         state.copy(profiles = state.profiles.map { if (it.id == id) it.copy(name = name.trim(), avatar = avatar) else it })
+
+    /** [AgeGate.OFF] or one of [AgeGate.CHOICES]. Anything else is stored as off. */
+    fun setAgeLimit(state: ProfileState, id: String, limit: Int): ProfileState =
+        state.copy(profiles = state.profiles.map {
+            if (it.id == id) it.copy(ageLimit = AgeGate.sanitize(limit)) else it
+        })
 
     /** The last profile cannot be deleted; deleting the active one is done after switching away. */
     fun canDelete(state: ProfileState, id: String): Boolean = state.profiles.size > 1 && id != state.activeId

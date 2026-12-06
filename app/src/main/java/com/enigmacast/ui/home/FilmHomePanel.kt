@@ -159,7 +159,7 @@ fun FilmHomePanel(
                                     recordingSet = hero.key in recordKeys,
                                     watchModifier = Modifier.focusRequester(contentFocus).then(left),
                                     onFocused = { backdropFilm = null },
-                                    onWatch = { onWatch(model.channelOf(hero)) },
+                                    onWatch = { model.watch(hero) { onWatch(model.channelOf(hero)) } },
                                     onInfo = { model.openInfo(hero) },
                                     onSchedule = { model.toggleAutoSwitch(hero) },
                                 )
@@ -227,8 +227,10 @@ fun FilmHomePanel(
             autoSwitchSet = film.key in autoKeys,
             recordingSet = film.key in recordKeys,
             onWatch = {
-                model.closeInfo()
-                onWatch(model.channelOf(film))
+                model.watch(film) {
+                    model.closeInfo()
+                    onWatch(model.channelOf(film))
+                }
             },
             onSchedule = { model.toggleAutoSwitch(film) },
             onRecord = { model.record(film) },
@@ -242,6 +244,7 @@ fun FilmHomePanel(
     model.recordAsk?.let { ask ->
         RecordConfirmDialog(ask, onConfirm = model::confirmRecord, onDismiss = model::dismissRecord)
     }
+    com.enigmacast.ui.profile.AgePinDialog(model.agePin)
 }
 
 @Composable

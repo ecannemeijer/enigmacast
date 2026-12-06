@@ -145,7 +145,8 @@ internal fun ProfilePickerContent(model: ProfileViewModel) {
             canDelete = model.canDelete(p.id),
             hasPin = model.hasPin(p),
             playlist = model.seesPlaylist(p),
-            onSave = { name, avatar, playlist -> model.edit(p.id, name, avatar, playlist) },
+            initialAge = p.ageLimit,
+            onSave = { name, avatar, playlist, age -> model.edit(p.id, name, avatar, playlist, age) },
             onDelete = { model.delete(p.id) },
             onDismiss = model::closeEditor,
             showPin = true,
@@ -163,7 +164,7 @@ internal fun ProfilePickerContent(model: ProfileViewModel) {
             title = stringResource(R.string.profile_add),
             initialName = "", initialAvatar = state.profiles.size % ProfileState.AVATAR_COUNT,
             canDelete = false,
-            onSave = { name, avatar, playlist ->
+            onSave = { name, avatar, playlist, _ ->
                 val id = model.add(name, avatar)
                 model.edit(id, name, avatar, playlist)
                 adding = false
@@ -242,7 +243,8 @@ fun ProfileEditor(
     initialName: String,
     initialAvatar: Int,
     canDelete: Boolean,
-    onSave: (String, Int, Boolean) -> Unit,
+    onSave: (String, Int, Boolean, Int) -> Unit,
+    initialAge: Int = 0,
     onDelete: () -> Unit,
     onDismiss: () -> Unit,
     hasPin: Boolean = false,
@@ -269,6 +271,7 @@ fun ProfileEditor(
     // A photo that arrives while the editor is open is selected right away.
     var photoOn by remember(stamp) { mutableStateOf(stamp > 0L) }
     var playlistOn by remember { mutableStateOf(playlist) }
+    var age by remember { mutableIntStateOf(com.enigmacast.domain.profile.AgeGate.sanitize(initialAge)) }
     var confirmDelete by remember { mutableStateOf(false) }
     val field = remember { FocusRequester() }
     if (confirmDelete) {
@@ -327,8 +330,28 @@ fun ProfileEditor(
                     DialogButton(stringResource(R.string.profile_photo_qr), onPhotoQr, destructive = false, enabled = true, compact = true, modifier = Modifier.focusRequester(qrButton))
                 }
             }
+            if (showPin) {
+                Text(stringResource(R.string.profile_age_desc), color = com.enigmacast.ui.theme.EnigmaColors.Muted, fontSize = 12.sp)
+                val ageLabel = if (age == com.enigmacast.domain.profile.AgeGate.OFF) {
+                    stringResource(R.string.profile_age_off)
+                } else {
+                    age.toString()
+                }
+                DialogButton(
+                    stringResource(R.string.profile_age_limit, ageLabel),
+                    {
+                        val choices = com.enigmacast.domain.profile.AgeGate.CHOICES
+                        val next = choices[(choices.indexOf(age).coerceAtLeast(0) + 1) % choices.size]
+                        if (next != com.enigmacast.domain.profile.AgeGate.OFF && !hasPin) onSetPin()
+                        else age = next
+                    },
+                    destructive = false,
+                    enabled = true,
+                    compact = true,
+                )
+            }
             Row(Modifier.fillMaxWidth().padding(top = 4.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                DialogButton(stringResource(R.string.profile_save), { if (name.isNotBlank()) { if (stamp > 0L && !photoOn) onClearPhoto(); onSave(name, avatar, playlistOn) } }, destructive = false, enabled = name.isNotBlank(), compact = true)
+                DialogButton(stringResource(R.string.profile_save), { if (name.isNotBlank()) { if (stamp > 0L && !photoOn) onClearPhoto(); onSave(name, avatar, playlistOn, if (hasPin) age else com.enigmacast.domain.profile.AgeGate.OFF) } }, destructive = false, enabled = name.isNotBlank(), compact = true)
                 if (canDelete) DialogButton(stringResource(R.string.profile_delete), { confirmDelete = true }, destructive = true, enabled = true, compact = true)
                 if (showPin) {
                     DialogButton(stringResource(if (hasPin) R.string.profile_pin_clear else R.string.profile_pin_set), { if (hasPin) onClearPin() else onSetPin() }, destructive = false, enabled = true, compact = true)

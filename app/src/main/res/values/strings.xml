@@ -1093,6 +1093,10 @@
     <string name="profile_pin_title">PIN for %1$s</string>
     <string name="profile_pin_set">Set PIN</string>
     <string name="profile_pin_clear">Remove PIN</string>
+    <string name="profile_age_limit">Age: %1$s</string>
+    <string name="profile_age_off">Off</string>
+    <string name="profile_age_desc">Films stay in the lists. Watch asks for this profile\'s PIN when the rating is higher.</string>
+    <string name="profile_age_pin">PIN to watch %1$s</string>
     <string name="profile_playlist_on">Playlist: on</string>
     <string name="profile_playlist_off">Playlist: off</string>
     <string name="sync_server_title">Sync server</string>

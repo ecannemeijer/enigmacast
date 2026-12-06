@@ -126,6 +126,8 @@ class ProfileStore @Inject constructor(
 
     fun edit(id: String, name: String, avatar: Int) = save(ProfileRules.edit(_state.value, id, name, avatar))
 
+    fun setAgeLimit(id: String, limit: Int) = save(ProfileRules.setAgeLimit(_state.value, id, limit))
+
     /** A phone photo was stored for [id]: show it (the stamp also refreshes cached images). */
     fun setPhoto(id: String, stamp: Long) {
         val s = _state.value

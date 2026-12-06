@@ -1090,6 +1090,10 @@
     <string name="profile_pin_title">Pincode voor %1$s</string>
     <string name="profile_pin_set">Pincode instellen</string>
     <string name="profile_pin_clear">Pincode verwijderen</string>
+    <string name="profile_age_limit">Leeftijd: %1$s</string>
+    <string name="profile_age_off">Uit</string>
+    <string name="profile_age_desc">Films blijven in de lijsten. Kijken vraagt de pincode van dit profiel als de keuring hoger is.</string>
+    <string name="profile_age_pin">Pincode om %1$s te kijken</string>
     <string name="profile_playlist_on">Playlist: aan</string>
     <string name="profile_playlist_off">Playlist: uit</string>
     <string name="sync_server_title">Syncserver</string>

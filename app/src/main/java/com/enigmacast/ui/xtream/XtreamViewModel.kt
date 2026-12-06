@@ -111,7 +111,9 @@ class XtreamViewModel @Inject constructor(
     private val iptvAccounts: com.enigmacast.data.xtream.IptvAccountStore,
     private val channelLabel: com.enigmacast.playback.PlaybackChannelLabel,
     private val downloads: com.enigmacast.data.download.VodDownloadManager,
+    agePins: com.enigmacast.data.profile.ProfileAgePin,
 ) : ViewModel() {
+    val agePin = com.enigmacast.ui.profile.AgePinSession(agePins)
     private val _detection = MutableStateFlow<XtreamDetection?>(null)
     /** Null until the active receiver was checked. The menu item shows when it has playlists. */
     val detection: StateFlow<XtreamDetection?> = _detection
@@ -1002,9 +1004,26 @@ class XtreamViewModel @Inject constructor(
     /** Play on a series info page: that episode, with the resume question when it was started. */
     fun playSeries(show: XtreamItem, onStarted: () -> Unit) {
         val episode = seriesPlayTarget(show) ?: return
-        holdEpisodes(detailEpisodes)
-        closeDetail()
-        requestEpisode(episode, show, onStarted)
+        val cert = detailFilm?.movie?.certification.orEmpty()
+        val body = {
+            holdEpisodes(detailEpisodes)
+            closeDetail()
+            requestEpisode(episode, show, onStarted)
+        }
+        if (agePin.hold(cert, show.name, body)) return
+        body()
+    }
+
+    /** Play on a film info page. The PIN step runs before the page closes, while the certification is still here. */
+    fun playFilmFromDetail(item: XtreamItem, onStarted: () -> Unit) {
+        val cert = detailFilm?.movie?.certification.orEmpty()
+        val title = detailFilm?.displayTitle ?: item.name
+        val body = {
+            closeDetail()
+            requestFilm(item, onStarted)
+        }
+        if (agePin.hold(cert, title, body)) return
+        body()
     }
 
     /** The open info page, for "where to watch" on its actor pages to come back to. */
@@ -1348,11 +1367,18 @@ class XtreamViewModel @Inject constructor(
     }
 
     fun requestEpisode(episode: XtreamEpisode, show: XtreamItem? = series, onStarted: () -> Unit) {
-        if (detailEpisodes.any { it.id == episode.id }) playbackEpisodes = detailEpisodes
-        else if (episodes.any { it.id == episode.id }) playbackEpisodes = episodes
-        val offer = IptvResume.offer(resumeOf(episode, show))
-        if (offer == null) { playEpisode(episode, show, fromStart = true); onStarted() }
-        else resumeAsk = ResumeAsk(episode.title, offer) { fromStart -> playEpisode(episode, show, fromStart); onStarted() }
+        val body = {
+            if (detailEpisodes.any { it.id == episode.id }) playbackEpisodes = detailEpisodes
+            else if (episodes.any { it.id == episode.id }) playbackEpisodes = episodes
+            val offer = IptvResume.offer(resumeOf(episode, show))
+            if (offer == null) { playEpisode(episode, show, fromStart = true); onStarted() }
+            else resumeAsk = ResumeAsk(episode.title, offer) { fromStart -> playEpisode(episode, show, fromStart); onStarted() }
+        }
+        val owner = show ?: series
+        val cert = if (owner != null && detail?.id == owner.id) detailFilm?.movie?.certification.orEmpty() else ""
+        val title = episode.title.ifBlank { owner?.name.orEmpty() }
+        if (agePin.hold(cert, title, body)) return
+        body()
     }
 
     /**

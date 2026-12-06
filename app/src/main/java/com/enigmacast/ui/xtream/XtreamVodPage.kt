@@ -415,7 +415,7 @@ private fun VodCarousel(
         actions = {
             if (!isSeries) VodActions(
                     vod = VodDetail(
-                        onPlay = if (isSeries) ({ model.playSeries(item, onPlayed) }) else ({ model.closeDetail(); model.requestFilm(item, onPlayed) }),
+                        onPlay = if (isSeries) ({ model.playSeries(item, onPlayed) }) else ({ model.playFilmFromDetail(item, onPlayed) }),
                         below = null,
                         favorite = remember(item, model.favoriteVersion) { model.isFavorite(item) },
                         onFavorite = { model.toggleFavorite(item) },
@@ -631,7 +631,7 @@ internal fun IptvInfoDialog(model: XtreamViewModel, onClose: () -> Unit = model:
         vod = VodDetail(
             // A series plays the Continue watching / latest watched / first episode (Play is always
             // there and has the focus; the episodes below still pick any other one).
-            onPlay = if (isSeries) ({ model.playSeries(item, onPlayed) }) else ({ model.closeDetail(); model.requestFilm(item, onPlayed) }),
+            onPlay = if (isSeries) ({ model.playSeries(item, onPlayed) }) else ({ model.playFilmFromDetail(item, onPlayed) }),
             resumeLabel = null,
             onResume = null,
             below = if (isSeries) ({ Episodes(model, item, film, onPlayed, onEpisodeFocused = { focusedEpisode = it }) }) else null,

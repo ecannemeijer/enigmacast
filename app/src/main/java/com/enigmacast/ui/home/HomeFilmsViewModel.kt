@@ -51,7 +51,9 @@ class HomeFilmsViewModel @Inject constructor(
     private val picons: PiconRepository,
     private val sleepTimer: com.enigmacast.playback.AppSleepTimer,
     val homeSettings: HomeFilmSettings,
+    agePins: com.enigmacast.data.profile.ProfileAgePin,
 ) : ViewModel() {
+    val agePin = com.enigmacast.ui.profile.AgePinSession(agePins)
 
     sealed interface State {
         data object Loading : State
@@ -215,6 +217,12 @@ class HomeFilmsViewModel @Inject constructor(
     /** Try again / Refresh: [force] refreshes everything, otherwise only what is due. */
     fun load(force: Boolean) {
         repository.syncNow(force)
+    }
+
+    /** Watch on Home. A title above the profile age limit waits for the existing profile PIN. */
+    fun watch(film: HomeFilm, play: () -> Unit) {
+        if (agePin.hold(film.movie.certification, film.displayTitle, play)) return
+        play()
     }
 
     fun openInfo(film: HomeFilm) {

@@ -657,6 +657,7 @@ fun XtreamScreen(
             )
         }
 
+        com.enigmacast.ui.profile.AgePinDialog(model.agePin)
         model.resumeAsk?.let { ask ->
             com.enigmacast.ui.theme.TvChoiceDialog(
                 title = stringResource(R.string.resume_title),

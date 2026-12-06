@@ -112,6 +112,7 @@ class ProfileViewModel @Inject constructor(
     fun clearPin(id: String) {
         val profile = store.state.value.profiles.firstOrNull { it.id == id } ?: return
         pins.clear(profile.uuid.ifBlank { com.enigmacast.domain.profile.ProfileState.LEGACY_UUID })
+        store.setAgeLimit(id, com.enigmacast.domain.profile.AgeGate.OFF)
     }
 
     private fun afterUnlock(profile: Profile) {
@@ -139,8 +140,9 @@ class ProfileViewModel @Inject constructor(
     }
 
     fun add(name: String, avatar: Int): String = store.add(name, avatar)
-    fun edit(id: String, name: String, avatar: Int, playlist: Boolean) {
+    fun edit(id: String, name: String, avatar: Int, playlist: Boolean, ageLimit: Int = com.enigmacast.domain.profile.AgeGate.OFF) {
         store.edit(id, name, avatar)
+        store.setAgeLimit(id, ageLimit)
         val uuid = store.state.value.profiles.firstOrNull { it.id == id }?.uuid ?: return
         store.setPlaylistAccess(uuid, playlist)
         editorId = null

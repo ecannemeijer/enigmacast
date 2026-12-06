@@ -1133,6 +1133,7 @@ private fun TorrentPlayer(model: TorrentViewModel) {
                     .padding(end = 32.dp, bottom = if (osd.visible) 230.dp else 40.dp),
             )
         }
+        com.enigmacast.ui.profile.AgePinDialog(model.agePin)
         model.resumeAsk?.let { at ->
             TvChoiceDialog(
                 title = stringResource(R.string.resume_title),

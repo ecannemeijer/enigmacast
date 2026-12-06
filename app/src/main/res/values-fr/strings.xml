@@ -1632,6 +1632,10 @@
     <string name="profile_pin_title">Code PIN pour %1$s</string>
     <string name="profile_pin_set">Définir le code PIN</string>
     <string name="profile_pin_clear">Supprimer le code PIN</string>
+    <string name="profile_age_limit">Âge : %1$s</string>
+    <string name="profile_age_off">Désactivé</string>
+    <string name="profile_age_desc">Les films restent dans les listes. Lecture demande le code PIN de ce profil si la classification est plus élevée.</string>
+    <string name="profile_age_pin">Code PIN pour regarder %1$s</string>
     <string name="profile_playlist_on">Playlist : activée</string>
     <string name="profile_playlist_off">Playlist : désactivée</string>
     <string name="sync_server_title">Serveur de synchro</string>

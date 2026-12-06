@@ -1093,6 +1093,10 @@
     <string name="profile_pin_title">%1$s PIN\'i</string>
     <string name="profile_pin_set">PIN\'i ayarla</string>
     <string name="profile_pin_clear">PIN\'i kaldır</string>
+    <string name="profile_age_limit">Yaş: %1$s</string>
+    <string name="profile_age_off">Kapalı</string>
+    <string name="profile_age_desc">Filmler listede kalır. Sınıf daha yüksekse İzle bu profilin PIN\'ini sorar.</string>
+    <string name="profile_age_pin">%1$s için PIN</string>
     <string name="profile_playlist_on">Çalma listesi: açık</string>
     <string name="profile_playlist_off">Çalma listesi: kapalı</string>
     <string name="sync_server_title">Senkronizasyon sunucusu</string>

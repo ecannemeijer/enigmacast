@@ -135,7 +135,9 @@ class TorrentViewModel @Inject constructor(
     private val titleSource: com.enigmacast.data.tmdb.VodTitleSource,
     private val codecProbe: com.enigmacast.data.torrent.DeviceCodecProbe,
     private val streamHistory: com.enigmacast.data.torrent.StreamHistoryStore,
+    agePins: com.enigmacast.data.profile.ProfileAgePin,
 ) : ViewModel() {
+    val agePin = com.enigmacast.ui.profile.AgePinSession(agePins)
     private val language = Locale.getDefault().toLanguageTag()
 
     var kind by mutableStateOf(TorrentKind.MOVIE)
@@ -472,20 +474,28 @@ class TorrentViewModel @Inject constructor(
     /** Play on the info page: a film's streams, or a series' chosen season from its first episode. */
     fun playInfo() {
         val i = info ?: return
-        if (i.title.kind == TorrentKind.TV) {
-            if (i.loading) return // seasons not known yet
-            val resume = i.resumeEpisode?.takeIf { it.first == i.season }
-            val (s, e) = resume ?: TorrentTmdb.playTarget(i.seasons, i.season, i.episodes) ?: run { message = "imdb"; return }
-            searchStreams(i.title, s, e, i.episodes.firstOrNull { it.number == e }?.name)
-        } else {
-            searchStreams(i.title, null, null, null)
+        val body = body@{
+            if (i.title.kind == TorrentKind.TV) {
+                if (i.loading) return@body // seasons not known yet
+                val resume = i.resumeEpisode?.takeIf { it.first == i.season }
+                val target = resume ?: TorrentTmdb.playTarget(i.seasons, i.season, i.episodes)
+                if (target == null) { message = "imdb"; return@body }
+                val (s, e) = target
+                searchStreams(i.title, s, e, i.episodes.firstOrNull { it.number == e }?.name)
+            } else {
+                searchStreams(i.title, null, null, null)
+            }
         }
+        if (agePin.hold(i.film.movie.certification, i.title.title, body)) return
+        body()
     }
 
     fun chooseEpisode(episode: TmdbEpisode) {
         val i = info ?: return
         val season = i.season ?: return
-        searchStreams(i.title, season, episode.number, episode.name)
+        val body = { searchStreams(i.title, season, episode.number, episode.name) }
+        if (agePin.hold(i.film.movie.certification, episode.name.ifBlank { i.title.title }, body)) return
+        body()
     }
 
     private fun subtitleFor(season: Int?, episode: Int?, episodeName: String?) =

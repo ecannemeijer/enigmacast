@@ -1628,6 +1628,10 @@
     <string name="profile_pin_title">PIN für %1$s</string>
     <string name="profile_pin_set">PIN festlegen</string>
     <string name="profile_pin_clear">PIN entfernen</string>
+    <string name="profile_age_limit">Alter: %1$s</string>
+    <string name="profile_age_off">Aus</string>
+    <string name="profile_age_desc">Filme bleiben in den Listen. Wiedergeben fragt die PIN dieses Profils, wenn die Freigabe höher ist.</string>
+    <string name="profile_age_pin">PIN, um %1$s zu sehen</string>
     <string name="profile_playlist_on">Playlist: an</string>
     <string name="profile_playlist_off">Playlist: aus</string>
     <string name="sync_server_title">Sync-Server</string>

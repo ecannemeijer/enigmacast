@@ -1093,6 +1093,10 @@
     <string name="profile_pin_title">PIN dla %1$s</string>
     <string name="profile_pin_set">Ustaw PIN</string>
     <string name="profile_pin_clear">Usuń PIN</string>
+    <string name="profile_age_limit">Wiek: %1$s</string>
+    <string name="profile_age_off">Wyłączone</string>
+    <string name="profile_age_desc">Filmy zostają na listach. Odtwarzanie pyta o PIN tego profilu, gdy kategoria jest wyższa.</string>
+    <string name="profile_age_pin">PIN, aby obejrzeć %1$s</string>
     <string name="profile_playlist_on">Lista odtwarzania: on</string>
     <string name="profile_playlist_off">Lista odtwarzania: wyłączone</string>
     <string name="sync_server_title">Serwer synchronizacji</string>
