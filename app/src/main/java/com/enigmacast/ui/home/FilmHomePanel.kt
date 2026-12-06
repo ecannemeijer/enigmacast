@@ -56,6 +56,7 @@ import androidx.compose.ui.input.key.key
 import androidx.compose.ui.input.key.onKeyEvent
 import androidx.compose.ui.input.key.type
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
@@ -119,6 +120,11 @@ fun FilmHomePanel(
     val hero = model.hero
     var backdropFilm by remember { mutableStateOf<HomeFilm?>(null) }
     val shown = backdropFilm ?: hero
+    val context = LocalContext.current
+    var posterEdge by remember { mutableStateOf<Color?>(null) }
+    LaunchedEffect(shown?.movie?.backdropPath) {
+        posterEdge = PosterAccentLoader.edgeColor(context, shown?.movie?.backdropPath)
+    }
     val left = Modifier.focusProperties { left = menuFocus }
 
     CompositionLocalProvider(LocalEdgeLeft provides menuFocus, LocalSeriesPage provides series) {
@@ -129,7 +135,7 @@ fun FilmHomePanel(
                 .onFocusChanged { if (it.hasFocus) onRetreatTo(menuFocus) }
                 .holdPageFocus(contentFocus, listOf(model.state::class, hero?.key)),
         ) {
-            Backdrop(shown)
+            Backdrop(shown, posterEdge)
             val sections = remember { PivotState() }
             // Explicit Up/Down between hero, film rows and recent channels: a plain focus search from
             // the hero found nothing below in the shifted column and went to the left menu.
@@ -239,7 +245,7 @@ fun FilmHomePanel(
 }
 
 @Composable
-internal fun Backdrop(film: HomeFilm?) {
+internal fun Backdrop(film: HomeFilm?, edgeColor: Color? = null) {
     Box(Modifier.fillMaxWidth().height(420.dp)) {
         Crossfade(targetState = film?.movie?.backdropPath, animationSpec = tween(450), label = "homeBackdrop") { path ->
             if (path != null) {
@@ -267,6 +273,19 @@ internal fun Backdrop(film: HomeFilm?) {
                 Brush.verticalGradient(0.45f to Color.Transparent, 1f to EnigmaColors.Canvas),
             ),
         )
+        if (edgeColor != null) {
+            Box(
+                Modifier
+                    .fillMaxWidth()
+                    .height(6.dp)
+                    .align(Alignment.BottomCenter)
+                    .background(
+                        Brush.horizontalGradient(
+                            listOf(Color.Transparent, edgeColor, Color.Transparent),
+                        ),
+                    ),
+            )
+        }
     }
 }
 
