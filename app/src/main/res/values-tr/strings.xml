@@ -1761,6 +1761,15 @@
     <string name="iptv_provider_import_failed">Panoda geçerli sağlayıcı bulunamadı.</string>
     <string name="iptv_provider_reload">Tümünü yeniden yükle</string>
     <string name="iptv_provider_failed">yükleme başarısız oldu</string>
+    <string name="iptv_refresh_now">az önce yenilendi</string>
+    <string name="iptv_refresh_minutes">%1$d dk önce yenilendi</string>
+    <string name="iptv_refresh_hours">%1$d sa önce yenilendi</string>
+    <string name="iptv_refresh_days">%1$d gün önce yenilendi</string>
+    <string name="iptv_error_http">HTTP hatası</string>
+    <string name="iptv_error_unreachable">ulaşılamadı</string>
+    <string name="iptv_error_empty">boş liste</string>
+    <string name="iptv_error_login">giriş başarısız</string>
+    <string name="iptv_error_not_configured">ayarlanmadı</string>
     <string name="iptv_source_card">IPTV kaynağı</string>
     <string name="iptv_source_xstreamity_help">Alıcıda önceden yapılandırılmış olan XStreamity çalma listelerini kullanın.</string>
     <string name="iptv_providers_card">Sağlayıcılar</string>

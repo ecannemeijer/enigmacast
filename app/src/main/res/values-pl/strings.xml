@@ -1761,6 +1761,15 @@
     <string name="iptv_provider_import_failed">Brak ważnych dostawców na schowku.</string>
     <string name="iptv_provider_reload">Wczytaj wszystkie</string>
     <string name="iptv_provider_failed">wczytanie nie powiodło się</string>
+    <string name="iptv_refresh_now">odświeżone przed chwilą</string>
+    <string name="iptv_refresh_minutes">odświeżone %1$d min temu</string>
+    <string name="iptv_refresh_hours">odświeżone %1$d godz. temu</string>
+    <string name="iptv_refresh_days">odświeżone %1$d dni temu</string>
+    <string name="iptv_error_http">błąd HTTP</string>
+    <string name="iptv_error_unreachable">brak połączenia</string>
+    <string name="iptv_error_empty">pusta lista</string>
+    <string name="iptv_error_login">logowanie nieudane</string>
+    <string name="iptv_error_not_configured">nieskonfigurowane</string>
     <string name="iptv_source_card">Źródło IPTV</string>
     <string name="iptv_source_xstreamity_help">Użyj list odtwarzania XStreamity, które są już skonfigurowane w odbiorniku.</string>
     <string name="iptv_providers_card">Dostawcy</string>

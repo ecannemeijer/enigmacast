@@ -457,13 +457,15 @@ fun IptvSettingsCard(model: IptvSettingsViewModel = hiltViewModel()) {
                         val account = accountInfo[provider.id]
                         val accountLine = account?.let { iptvAccountLine(it) }
                         val warn = expiryWarning && account?.needsWarning(System.currentTimeMillis() / 1000, IptvAccountStore.DEFAULT_WARN_DAYS) == true
+                        val refreshed = refreshAgeText(model.loadedAt)
                         Text(
                             listOf(
                                 provider.kind.name,
                                 if (provider.enabled) stringResource(R.string.iptv_provider_enabled) else stringResource(R.string.iptv_provider_disabled),
                                 status,
+                                refreshed,
                                 accountLine,
-                                providerFailures[provider.id]?.let { stringResource(R.string.iptv_provider_failed) },
+                                providerFailures[provider.id]?.let { failureText(it) },
                             ).filterNotNull().joinToString("  ·  "),
                             color = if (providerFailures[provider.id] != null || warn) EnigmaColors.Danger else EnigmaColors.Muted,
                             fontSize = 12.sp,
@@ -626,9 +628,11 @@ fun IptvSettingsCard(model: IptvSettingsViewModel = hiltViewModel()) {
             }
         }
 
+        val refreshed = refreshAgeText(model.loadedAt)
+        val status = if (model.loadedAt == 0L || count == 0) stringResource(R.string.iptv_status_none)
+        else stringResource(R.string.iptv_status, count, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(model.loadedAt)))
         Text(
-            if (model.loadedAt == 0L || count == 0) stringResource(R.string.iptv_status_none)
-            else stringResource(R.string.iptv_status, count, DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(model.loadedAt))),
+            if (refreshed == null) status else "$status  ·  $refreshed",
             color = EnigmaColors.Muted,
             fontSize = 12.sp,
             modifier = Modifier.padding(horizontal = 6.dp),
@@ -1436,6 +1440,29 @@ private fun IptvHiddenChannelsDialog(channels: List<IptvSettingsViewModel.Hidden
     }
 }
 
+
+/** Age of the playlist stamp already stored. Null when nothing has been loaded. */
+@Composable
+private fun refreshAgeText(loadedAtMs: Long): String? {
+    val label = com.enigmacast.domain.xtream.RefreshAge.of(loadedAtMs, System.currentTimeMillis())
+    return when (label.unit) {
+        com.enigmacast.domain.xtream.RefreshAge.Unit.NONE -> null
+        com.enigmacast.domain.xtream.RefreshAge.Unit.NOW -> stringResource(R.string.iptv_refresh_now)
+        com.enigmacast.domain.xtream.RefreshAge.Unit.MINUTES -> stringResource(R.string.iptv_refresh_minutes, label.count)
+        com.enigmacast.domain.xtream.RefreshAge.Unit.HOURS -> stringResource(R.string.iptv_refresh_hours, label.count)
+        com.enigmacast.domain.xtream.RefreshAge.Unit.DAYS -> stringResource(R.string.iptv_refresh_days, label.count)
+    }
+}
+
+/** The failure already recorded for this provider. No new request. */
+@Composable
+private fun failureText(failure: com.enigmacast.data.xtream.IptvLoadResult.Failure): String = when (failure) {
+    com.enigmacast.data.xtream.IptvLoadResult.Failure.HTTP -> stringResource(R.string.iptv_error_http)
+    com.enigmacast.data.xtream.IptvLoadResult.Failure.UNREACHABLE -> stringResource(R.string.iptv_error_unreachable)
+    com.enigmacast.data.xtream.IptvLoadResult.Failure.EMPTY -> stringResource(R.string.iptv_error_empty)
+    com.enigmacast.data.xtream.IptvLoadResult.Failure.LOGIN -> stringResource(R.string.iptv_error_login)
+    com.enigmacast.data.xtream.IptvLoadResult.Failure.NOT_CONFIGURED -> stringResource(R.string.iptv_error_not_configured)
+}
 
 @Composable
 internal fun iptvAccountLine(info: XtreamAccountInfo): String {

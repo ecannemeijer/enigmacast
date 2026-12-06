@@ -1761,6 +1761,15 @@
     <string name="iptv_provider_import_failed">No valid providers found on the clipboard.</string>
     <string name="iptv_provider_reload">Reload all</string>
     <string name="iptv_provider_failed">load failed</string>
+    <string name="iptv_refresh_now">refreshed just now</string>
+    <string name="iptv_refresh_minutes">refreshed %1$d min ago</string>
+    <string name="iptv_refresh_hours">refreshed %1$d h ago</string>
+    <string name="iptv_refresh_days">refreshed %1$d d ago</string>
+    <string name="iptv_error_http">HTTP error</string>
+    <string name="iptv_error_unreachable">could not reach</string>
+    <string name="iptv_error_empty">empty list</string>
+    <string name="iptv_error_login">login failed</string>
+    <string name="iptv_error_not_configured">not set up</string>
     <string name="iptv_source_card">IPTV source</string>
     <string name="iptv_source_xstreamity_help">Use the XStreamity playlists that are already configured on the receiver.</string>
     <string name="iptv_providers_card">Providers</string>

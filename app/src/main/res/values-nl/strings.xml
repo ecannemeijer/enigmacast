@@ -1753,6 +1753,15 @@
     <string name="iptv_provider_import_failed">Geen geldige providers op het klembord gevonden.</string>
     <string name="iptv_provider_reload">Alles herladen</string>
     <string name="iptv_provider_failed">laadfout</string>
+    <string name="iptv_refresh_now">zojuist ververst</string>
+    <string name="iptv_refresh_minutes">%1$d min geleden ververst</string>
+    <string name="iptv_refresh_hours">%1$d uur geleden ververst</string>
+    <string name="iptv_refresh_days">%1$d dagen geleden ververst</string>
+    <string name="iptv_error_http">HTTP-fout</string>
+    <string name="iptv_error_unreachable">niet bereikbaar</string>
+    <string name="iptv_error_empty">lege lijst</string>
+    <string name="iptv_error_login">inloggen mislukt</string>
+    <string name="iptv_error_not_configured">niet ingesteld</string>
     <string name="iptv_source_card">IPTV-bron</string>
     <string name="iptv_source_xstreamity_help">Gebruik de XStreamity-playlists die al op de ontvanger staan.</string>
     <string name="iptv_providers_card">Providers</string>

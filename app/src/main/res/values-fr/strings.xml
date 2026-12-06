@@ -1780,6 +1780,15 @@
     <string name="iptv_provider_import_failed">Aucun fournisseur valide trouvé dans le presse-papiers.</string>
     <string name="iptv_provider_reload">Tout recharger</string>
     <string name="iptv_provider_failed">échec du chargement</string>
+    <string name="iptv_refresh_now">actualisé à l\'instant</string>
+    <string name="iptv_refresh_minutes">actualisé il y a %1$d min</string>
+    <string name="iptv_refresh_hours">actualisé il y a %1$d h</string>
+    <string name="iptv_refresh_days">actualisé il y a %1$d j</string>
+    <string name="iptv_error_http">erreur HTTP</string>
+    <string name="iptv_error_unreachable">injoignable</string>
+    <string name="iptv_error_empty">liste vide</string>
+    <string name="iptv_error_login">connexion refusée</string>
+    <string name="iptv_error_not_configured">non configuré</string>
     <string name="iptv_source_card">Source IPTV</string>
     <string name="iptv_source_xstreamity_help">Utiliser les playlists XStreamity déjà configurées sur le récepteur.</string>
     <string name="iptv_providers_card">Fournisseurs</string>
