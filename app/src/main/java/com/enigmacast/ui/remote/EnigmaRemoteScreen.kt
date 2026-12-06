@@ -222,6 +222,7 @@ fun EnigmaRemoteScreen(
                     speed = ui.fileSpeed,
                     hdmiPassthrough = ui.hdmiPassthrough,
                     sleepEndsAtMs = ui.sleepEndsAtMs,
+                    sessionBytes = ui.stats.sessionBytes,
                 ),
                 actions = com.enigmacast.ui.player.VodOsdActions(
                     onTogglePause = viewModel::toggleFilePause,

@@ -167,6 +167,8 @@ data class VodOsdModel(
     val titleOnTop: Boolean = false,
     /** Extra lines for Stream info (Torrent: the active stream, how it was chosen, download); only what is known. */
     val extraInfo: List<String> = emptyList(),
+    /** Bytes read for the stream that is on now. */
+    val sessionBytes: Long = 0,
 )
 
 private enum class VodMenu { SUBTITLES, AUDIO, VIDEO, SETTINGS, SPEED, SUBTITLE_DELAY, SUBTITLE_STYLE, AUDIO_DELAY, SLEEP, SOURCES }
@@ -610,7 +612,7 @@ private fun VodMenuPopup(
         VodMenu.SOURCES -> {
             title = stringResource(if (actions.onSources != null) R.string.osd_sources else R.string.quick_stream_info)
             items = listOfNotNull(actions.onSources?.let { s -> MenuItem(stringResource(R.string.osd_other_source), onSelect = pick(s)) })
-            info = streamInfo(model.player) + model.extraInfo
+            info = streamInfo(model.player, model.sessionBytes) + model.extraInfo
         }
     }
     Popup(popupPositionProvider = anchor, onDismissRequest = onClose, properties = PopupProperties(focusable = true)) {
@@ -694,7 +696,7 @@ private fun MenuRow(item: MenuItem, focus: FocusRequester?, first: Boolean, last
 }
 
 @Composable
-private fun streamInfo(p: PlayerState): List<String> = buildList {
+private fun streamInfo(p: PlayerState, sessionBytes: Long): List<String> = buildList {
     val video = listOf(
         if (p.videoWidth > 0) "${p.videoWidth}×${p.videoHeight}" else "",
         codecName(p.videoCodec),
@@ -703,6 +705,7 @@ private fun streamInfo(p: PlayerState): List<String> = buildList {
     if (video.isNotBlank()) add(stringResource(R.string.quick_info_video, video))
     val audio = p.audioLabel.asString()
     if (audio.isNotBlank()) add(stringResource(R.string.quick_info_audio, audio))
+    add(stringResource(R.string.quick_info_session, com.enigmacast.domain.player.ViewingBytes.format(sessionBytes)))
 }
 
 private fun codecName(mime: String): String = when (mime) {

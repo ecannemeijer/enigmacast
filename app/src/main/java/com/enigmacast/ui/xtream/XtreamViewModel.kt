@@ -10,6 +10,7 @@ import android.os.Looper
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.asImageBitmap
@@ -1574,6 +1575,11 @@ class XtreamViewModel @Inject constructor(
         start(url, XtreamPlaying(item.name, item), live = false, account = account, startMs = if (fromStart) 0L else resumeOf(item), resume = resumeKeyOf("m", item.id, item.providerId))
     }
 
+    var sessionBytes by mutableLongStateOf(0L)
+        private set
+    private val sessionCounter = com.enigmacast.playback.SessionBytesCounter { bytes ->
+        viewModelScope.launch { sessionBytes = bytes }
+    }
     private var player: ExoPlayer? = null
     private var loadJob: Job? = null
     /**
@@ -2502,6 +2508,7 @@ class XtreamViewModel @Inject constructor(
             )
             .build()
             .also { p ->
+                p.addAnalyticsListener(sessionCounter)
                 p.addListener(object : Player.Listener {
                     override fun onPlaybackStateChanged(state: Int) {
                         buffering = state == Player.STATE_BUFFERING
@@ -2718,6 +2725,7 @@ class XtreamViewModel @Inject constructor(
     }
 
     private fun start(url: String, what: XtreamPlaying, live: Boolean, account: XtreamAccount, startMs: Long = 0L, resume: String? = null, archive: Boolean = false, automaticRetry: Boolean = false) {
+        if (!automaticRetry || mediaUrl != url) sessionCounter.reset()
         if (what.item != null) applyStreamHeaders(what.item)
         if (!automaticRetry) {
             iptvRecoveryJob?.cancel()

@@ -2288,4 +2288,5 @@
     <string name="osd_text_preview">Zender 1 · Avondnieuws</string>
     <string name="touch_volume">Aanraakvolume</string>
     <string name="touch_volume_desc">Op een telefoon veeg je omhoog of omlaag langs de rechterkant van het beeld om het volume te wijzigen. De tv-afstandsbediening blijft zoals die is.</string>
+    <string name="quick_info_session">Deze kijkbeurt: %1$s</string>
 </resources>

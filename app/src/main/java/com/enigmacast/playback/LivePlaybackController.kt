@@ -226,6 +226,8 @@ class LivePlaybackController @Inject constructor(
     val stats: StateFlow<StreamStats> = _stats.asStateFlow()
     private val meter = ThroughputMeter()
     private val totalBytes = AtomicLong()
+    /** Bytes of the stream that is on now. A new address starts again; a reconnect keeps the count. */
+    private val sessionBytes = AtomicLong()
     private var droppedFrames = 0
     private var stalls = 0
     private var wasReady = false
@@ -286,6 +288,8 @@ class LivePlaybackController @Inject constructor(
         clientFactory.cancelStream()
         releasePlayer()
         tsInspector.reset()
+        sessionBytes.set(0)
+        _stats.value = _stats.value.copy(sessionBytes = 0)
         _cues.value = emptyList()
         _subtitlesAvailable.value = false
         _state.value = PlayerState()
@@ -435,6 +439,7 @@ class LivePlaybackController @Inject constructor(
         // that is still listed, and only then ask the receiver for the new stream.
         clientFactory.releaseStream(clientFactory.streamHoldTicket())
         clientFactory.cancelStream()
+        sessionBytes.set(com.enigmacast.domain.player.ViewingBytes.rolled(currentUrl, url, sessionBytes.get()))
         currentUrl = url
         metadataReady = false
         streamAuthorization = authorization
@@ -711,6 +716,8 @@ class LivePlaybackController @Inject constructor(
         retireTimeshift()
         clientFactory.cancelStream()
         releasePlayer()
+        sessionBytes.set(0)
+        _stats.value = _stats.value.copy(sessionBytes = 0)
     }
 
     private fun startWatchdog() {
@@ -1041,7 +1048,7 @@ class LivePlaybackController @Inject constructor(
         droppedFrames = 0
         stalls = 0
         wasReady = false
-        _stats.value = StreamStats()
+        _stats.value = StreamStats(sessionBytes = sessionBytes.get())
     }
 
     private val starved = StarvedBuffer(STARVED_RECOVER_MS)
@@ -1109,6 +1116,7 @@ class LivePlaybackController @Inject constructor(
                         droppedFrames = droppedFrames,
                         stalls = stalls,
                         bufferMs = player?.totalBufferedDuration ?: 0L,
+                        sessionBytes = sessionBytes.get(),
                     )
                 } else {
                     starved.reset()
@@ -1141,6 +1149,7 @@ class LivePlaybackController @Inject constructor(
         override fun onBytesTransferred(source: DataSource, dataSpec: DataSpec, isNetwork: Boolean, bytesTransferred: Int) {
             bytesLoaded.addAndGet(bytesTransferred.toLong())
             totalBytes.addAndGet(bytesTransferred.toLong())
+            sessionBytes.addAndGet(bytesTransferred.toLong())
             // Internet streams have no pump: their first bytes are the player's own.
             if (internet && !zapBytesSeen && isNetwork) {
                 zapBytesSeen = true

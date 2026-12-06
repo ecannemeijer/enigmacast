@@ -1099,6 +1099,7 @@ private fun TorrentPlayer(model: TorrentViewModel) {
                 subtitleDelayMs = model.subtitleDelayMs,
                 speed = model.playbackSpeed,
                 extraInfo = torrentInfoLines(model),
+                sessionBytes = model.sessionBytes,
             ),
             actions = com.enigmacast.ui.player.VodOsdActions(
                 onTogglePause = model::togglePause,

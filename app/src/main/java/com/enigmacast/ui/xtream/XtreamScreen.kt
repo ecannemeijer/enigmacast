@@ -759,6 +759,7 @@ fun XtreamScreen(
                         subtitleDelayMs = model.subtitleDelayMs,
                         speed = model.playbackSpeed,
                         sleepEndsAtMs = model.sleepEndsAtMs,
+                        sessionBytes = model.sessionBytes,
                     ),
                     actions = com.enigmacast.ui.player.VodOsdActions(
                         onTogglePause = model::togglePause,
@@ -1605,6 +1606,7 @@ private fun IptvOsd(
                 recent = model.recentChannels,
                 quickBarToken = quickToken,
                 boostLevel = model.boostLevel,
+                stats = com.enigmacast.playback.StreamStats(sessionBytes = model.sessionBytes),
             )
             com.enigmacast.ui.remote.QuickOptionsBar(
                 ui = ui,

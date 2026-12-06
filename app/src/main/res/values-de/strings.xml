@@ -2293,4 +2293,5 @@
     <string name="osd_text_preview">Sender 1 · Abendnachrichten</string>
     <string name="touch_volume">Touch-Lautstärke</string>
     <string name="touch_volume_desc">Auf einem Telefon wischst du am rechten Bildrand nach oben oder unten, um die Lautstärke zu ändern. Die TV-Fernbedienung bleibt unverändert.</string>
+    <string name="quick_info_session">Diese Wiedergabe: %1$s</string>
 </resources>

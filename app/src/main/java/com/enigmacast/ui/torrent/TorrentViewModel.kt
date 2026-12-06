@@ -4,6 +4,7 @@ import android.content.Context
 import androidx.annotation.OptIn
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
@@ -621,6 +622,11 @@ class TorrentViewModel @Inject constructor(
         private set
     var playError by mutableStateOf<String?>(null)
         private set
+    var sessionBytes by mutableLongStateOf(0L)
+        private set
+    private val sessionCounter = com.enigmacast.playback.SessionBytesCounter { bytes ->
+        viewModelScope.launch { sessionBytes = bytes }
+    }
     private var player: ExoPlayer? = null
     private var resumeKey: String? = null
     private var tickJob: Job? = null
@@ -885,6 +891,7 @@ class TorrentViewModel @Inject constructor(
             .setTrackSelector(selector)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
             .build().also { p ->
+                p.addAnalyticsListener(sessionCounter)
                 p.addListener(object : Player.Listener {
                     override fun onPlaybackStateChanged(state: Int) {
                         if (state == Player.STATE_BUFFERING && playerState.playbackState == "READY") {
@@ -986,6 +993,7 @@ class TorrentViewModel @Inject constructor(
         autoTextDone = false
         nextDismissed = false
         playing = title
+        if (mediaUrl != url) sessionCounter.reset()
         playerState = PlayerState(filePlayback = true)
         clearExternalSubtitles()
         cues = emptyList()

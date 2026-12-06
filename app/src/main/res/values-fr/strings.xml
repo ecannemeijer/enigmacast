@@ -2297,4 +2297,5 @@
     <string name="osd_text_preview">Chaîne 1 · Journal du soir</string>
     <string name="touch_volume">Volume tactile</string>
     <string name="touch_volume_desc">Sur un téléphone, glissez vers le haut ou le bas sur le bord droit de l\'image pour changer le volume. La télécommande du téléviseur ne change pas.</string>
+    <string name="quick_info_session">Cette lecture : %1$s</string>
 </resources>

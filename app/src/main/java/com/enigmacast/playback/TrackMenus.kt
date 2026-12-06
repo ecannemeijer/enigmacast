@@ -25,6 +25,8 @@ data class StreamStats(
     val droppedFrames: Int = 0,
     val stalls: Int = 0,
     val bufferMs: Long = 0,
+    /** Bytes read since this stream started. Stays on the device. */
+    val sessionBytes: Long = 0,
 )
 
 @OptIn(UnstableApi::class)

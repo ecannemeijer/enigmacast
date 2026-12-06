@@ -504,6 +504,7 @@ private fun StreamInfo(ui: RemoteDisplayUiState, iptv: Boolean, onClose: () -> U
     val lines = buildList {
         if (video.isNotBlank()) add(stringResource(R.string.quick_info_video, video))
         if (player.audioLabel.isNotEmpty()) add(stringResource(R.string.quick_info_audio, player.audioLabel.asString()))
+        add(stringResource(R.string.quick_info_session, com.enigmacast.domain.player.ViewingBytes.format(ui.stats.sessionBytes)))
         if (iptv) return@buildList
         add(stringResource(R.string.quick_info_bitrate, bitrateLabel(ui.stats.bitrateKbps)))
         add(stringResource(R.string.quick_info_buffer, ui.stats.bufferMs / 1000f))
