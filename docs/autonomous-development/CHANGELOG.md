@@ -4,6 +4,26 @@ Branch `feature/enigmacast-autonomous-innovation`. Versienummer van de app is ni
 
 ## 2026-12-06
 
+### Testbeeld (`72c9f10`)
+
+Settings › Playback › Beeld › Testbeeld. De app tekent zelf kleurbalken (wit, geel, cyaan, groen, magenta, rood, blauw, zwart) en daaronder een grijstrap. Geen afbeelding en geen nieuwe dependency. Terug sluit het scherm.
+
+### Grote OSD-tekst (`7b85717`, `80f3876`)
+
+Settings › Appearance › OSD-tekst: Normaal of Groot. Standaard Normaal. De stap geldt voor de zenderbanner en de speler-OSD. De lettergrootte in Instellingen blijft zoals die was. Op deze Compose-versie telt `sp` de dichtheid en niet een losse fontScale, dus Groot verhoogt alleen de dichtheid binnen de OSD.
+
+### Aanraakvolume (`6d71ec6`)
+
+Settings › Playback › Geluid › Aanraakvolume. Standaard uit. Op een telefoon verandert een verticale veeg langs de rechterkant van het beeld het mediavolume. Op een televisie doet de schakelaar niets: de afstandsbediening blijft zoals die was.
+
+### Bytes van deze kijkbeurt (`0554848`)
+
+Streaminfo toont hoeveel bytes deze stream sinds de start heeft gelezen. Een nieuw adres begint opnieuw; dezelfde stream bij een herverbinding telt door. Het getal blijft op het toestel.
+
+### Vaak om deze tijd (`79241c6`)
+
+Uit het lokale kijkdagboek, per uur. Staat het dagboek uit, of is er nog geen kanaal dat op minstens twee dagen rond dit uur lang genoeg aanstond, dan verschijnt de regel niet. Niets verlaat het toestel.
+
 ### Wind-down op Home (`a0703da`)
 
 Settings › Guide & Home › Afbouwtijd. Uit is de standaard, ook voor bestaande installaties.

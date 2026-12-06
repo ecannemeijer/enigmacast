@@ -32,6 +32,19 @@ Gedekt in `PresencePolicyTest`: uit en ongeldige waarden, niets in afspelen, vra
 | Zelfde suite na de filminfo-regel | 1580 tests, 0 mislukt, 0 overgeslagen |
 | Zelfde suite na de slaaptimer als tweede klok | 1583 tests, 0 mislukt, 0 overgeslagen |
 | Na ideeën 6–12 (overlap, dagboek, stille uren, OSD, zoeken, volume, poster) | 1598 tests, 0 mislukt, 0 overgeslagen |
+| Na ideeën 13–17 (testbeeld, OSD-tekst, aanraakvolume, kijkbytes, vaak om deze tijd) | 1620 tests, 0 mislukt, 0 overgeslagen |
+
+Nieuw gedekt: kleurbalken en grijstrap, OSD-tekststap (normaal blijft 1, groot is groter, onbekende waarden vallen terug), aanraakvolume (televisie en uit doen niets, rechts omhoog/omlaag wel, midden en een korte sleep niet), bytes optellen en formatteren en een nieuw adres dat opnieuw begint, vaak-om-deze-tijd (uit of leeg is niets, één avond telt niet, hetzelfde uur op twee dagen wel, een ander uur niet, dagtotalen zonder klok blijven verborgen).
+
+## Emulator
+
+`Television_1080p` (`emulator-5554`), debug-APK geïnstalleerd.
+
+- Testbeeld: geopend via Instellingen › Afspelen & streaming › Beeld › Testbeeld. Kleurbalken en grijstrap vullen het scherm. Screenshot `_iptv_shots/test_pattern.png` (map blijft untracked).
+- Grote OSD-tekst: debug-activiteit `OsdPreviewActivity` met `largeOsd`. Titelhoogte 53 px bij Normaal en 75 px bij Groot. De live zenderbanner is op deze emulator gezien op de standaardgrootte; de instelling zelf staat standaard op Normaal.
+- Aanraakvolume: niet op de tv-emulator uitgevoerd. De beslissing zit in de unit tests. D-pad en de afstandsbediening zijn niet aangepast.
+- Kijkbytes: de regel staat in streaminfo. Die dialoog is op de emulator niet geopend; de telling is unit-getest.
+- Vaak om deze tijd: het kijkdagboek stond uit (schakelaar uit bij Afspelen). De regel verscheen niet, zoals bedoeld. Geen gegevens verzonnen om hem toch te tonen.
 
 ## Nog niet gedaan
 

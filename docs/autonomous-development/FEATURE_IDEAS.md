@@ -18,11 +18,11 @@ Een idee is alleen opgenomen als een vergelijkbare functie niet al af was. Snelh
 | 10 | Zoekgeschiedenis op het toestel, laatste acht | 6 | 3 | 8 | 9 | 10 | 3 | 8 | 9 | 8 | Gebouwd |
 | 11 | Volume laat in de laatste twee minuten van de slaaptimer zachtjes zakken | 6 | 6 | 7 | 7 | 9 | 6 | 6 | 6 | 7 | Gebouwd |
 | 12 | Kleur van de poster als zachte rand op de film-hero, zelf berekend | 5 | 6 | 8 | 6 | 7 | 5 | 5 | 7 | 6 | Gebouwd |
-| 13 | Testbeeld in de app (balken, grijs) voor beeldinstelling, eigen tekening | 5 | 5 | 7 | 8 | 10 | 5 | 7 | 9 | 8 | Open |
-| 14 | Grote OSD-tekst als aparte stap, los van de instellingenlettergrootte | 6 | 3 | 7 | 7 | 9 | 4 | 6 | 7 | 6 | Open |
-| 15 | Aanraakgebaar voor volume op een telefoon, tv-bediening ongemoeid | 5 | 3 | 6 | 6 | 9 | 3 | 5 | 6 | 6 | Open |
-| 16 | Bytes van deze kijkbeurt, lokaal, in streaminfo | 6 | 4 | 7 | 7 | 8 | 4 | 6 | 7 | 7 | Open |
-| 17 | "Vaak om deze tijd" uit lokale kijkgeschiedenis, zonder account | 7 | 7 | 7 | 6 | 8 | 7 | 5 | 7 | 6 | Open |
+| 13 | Testbeeld in de app (balken, grijs) voor beeldinstelling, eigen tekening | 5 | 5 | 7 | 8 | 10 | 5 | 7 | 9 | 8 | Gebouwd |
+| 14 | Grote OSD-tekst als aparte stap, los van de instellingenlettergrootte | 6 | 3 | 7 | 7 | 9 | 4 | 6 | 7 | 6 | Gebouwd |
+| 15 | Aanraakgebaar voor volume op een telefoon, tv-bediening ongemoeid | 5 | 3 | 6 | 6 | 9 | 3 | 5 | 6 | 6 | Gebouwd |
+| 16 | Bytes van deze kijkbeurt, lokaal, in streaminfo | 6 | 4 | 7 | 7 | 8 | 4 | 6 | 7 | 7 | Gebouwd |
+| 17 | "Vaak om deze tijd" uit lokale kijkgeschiedenis, zonder account | 7 | 7 | 7 | 6 | 8 | 7 | 5 | 7 | 6 | Gebouwd |
 | 18 | Dubbelprogramma uit Verder kijken (VOD), niet alleen uit de gids | 7 | 7 | 7 | 7 | 9 | 7 | 6 | 7 | 7 | Open |
 | 19 | Providerregel: leeftijd van de laatste verversing en de laatste fout, zonder nieuwe calls | 6 | 4 | 8 | 8 | 10 | 4 | 7 | 8 | 8 | Open |
 | 20 | Andere tv in huis: wat daar nu speelt, via de sync die er al is | 6 | 7 | 6 | 4 | 7 | 8 | 3 | 4 | 4 | Open, later |
@@ -34,7 +34,7 @@ Een idee is alleen opgenomen als een vergelijkbare functie niet al af was. Snelh
 
 ## Waarom 1 en 2 eerst
 
-Ze raken bestaande data (gidsfilms, de playback-owner, de exit die er al is), staan uit tot de gebruiker ze aanzet, en hebben geen nieuwe dependency of server. 3 is de logische aanvulling op 1 en is de volgende taak.
+Ze raken bestaande data (gidsfilms, de playback-owner, de exit die er al is), staan uit tot de gebruiker ze aanzet, en hebben geen nieuwe dependency of server. De eerstvolgende open taak is idee 5: leeftijdsgrens per profiel op de TMDB-keuring, met de bestaande PIN. Niet stil filteren.
 
 ## Ideeën die zijn afgewezen omdat ze al bestaan
 
