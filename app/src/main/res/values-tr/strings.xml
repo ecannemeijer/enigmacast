@@ -755,6 +755,13 @@
     <string name="home_row_top">Bugün en çok oy alan</string>
     <string name="home_row_later">Bugün ilerleyen saatlerde</string>
     <string name="home_row_genre">Daha fazla film</string>
+    <string name="home_row_fits">%1$s öncesi biter</string>
+    <string name="home_row_fits_plain">Zamanında biter</string>
+    <string name="home_fits_line">%1$s · %2$d dk pay</string>
+    <string name="home_double_bill">İkili program: %1$s, sonra %2$s · %3$d dk pay</string>
+    <string name="home_wind_down">Kapanış saati</string>
+    <string name="home_wind_down_desc">Bu saatten önce biten filmler ve bölümler kendi satırını alır; sığan bir ikili program da gösterilir. Kapalıyken Ana sayfa değişmez.</string>
+    <string name="home_wind_down_off">Kapalı</string>
     <string name="home_loading">Bugünün filmlerini arıyorum…</string>
     <string name="home_no_films">Bugünkü rehberde film bulunamadı</string>
     <string name="home_no_films_hint">EnigmaCast şu andan gece yarısına kadar alıcınızın tüm TV buketlerini arar. Daha sonra tekrar deneyin veya alıcının kılavuz verileri olup olmadığını kontrol edin.</string>

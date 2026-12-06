@@ -393,6 +393,11 @@ data class AppSettings(
     val cinema: CinemaSettings = CinemaSettings(),
     /** Settings › Appearance. Missing in older settings, so IPTV and Torrents keep the poster grid. */
     val browseLayout: BrowseLayout = BrowseLayout.GRID,
+    /**
+     * Settings › Guide & Home: clock time by which a film should end to appear on the wind-down row.
+     * 0 is off (older settings and the default). See [com.enigmacast.domain.films.EveningFit].
+     */
+    val windDownMinutes: Int = 0,
 ) {
     fun activeReceiver(): ReceiverConfig? {
         return receivers.firstOrNull { it.id == activeReceiverId } ?: receivers.firstOrNull()

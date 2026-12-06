@@ -7,6 +7,7 @@ import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.enigmacast.R
 import com.enigmacast.domain.films.CountryResolver
+import com.enigmacast.domain.films.EveningFit
 import com.enigmacast.ui.theme.ValueSetting
 import com.enigmacast.ui.theme.SettingsCard
 import com.enigmacast.ui.theme.TvTextField
@@ -24,6 +25,17 @@ fun HomeFilmSettingsCard(model: HomeFilmsViewModel = hiltViewModel()) {
             options = labels,
             selectedIndex = codes.indexOf(values.country).coerceAtLeast(0),
             onSelect = { index -> model.setCountry(codes[index]) },
+        )
+        val windChoices = EveningFit.CHOICES
+        val windLabels = windChoices.map { minutes ->
+            if (minutes == EveningFit.OFF) stringResource(R.string.home_wind_down_off) else EveningFit.clockLabel(minutes)
+        }
+        ValueSetting(
+            title = stringResource(R.string.home_wind_down),
+            description = stringResource(R.string.home_wind_down_desc),
+            options = windLabels,
+            selectedIndex = windChoices.indexOf(model.windDownMinutes).coerceAtLeast(0),
+            onSelect = { index -> model.setWindDown(windChoices[index]) },
         )
         HomeBouquetsRow()
         TvTextField(

@@ -53,7 +53,7 @@ data class HomeFilm(
 /** A horizontal row on the home page. [titleKey] maps to a string resource in the UI. */
 data class HomeRow(val kind: RowKind, val films: List<HomeFilm>, val genreId: Int = 0)
 
-enum class RowKind { NOW, TONIGHT, TOP_RATED, GENRE, LATER }
+enum class RowKind { NOW, TONIGHT, FITS, TOP_RATED, GENRE, LATER }
 
 /** Orders today's films and builds the hero and the rows. */
 object FilmRanking {

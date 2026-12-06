@@ -8,7 +8,7 @@ import androidx.lifecycle.viewModelScope
 import com.enigmacast.data.settings.SettingsRepository
 import com.enigmacast.data.tmdb.HomeFilmSettings
 import com.enigmacast.domain.epg.ProgrammePrompt
-import com.enigmacast.domain.films.FilmRanking
+import com.enigmacast.domain.films.EveningFit
 import com.enigmacast.domain.films.HomeFilm
 import com.enigmacast.domain.films.HomeRow
 import com.enigmacast.domain.model.BouquetEntry
@@ -32,6 +32,7 @@ import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.isActive
+import com.enigmacast.domain.sync.DayWindow
 import com.enigmacast.domain.sync.HomeClock
 import com.enigmacast.sync.SyncProgress
 import kotlinx.coroutines.flow.stateIn
@@ -66,6 +67,17 @@ class HomeFilmsViewModel @Inject constructor(
         private set
     var rows by mutableStateOf<List<HomeRow>>(emptyList())
         private set
+    /** Wind-down clock from settings (0 = off). The Home row is built from this. */
+    var windDownMinutes by mutableStateOf(0)
+        private set
+    /** Minutes of spare time per programme key on the wind-down row; empty when that row is hidden. */
+    var fitSpare by mutableStateOf<Map<String, Int>>(emptyMap())
+        private set
+    var doubleBill by mutableStateOf<EveningFit.DoubleBill?>(null)
+        private set
+    /** Local epoch second the wind-down row is aiming at, or 0 when the row is hidden. */
+    var fitDeadlineSec by mutableStateOf(0L)
+        private set
     /** The film shown in the info dialog, or null. */
     var info by mutableStateOf<HomeFilm?>(null)
         private set
@@ -96,6 +108,9 @@ class HomeFilmsViewModel @Inject constructor(
     private val zone: ZoneId get() = ZoneId.systemDefault()
     private var noticeJob: Job? = null
     private var noBouquets = false
+    private val windDown = settingsRepository.settings
+        .map { EveningFit.sanitize(it.windDownMinutes) }
+        .distinctUntilChanged()
 
     init {
         // The clock ticks every 30 s; rows are recomputed, and the Room query moves at midnight.
@@ -127,16 +142,22 @@ class HomeFilmsViewModel @Inject constructor(
                     }
                 }
                 .combine(clock) { films, now -> films to now }
-                .combine(progress) { pair, sync -> Triple(pair.first, pair.second, sync) }
-                .collect { (films, now, sync) -> publish(films?.first, films?.second ?: true, now, sync) }
+                .combine(windDown) { timed, minutes -> timed to minutes }
+                .combine(progress) { (timed, minutes), sync ->
+                    val (films, now) = timed
+                    publish(films?.first, films?.second ?: true, now, sync, minutes)
+                }
+                .collect { }
         }
     }
 
-    private fun publish(films: List<HomeFilm>?, filmsDone: Boolean, nowMs: Long, sync: SyncProgress?) {
+    private fun publish(films: List<HomeFilm>?, filmsDone: Boolean, nowMs: Long, sync: SyncProgress?, windDown: Int) {
+        windDownMinutes = windDown
         if (films == null) {
             state = State.NoReceiver
             hero = null
             rows = emptyList()
+            clearFit()
             return
         }
         // A series airs many times: show each show once per channel, its next (or current) episode.
@@ -147,15 +168,31 @@ class HomeFilmsViewModel @Inject constructor(
                 .distinctBy { it.movie.id to com.enigmacast.domain.tuner.NowEvents.key(it.event.reference) }
         } else films
         val (top, list) = HomeClock.compute(shown, nowMs, zone)
+        val nowSec = nowMs / 1000
+        val end = DayWindow.of(nowMs, zone).homeEndSec(nowSec)
+        // Other series rows keep the next episode only. Wind-down needs each episode,
+        // so two of the same show can be one sitting.
+        val source = if (series) films else shown
+        val today = source.filter { it.event.endEpochSec > nowSec && it.event.beginEpochSec < end }
+        val plan = EveningFit.plan(today, nowSec, EveningFit.deadlineSec(nowMs, zone, windDown))
         hero = top
-        rows = list
+        rows = EveningFit.place(list, plan?.fits.orEmpty())
+        fitSpare = plan?.spareMin ?: emptyMap()
+        doubleBill = plan?.doubleBill
+        fitDeadlineSec = plan?.deadlineSec ?: 0L
         state = when {
             noBouquets -> State.NoBouquets
-            list.isNotEmpty() -> State.Ready(films)
+            rows.isNotEmpty() -> State.Ready(films)
             repository.apiKeyMissing() -> State.MissingKey
             sync != null || !filmsDone -> State.Loading
             else -> State.Empty
         }
+    }
+
+    private fun clearFit() {
+        fitSpare = emptyMap()
+        doubleBill = null
+        fitDeadlineSec = 0L
     }
 
     /** Try again / Refresh: [force] refreshes everything, otherwise only what is due. */
@@ -214,6 +251,15 @@ class HomeFilmsViewModel @Inject constructor(
     fun setCountry(code: String) {
         homeSettings.setCountry(code)
         repository.syncNow(force = true)
+    }
+
+    /** Settings › Guide & Home. 0 hides the wind-down row and leaves the other rows as they were. */
+    fun setWindDown(minutes: Int) {
+        val stored = EveningFit.sanitize(minutes)
+        windDownMinutes = stored
+        viewModelScope.launch {
+            settingsRepository.update { it.copy(windDownMinutes = stored) }
+        }
     }
 
     private var keyJob: Job? = null

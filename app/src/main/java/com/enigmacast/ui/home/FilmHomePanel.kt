@@ -359,9 +359,14 @@ private fun RowTitle(text: String) {
 }
 
 @Composable
-private fun rowTitle(row: HomeRow): String = when (row.kind) {
+private fun rowTitle(row: HomeRow, deadlineSec: Long): String = when (row.kind) {
     RowKind.NOW -> stringResource(R.string.home_row_now)
     RowKind.TONIGHT -> stringResource(R.string.home_row_tonight)
+    RowKind.FITS -> if (deadlineSec > 0L) {
+        stringResource(R.string.home_row_fits, FilmFormat.time(deadlineSec))
+    } else {
+        stringResource(R.string.home_row_fits_plain)
+    }
     RowKind.TOP_RATED -> stringResource(R.string.home_row_top)
     RowKind.LATER -> stringResource(R.string.home_row_later)
     RowKind.GENRE -> row.films.firstNotNullOfOrNull { film ->
@@ -380,8 +385,19 @@ private fun FilmRow(
     onOpen: (HomeFilm) -> Unit,
     model: HomeFilmsViewModel,
 ) {
+    val bill = if (row.kind == RowKind.FITS) model.doubleBill else null
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 24.dp)) {
-        RowTitle(rowTitle(row))
+        RowTitle(rowTitle(row, model.fitDeadlineSec))
+        if (bill != null) {
+            Text(
+                stringResource(R.string.home_double_bill, bill.first.displayTitle, bill.second.displayTitle, bill.spareMin),
+                color = EnigmaColors.Muted,
+                fontSize = 14.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(end = 32.dp),
+            )
+        }
         LazyRow(
             horizontalArrangement = Arrangement.spacedBy(16.dp),
             contentPadding = PaddingValues(start = 16.dp, end = 32.dp, top = 16.dp, bottom = 16.dp),
@@ -392,6 +408,7 @@ private fun FilmRow(
                     nowSec = nowSec,
                     autoSwitchSet = film.key in autoKeys,
                     recordingSet = film.key in recordKeys,
+                    spareMin = if (row.kind == RowKind.FITS) model.fitSpare[film.key] else null,
                     modifier = if (index == 0) firstModifier else Modifier,
                     onFocus = { onFocus(film) },
                     onClick = { onOpen(film) },
@@ -408,6 +425,7 @@ private fun FilmCard(
     nowSec: Long,
     autoSwitchSet: Boolean,
     recordingSet: Boolean,
+    spareMin: Int?,
     modifier: Modifier,
     onFocus: () -> Unit,
     onClick: () -> Unit,
@@ -464,8 +482,9 @@ private fun FilmCard(
         },
         lines = {
             Text(film.candidate.channelName, color = EnigmaColors.Subtle, fontSize = 11.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            val slot = if (airing) stringResource(R.string.home_card_live_left, FilmFormat.minutesLeft(film, nowSec)) else FilmFormat.slot(film)
             Text(
-                if (airing) stringResource(R.string.home_card_live_left, FilmFormat.minutesLeft(film, nowSec)) else FilmFormat.slot(film),
+                if (spareMin != null) stringResource(R.string.home_fits_line, slot, spareMin) else slot,
                 color = if (airing) LiveRed else EnigmaColors.Accent,
                 fontSize = 12.sp,
                 fontWeight = EnigmaType.Strong,

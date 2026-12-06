@@ -755,6 +755,13 @@
     <string name="home_row_top">Najlepsze oceny dzisiaj</string>
     <string name="home_row_later">Później dzisiaj</string>
     <string name="home_row_genre">Więcej filmów</string>
+    <string name="home_row_fits">Koniec przed %1$s</string>
+    <string name="home_row_fits_plain">Na czas</string>
+    <string name="home_fits_line">%1$s · %2$d min zapasu</string>
+    <string name="home_double_bill">Podwójny seans: %1$s, potem %2$s · %3$d min zapasu</string>
+    <string name="home_wind_down">Godzina wyciszenia</string>
+    <string name="home_wind_down_desc">Filmy i odcinki, które kończą się przed tą godziną, dostają własny rząd oraz jeden podwójny seans, który się mieści. Wyłączone zostawia stronę główną bez zmian.</string>
+    <string name="home_wind_down_off">Wyłączone</string>
     <string name="home_loading">Szukam dzisiejszych filmów...</string>
     <string name="home_no_films">Brak filmów w dzisiejszym przewodniku</string>
     <string name="home_no_films_hint">EnigmaCast wyszukuje wszystkie bukiety TV swojego odbiornika od teraz do północy. Spróbuj ponownie później, lub sprawdź, czy odbiornik ma dane przewodnika.</string>

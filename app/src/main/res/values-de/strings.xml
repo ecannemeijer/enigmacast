@@ -751,6 +751,13 @@
     <string name="home_row_top">Heute am besten bewertet</string>
     <string name="home_row_later">Später heute</string>
     <string name="home_row_genre">Weitere Filme</string>
+    <string name="home_row_fits">Fertig vor %1$s</string>
+    <string name="home_row_fits_plain">Rechtzeitig fertig</string>
+    <string name="home_fits_line">%1$s · noch %2$d Min.</string>
+    <string name="home_double_bill">Doppelprogramm: %1$s, danach %2$s · %3$d Min. übrig</string>
+    <string name="home_wind_down">Ausklang</string>
+    <string name="home_wind_down_desc">Filme und Folgen, die vor dieser Uhrzeit enden, bekommen eine eigene Zeile, plus ein Doppelprogramm das passt. Aus lässt die Startseite unverändert.</string>
+    <string name="home_wind_down_off">Aus</string>
     <string name="home_loading">Suche nach den heutigen Filmen…</string>
     <string name="home_no_films">Keine Filme im heutigen Programm gefunden</string>
     <string name="home_no_films_hint">EnigmaCast durchsucht alle TV-Bouquets deines Receivers von jetzt bis Mitternacht. Versuche es später erneut oder prüfe, ob der Receiver EPG-Daten hat.</string>

@@ -753,6 +753,13 @@
     <string name="home_row_top">I più votati di oggi</string>
     <string name="home_row_later">Più tardi oggi</string>
     <string name="home_row_genre">Altri film</string>
+    <string name="home_row_fits">Finito entro %1$s</string>
+    <string name="home_row_fits_plain">Finito in tempo</string>
+    <string name="home_fits_line">%1$s · %2$d min di margine</string>
+    <string name="home_double_bill">Doppio programma: %1$s, poi %2$s · %3$d min di margine</string>
+    <string name="home_wind_down">Ora di chiusura</string>
+    <string name="home_wind_down_desc">Film ed episodi che finiscono prima di quest\'ora hanno una riga propria, più un doppio programma che ci sta. Disattivato lascia la Home invariata.</string>
+    <string name="home_wind_down_off">Disattivato</string>
     <string name="home_loading">Ricerca dei film di oggi…</string>
     <string name="home_no_films">Nessun film trovato nella guida di oggi</string>
     <string name="home_no_films_hint">EnigmaCast cerca in tutti i bouquet TV del ricevitore da ora fino a mezzanotte. Riprova più tardi, o controlla che il ricevitore abbia i dati della guida.</string>
