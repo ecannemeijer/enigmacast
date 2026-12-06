@@ -389,6 +389,16 @@ private fun FilmRow(
     val bill = if (row.kind == RowKind.FITS) model.doubleBill else null
     Column(verticalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(start = 24.dp)) {
         RowTitle(rowTitle(row, model.fitDeadlineSec))
+        if (row.kind == RowKind.FITS && model.sleepLimitsFit) {
+            Text(
+                stringResource(R.string.home_fits_sleep),
+                color = EnigmaColors.Muted,
+                fontSize = 14.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(end = 32.dp),
+            )
+        }
         if (bill != null) {
             Text(
                 stringResource(R.string.home_double_bill, bill.first.displayTitle, bill.second.displayTitle, bill.spareMin),

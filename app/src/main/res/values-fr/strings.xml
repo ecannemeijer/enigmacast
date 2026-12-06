@@ -758,7 +758,8 @@
     <string name="home_fits_line">%1$s · %2$d min de marge</string>
     <string name="home_double_bill">Double programme : %1$s, puis %2$s · %3$d min de marge</string>
     <string name="home_wind_down">Heure de fin</string>
-    <string name="home_wind_down_desc">Les films et épisodes qui se terminent avant cette heure ont leur propre rangée, plus un double programme qui tient. Désactivé laisse l\'accueil inchangé.</string>
+    <string name="home_wind_down_desc">Les films et épisodes qui se terminent avant cette heure ont leur propre rangée, plus un double programme qui tient. Désactivé laisse l\'horloge vide. Une minuterie de veille en cours affiche tout de même la même rangée, et si les deux sont réglées, l\'heure la plus tôt l\'emporte.</string>
+    <string name="home_fits_sleep">La minuterie de veille arrête la lecture à cette heure.</string>
     <string name="home_wind_down_off">Désactivé</string>
     <string name="home_ends_after">Se termine après %1$s, donc absent de la rangée heure de fin.</string>
     <string name="presence_setting">Toujours là</string>

@@ -757,7 +757,8 @@
     <string name="home_fits_line">%1$s · nog %2$d min</string>
     <string name="home_double_bill">Dubbelprogramma: %1$s, daarna %2$s · %3$d min over</string>
     <string name="home_wind_down">Afbouwtijd</string>
-    <string name="home_wind_down_desc">Films en afleveringen die vóór dit tijdstip eindigen krijgen een eigen rij, plus één dubbelprogramma dat past. Uit laat de startpagina ongewijzigd.</string>
+    <string name="home_wind_down_desc">Films en afleveringen die vóór dit tijdstip eindigen krijgen een eigen rij, plus één dubbelprogramma dat past. Uit zet de klok uit. Een lopende slaaptimer toont dezelfde rij toch, en als beide aan staan geldt het vroegste tijdstip.</string>
+    <string name="home_fits_sleep">De slaaptimer stopt het afspelen op dit tijdstip.</string>
     <string name="home_wind_down_off">Uit</string>
     <string name="home_ends_after">Eindigt na %1$s en staat daarom niet op de afbouwrij.</string>
     <string name="presence_setting">Nog aan het kijken</string>

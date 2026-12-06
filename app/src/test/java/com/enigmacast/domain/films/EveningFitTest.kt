@@ -66,6 +66,37 @@ class EveningFitTest {
     }
 
     @Test
+    fun theEarlierClockWinsAndAnIdleTimerChangesNothing() {
+        val at23 = EveningFit.deadlineSec(nowMs, zone, 23 * 60)!!
+        assertEquals(at23, EveningFit.sitting(at23, 0L, nowMs)?.deadlineSec)
+        assertEquals(false, EveningFit.sitting(at23, 0L, nowMs)?.limitedBySleep)
+        assertNull(EveningFit.sitting(null, 0L, nowMs))
+        assertNull(EveningFit.sitting(null, nowMs - 1_000L, nowMs))
+    }
+
+    @Test
+    fun aRunningSleepTimerPullsTheRowForward() {
+        val at23 = EveningFit.deadlineSec(nowMs, zone, 23 * 60)!!
+        val timerMs = nowMs + 90 * 60_000L
+        val sitting = EveningFit.sitting(at23, timerMs, nowMs)
+        assertEquals(timerMs / 1000, sitting?.deadlineSec)
+        assertEquals(true, sitting?.limitedBySleep)
+        val onlyTimer = EveningFit.sitting(null, timerMs, nowMs)
+        assertEquals(timerMs / 1000, onlyTimer?.deadlineSec)
+        assertEquals(true, onlyTimer?.limitedBySleep)
+    }
+
+    @Test
+    fun aLaterTimerLeavesTheWindDownClock() {
+        val at23 = EveningFit.deadlineSec(nowMs, zone, 23 * 60)!!
+        val timerMs = nowMs + 6 * 3_600_000L
+        val sitting = EveningFit.sitting(at23, timerMs, nowMs)
+        assertEquals(at23, sitting?.deadlineSec)
+        assertEquals(false, sitting?.limitedBySleep)
+        assertNull(EveningFit.sitting(null, nowMs + 13 * 3_600_000L, nowMs))
+    }
+
+    @Test
     fun endingOnTheClockFitsAndOneSecondLaterDoesNot() {
         val deadline = nowSec + 2 * 3600
         assertEquals(false, EveningFit.endsAfter(deadline, deadline))

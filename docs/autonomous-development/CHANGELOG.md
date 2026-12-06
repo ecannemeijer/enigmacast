@@ -14,6 +14,10 @@ De rij verschijnt alleen in de 12 uur vóór de klok. Na de klok, en de ochtend 
 
 Op de filminfo van Home staat een regel als die titel ná de klok eindigt. Exact op de klok telt nog als op tijd. IPTV- en torrentpagina's krijgen die regel niet.
 
+### Slaaptimer als tweede klok
+
+Een lopende slaaptimer van de app gebruikt dezelfde rij. Staat de afbouwtijd uit, dan is het einde van de timer de klok. Staan beide aan, dan geldt het vroegste tijdstip. Er komt geen tweede rij. Onder de titel staat dan dat de slaaptimer het afspelen stopt. Een timer die al voorbij is, of verder dan 12 uur weg, telt niet. De radiotimer blijft van de radio.
+
 ### Still watching (`b95d4b1`)
 
 Settings › Playback › Still watching. Uit is de standaard.

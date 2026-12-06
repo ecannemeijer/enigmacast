@@ -9,7 +9,7 @@ Een idee is alleen opgenomen als een vergelijkbare functie niet al af was. Snelh
 | 1 | Wind-downrij plus één dubbelprogramma op Home | 9 | 8 | 8 | 9 | 9 | 9 | 8 | 9 | 8 | Gebouwd |
 | 2 | Still watching na lange stilte, sluiten via de bestaande exit | 8 | 6 | 8 | 8 | 9 | 7 | 7 | 8 | 8 | Gebouwd |
 | 3 | Op de filminfo: deze titel eindigt ná de afbouwtijd | 8 | 7 | 9 | 9 | 10 | 8 | 9 | 9 | 9 | Gebouwd |
-| 4 | Slaaptimer als klok: rij "klaar vóór de timer" zonder aparte instelling | 7 | 7 | 8 | 8 | 9 | 7 | 7 | 8 | 8 | Open |
+| 4 | Slaaptimer als klok: rij "klaar vóór de timer" zonder aparte instelling | 7 | 7 | 8 | 8 | 9 | 7 | 7 | 8 | 8 | Gebouwd |
 | 5 | Leeftijdsgrens per profiel op TMDB-keuring, met de bestaande PIN | 8 | 5 | 7 | 6 | 9 | 6 | 5 | 6 | 6 | Open |
 | 6 | Conflict tussen twee herinneringen of opnames op dezelfde tuner | 8 | 5 | 8 | 7 | 9 | 6 | 6 | 7 | 7 | Open |
 | 7 | Lokaal kijkdagboek: uren, topzenders, geen server | 7 | 6 | 8 | 8 | 8 | 6 | 6 | 8 | 7 | Open |
@@ -28,7 +28,7 @@ Een idee is alleen opgenomen als een vergelijkbare functie niet al af was. Snelh
 | 20 | Andere tv in huis: wat daar nu speelt, via de sync die er al is | 6 | 7 | 6 | 4 | 7 | 8 | 3 | 4 | 4 | Open, later |
 | 21 | Catch-up "gisteren zelfde tijd" op de gidsrij | 6 | 5 | 7 | 6 | 8 | 5 | 5 | 6 | 6 | Open |
 | 22 | Audio-taal onthouden per serie, naast de ondertitelkeuze die er al is | 7 | 4 | 8 | 7 | 9 | 4 | 6 | 6 | 7 | Open |
-| 23 | Eén keer vragen bij een film die langer duurt dan de resterende slaaptimer | 7 | 6 | 8 | 8 | 10 | 6 | 7 | 8 | 8 | Open |
+| 23 | Eén keer vragen bij een film die langer duurt dan de resterende slaaptimer | 7 | 6 | 8 | 8 | 10 | 6 | 7 | 8 | 8 | Gedekt door 3 en 4: de infopagina gebruikt de vroegste klok |
 | 24 | Favoriete live-zenders als eigen strip, los van de laatste acht | 6 | 3 | 8 | 8 | 9 | 3 | 6 | 7 | 7 | Open |
 | 25 | Export van een gidsdag naar een bestand dat de gebruiker zelf kiest | 4 | 4 | 6 | 7 | 8 | 4 | 6 | 7 | 6 | Open |
 

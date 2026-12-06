@@ -756,7 +756,8 @@
     <string name="home_fits_line">%1$s · noch %2$d Min.</string>
     <string name="home_double_bill">Doppelprogramm: %1$s, danach %2$s · %3$d Min. übrig</string>
     <string name="home_wind_down">Ausklang</string>
-    <string name="home_wind_down_desc">Filme und Folgen, die vor dieser Uhrzeit enden, bekommen eine eigene Zeile, plus ein Doppelprogramm das passt. Aus lässt die Startseite unverändert.</string>
+    <string name="home_wind_down_desc">Filme und Folgen, die vor dieser Uhrzeit enden, bekommen eine eigene Zeile, plus ein Doppelprogramm das passt. Aus lässt die Uhr aus. Ein laufender Sleep-Timer zeigt dieselbe Zeile trotzdem, und wenn beides gilt, zählt die frühere Zeit.</string>
+    <string name="home_fits_sleep">Der Sleep-Timer beendet die Wiedergabe zu dieser Zeit.</string>
     <string name="home_wind_down_off">Aus</string>
     <string name="home_ends_after">Endet nach %1$s und steht darum nicht in der Ausklang-Zeile.</string>
     <string name="presence_setting">Schaust du noch</string>

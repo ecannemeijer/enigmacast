@@ -10,7 +10,7 @@ Volgorde: hoge gebruikswaarde, laag risico, geen tweede bouw van iets dat al wer
 ## Direct daarna
 
 3. Filminfo-regel als de titel niet vóór de afbouwtijd eindigt. Gebouwd op Home. IPTV en torrents ongemoeid.
-4. Slaaptimer als tweede klok voor diezelfde rij (idee 4). Niet een tweede rij: de vroegste van de twee klokken.
+4. Slaaptimer als tweede klok voor diezelfde rij. Gebouwd: de vroegste van de twee, geen tweede rij.
 
 ## Daarna, als er tijd is
 

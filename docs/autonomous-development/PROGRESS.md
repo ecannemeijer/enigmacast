@@ -22,16 +22,16 @@ Bijgewerkt: 2026-12-06.
 - Still watching (Settings › Playback). Standaard uit. Hotelmodus vraagt nooit. Commit `b95d4b1`.
 - Filminfo-regel op Home. Commit `ed3171f`.
 - Volledige unit-testsuite daarna: 1580 tests, 0 mislukt.
+- Slaaptimer als tweede klok voor dezelfde rij. Volledige suite: 1583 tests, 0 mislukt.
 
 ## Huidige werkzaamheden
 
-- Geen. Deze sessie stopt na het vastleggen van de voortgang.
+- Slaaptimer als tweede klok voor dezelfde wind-downrij. De vroegste tijd wint. Geen tweede rij.
 
 ## Openstaand
 
-- Geen runtime-meting op een tv of emulator in deze sessie (geen screenshot van de nieuwe rijen).
+- Geen runtime-meting op een tv of emulator (geen screenshot van de rijen).
 - Geen lint-rapport naast de unit tests.
-- Slaaptimer nog niet gekoppeld aan de wind-downrij.
 
 ## Bekende problemen
 
@@ -40,4 +40,4 @@ Bijgewerkt: 2026-12-06.
 
 ## Eerstvolgende taak
 
-Slaaptimer als tweede klok voor dezelfde wind-downrij: de vroegste van afbouwtijd en timer, geen tweede rij. Alleen als de timer loopt.
+Conflict tussen twee herinneringen of opnames die dezelfde tuner of hetzelfde tijdvak raken (idee 6). Alleen een melding, geen automatische annulering.

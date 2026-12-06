@@ -43,6 +43,25 @@ object EveningFit {
     fun endsAfter(endEpochSec: Long, deadlineSec: Long?): Boolean =
         deadlineSec != null && endEpochSec > deadlineSec
 
+    /**
+     * One clock for the wind-down row: the earlier of the household clock and a running sleep timer.
+     * A timer that is off, already over, or further than [HORIZON_SEC] away is ignored.
+     * [limitedBySleep] is true when the timer is the one that wins, including when it is the only clock.
+     */
+    data class Sitting(val deadlineSec: Long, val limitedBySleep: Boolean)
+
+    fun sitting(windDownSec: Long?, sleepEndsAtMs: Long, nowMs: Long): Sitting? {
+        val nowSec = nowMs / 1000
+        val timerSec = if (sleepEndsAtMs > nowMs) sleepEndsAtMs / 1000 else null
+        val timer = timerSec?.takeIf { it > nowSec && it - nowSec <= HORIZON_SEC }
+        val deadline = when {
+            windDownSec == null -> timer
+            timer == null -> windDownSec
+            else -> minOf(windDownSec, timer)
+        } ?: return null
+        return Sitting(deadline, limitedBySleep = timer != null && timer == deadline)
+    }
+
     /** "21:30", or "" when off. Digits only, so it does not need a translation. */
     fun clockLabel(stored: Int): String {
         val minutes = sanitize(stored)

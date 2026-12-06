@@ -49,6 +49,7 @@ class HomeFilmsViewModel @Inject constructor(
     private val reminders: ReminderScheduler,
     private val recordings: RecordingBook,
     private val picons: PiconRepository,
+    private val sleepTimer: com.enigmacast.playback.AppSleepTimer,
     val homeSettings: HomeFilmSettings,
 ) : ViewModel() {
 
@@ -77,6 +78,9 @@ class HomeFilmsViewModel @Inject constructor(
         private set
     /** Local epoch second the wind-down row is aiming at, or 0 when the row is hidden. */
     var fitDeadlineSec by mutableStateOf(0L)
+        private set
+    /** True when a running sleep timer is the earlier clock, so the row says why. */
+    var sleepLimitsFit by mutableStateOf(false)
         private set
     /** The film shown in the info dialog, or null. */
     var info by mutableStateOf<HomeFilm?>(null)
@@ -143,15 +147,24 @@ class HomeFilmsViewModel @Inject constructor(
                 }
                 .combine(clock) { films, now -> films to now }
                 .combine(windDown) { timed, minutes -> timed to minutes }
-                .combine(progress) { (timed, minutes), sync ->
-                    val (films, now) = timed
-                    publish(films?.first, films?.second ?: true, now, sync, minutes)
+                .combine(sleepTimer.endsAtMs) { timed, endsAt -> timed to endsAt }
+                .combine(progress) { (timed, endsAt), sync ->
+                    val (films, now) = timed.first
+                    val minutes = timed.second
+                    publish(films?.first, films?.second ?: true, now, sync, minutes, endsAt)
                 }
                 .collect { }
         }
     }
 
-    private fun publish(films: List<HomeFilm>?, filmsDone: Boolean, nowMs: Long, sync: SyncProgress?, windDown: Int) {
+    private fun publish(
+        films: List<HomeFilm>?,
+        filmsDone: Boolean,
+        nowMs: Long,
+        sync: SyncProgress?,
+        windDown: Int,
+        sleepEndsAtMs: Long,
+    ) {
         windDownMinutes = windDown
         if (films == null) {
             state = State.NoReceiver
@@ -174,14 +187,15 @@ class HomeFilmsViewModel @Inject constructor(
         // so two of the same show can be one sitting.
         val source = if (series) films else shown
         val today = source.filter { it.event.endEpochSec > nowSec && it.event.beginEpochSec < end }
-        val deadline = EveningFit.deadlineSec(nowMs, zone, windDown)
-        val plan = EveningFit.plan(today, nowSec, deadline)
+        val sitting = EveningFit.sitting(EveningFit.deadlineSec(nowMs, zone, windDown), sleepEndsAtMs, nowMs)
+        val plan = EveningFit.plan(today, nowSec, sitting?.deadlineSec)
         hero = top
         rows = EveningFit.place(list, plan?.fits.orEmpty())
         fitSpare = plan?.spareMin ?: emptyMap()
         doubleBill = plan?.doubleBill
         // Kept even when nothing fits, so the info page can say a film runs past the clock.
-        fitDeadlineSec = deadline ?: 0L
+        fitDeadlineSec = sitting?.deadlineSec ?: 0L
+        sleepLimitsFit = sitting?.limitedBySleep == true
         state = when {
             noBouquets -> State.NoBouquets
             rows.isNotEmpty() -> State.Ready(films)
@@ -195,6 +209,7 @@ class HomeFilmsViewModel @Inject constructor(
         fitSpare = emptyMap()
         doubleBill = null
         fitDeadlineSec = 0L
+        sleepLimitsFit = false
     }
 
     /** Try again / Refresh: [force] refreshes everything, otherwise only what is due. */
