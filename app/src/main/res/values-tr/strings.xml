@@ -1508,6 +1508,7 @@
     <string name="pip_iptv">IPTV</string>
     <string name="pip_none">Kanal yok</string>
     <string name="catchup_badge">Yetişmek</string>
+    <string name="catchup_yesterday">Dün bu saatte</string>
     <string name="tv_fallback">Bir kanal ayrılırsa</string>
     <string name="tv_fallback_desc">Her zamanki yeniden denemelerden sonra aynı kanalı diğer kaynaktan oynatın. Değiştirme doğrudan geri değiştirilmez.</string>
     <string name="tv_fallback_sat_iptv">Uydudan IPTV\'ye</string>

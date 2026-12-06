@@ -1508,6 +1508,7 @@
     <string name="pip_iptv">IPTV</string>
     <string name="pip_none">No channels</string>
     <string name="catchup_badge">Catch-up</string>
+    <string name="catchup_yesterday">Yesterday at this time</string>
     <string name="tv_fallback">If a channel drops out</string>
     <string name="tv_fallback_desc">After the usual retries, play the same channel from the other source. The replacement is not switched straight back.</string>
     <string name="tv_fallback_sat_iptv">Satellite to IPTV</string>

@@ -1471,6 +1471,7 @@
     <string name="pip_iptv">IPTV</string>
     <string name="pip_none">Keine Sender</string>
     <string name="catchup_badge">Catch-up</string>
+    <string name="catchup_yesterday">Gestern um diese Zeit</string>
     <string name="tv_fallback">Wenn ein Sender ausfällt</string>
     <string name="tv_fallback_desc">Nach den üblichen Versuchen denselben Sender von der anderen Quelle. Der Ersatz wird nicht sofort zurückgeschaltet.</string>
     <string name="tv_fallback_sat_iptv">Satellit zu IPTV</string>

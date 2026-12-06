@@ -1508,6 +1508,7 @@
     <string name="pip_iptv">IPTV</string>
     <string name="pip_none">Brak kanałów</string>
     <string name="catchup_badge">Połowy w górę</string>
+    <string name="catchup_yesterday">Wczoraj o tej porze</string>
     <string name="tv_fallback">Jeśli kanał spada</string>
     <string name="tv_fallback_desc">Po zwykłych powtórzeniach, grać ten sam kanał z innego źródła. Zastępstwo nie jest zamieniane z powrotem.</string>
     <string name="tv_fallback_sat_iptv">Satelita do IPTV</string>

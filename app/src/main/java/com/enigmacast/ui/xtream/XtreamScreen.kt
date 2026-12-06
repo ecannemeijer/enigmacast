@@ -1395,6 +1395,25 @@ private fun IptvEpgPanel(
             }
             return@Column
         }
+        val yesterday = model.guideItem?.let { item ->
+            val slot = com.enigmacast.domain.xtream.YesterdaySlot.programme(events, nowSec, java.time.ZoneId.systemDefault())
+            slot?.takeIf { com.enigmacast.domain.xtream.Catchup.canPlay(item, it, nowSec) }
+        }
+        val yesterdayFocus = remember { FocusRequester() }
+        if (yesterday != null) {
+            CompactListRow(
+                onClick = { onPlay(yesterday) },
+                modifier = Modifier
+                    .padding(bottom = 6.dp)
+                    .focusRequester(yesterdayFocus)
+                    .focusProperties { up = FocusRequester.Cancel },
+            ) {
+                Column {
+                    Text(stringResource(R.string.catchup_yesterday), color = EnigmaColors.Accent, fontSize = 11.sp, maxLines = 1)
+                    Text(yesterday.title, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            }
+        }
         LazyColumn(state = listState, modifier = Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
             itemsIndexed(events, key = { i, e -> "${e.startSec}/$i" }) { index, event ->
                 val airing = event.startSec <= nowSec && nowSec < event.endSec
@@ -1407,7 +1426,7 @@ private fun IptvEpgPanel(
                         .then(if (index == nowIndex) Modifier.focusRequester(guideFocus) else Modifier)
                         .onFocusChanged { if (it.isFocused) focusedIndex = index }
                         .focusProperties {
-                            if (index == 0) up = FocusRequester.Cancel
+                            if (index == 0) up = if (yesterday != null) yesterdayFocus else FocusRequester.Cancel
                             if (index == events.lastIndex) down = FocusRequester.Cancel
                         },
                 ) { rowFocused ->

@@ -1500,6 +1500,7 @@
     <string name="pip_iptv">IPTV</string>
     <string name="pip_none">Geen zenders</string>
     <string name="catchup_badge">Catch-up</string>
+    <string name="catchup_yesterday">Gisteren om deze tijd</string>
     <string name="tv_fallback">Als een zender wegvalt</string>
     <string name="tv_fallback_desc">Na de gewone herpogingen dezelfde zender van de andere bron. De vervanger wordt niet meteen teruggeschakeld.</string>
     <string name="tv_fallback_sat_iptv">Satelliet naar IPTV</string>
