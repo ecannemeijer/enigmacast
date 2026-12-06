@@ -135,7 +135,7 @@ fun OwnTunerOverlay(
     val bouquetIndex = remember(ui.bouquets, own.bouquetReference) { ChannelListNavigation.bouquetFocusIndex(ui.bouquets, own.bouquetReference) }
     channelList.KeepAnchored(playingIndex, own.channels.size, hidden = !ui.channelList)
     bouquetList.KeepAnchored(bouquetIndex, ui.bouquets.size, hidden = !(ui.channelList && ui.bouquetPanel))
-    Box(modifier = Modifier.fillMaxSize()) {
+    com.enigmacast.ui.osd.OsdScaledBox(ui.osdTextStep, Modifier.fillMaxSize()) {
         val channel = own.channel
         if (own.loadingChannels) {
             ChannelsLoadingDialog(

@@ -2290,4 +2290,9 @@
     <string name="test_pattern">Monoscopio</string>
     <string name="test_pattern_desc">Barre colore e una scala di grigi, disegnate dall\'app, per regolare l\'immagine.</string>
     <string name="test_pattern_open">Mostra</string>
+    <string name="osd_text_size">Testo OSD</string>
+    <string name="osd_text_size_desc">Un passo a sé per il banner del canale e l\'OSD del lettore. La dimensione del testo nelle impostazioni non cambia.</string>
+    <string name="osd_text_normal">Normale</string>
+    <string name="osd_text_large">Grande</string>
+    <string name="osd_text_preview">Canale 1 · Telegiornale</string>
 </resources>

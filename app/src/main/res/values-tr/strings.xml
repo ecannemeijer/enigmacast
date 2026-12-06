@@ -2288,4 +2288,9 @@
     <string name="test_pattern">Test deseni</string>
     <string name="test_pattern_desc">Görüntüyü ayarlamak için uygulamanın çizdiği renk çubukları ve gri skala.</string>
     <string name="test_pattern_open">Göster</string>
+    <string name="osd_text_size">OSD metni</string>
+    <string name="osd_text_size_desc">Kanal şeridi ve oynatıcı OSD için ayrı bir adım. Ayarlardaki yazı boyutu değişmez.</string>
+    <string name="osd_text_normal">Normal</string>
+    <string name="osd_text_large">Büyük</string>
+    <string name="osd_text_preview">Kanal 1 · Akşam haberleri</string>
 </resources>

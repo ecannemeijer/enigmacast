@@ -202,6 +202,8 @@ fun VodPlayerOsd(
     model: VodOsdModel,
     actions: VodOsdActions,
     modifier: Modifier = Modifier,
+    /** Below 0 uses the saved OSD text step. The debug preview passes 0 or 1 itself. */
+    textStep: Int = -1,
 ) {
     if (!controller.visible) return
     var menu by remember { mutableStateOf<VodMenu?>(null) }
@@ -239,6 +241,9 @@ fun VodPlayerOsd(
         }
     }
 
+    val storedStep = com.enigmacast.ui.osd.rememberOsdTextStep()
+    val step = if (textStep >= 0) textStep else storedStep
+    com.enigmacast.ui.osd.OsdTextScale(step) {
     Column(
         modifier
             .fillMaxWidth()
@@ -358,6 +363,7 @@ fun VodPlayerOsd(
                 fontFamily = ActiveSkin.current.fontFamily,
             )
         }
+    }
     }
 }
 

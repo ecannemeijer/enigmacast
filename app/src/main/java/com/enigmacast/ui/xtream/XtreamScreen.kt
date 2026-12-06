@@ -1515,6 +1515,7 @@ private fun IptvMiniOsd(model: XtreamViewModel, playing: XtreamPlaying, modifier
     val guide = item?.takeIf { it.section == XtreamSection.LIVE }?.let { model.epgOf(it.id) }?.let { IptvOsdModel.guide(entry, it) }
     val recordingItems by model.recordingItems.collectAsStateWithLifecycle()
     val recording = item != null && recordingItems.any { it.isIptv() && it.status == com.enigmacast.domain.recording.RecordingStatus.RECORDING && it.iptvStreamId == item.id }
+    com.enigmacast.ui.osd.OsdTextScale(com.enigmacast.ui.osd.rememberOsdTextStep()) {
     com.enigmacast.ui.remote.MiniOsd(
         channel = entry,
         number = entry.number,
@@ -1527,6 +1528,7 @@ private fun IptvMiniOsd(model: XtreamViewModel, playing: XtreamPlaying, modifier
         modifier = modifier,
         plotExpanded = plotExpanded,
     )
+    }
 }
 
 @Composable
@@ -1559,6 +1561,7 @@ private fun IptvOsd(
     val guide = item?.takeIf { it.section == XtreamSection.LIVE }?.let { model.epgOf(it.id) }?.let { IptvOsdModel.guide(entry, it) }
     val recordingItems by model.recordingItems.collectAsStateWithLifecycle()
     val recording = item != null && recordingItems.any { it.isIptv() && it.status == com.enigmacast.domain.recording.RecordingStatus.RECORDING && it.iptvStreamId == item.id }
+    com.enigmacast.ui.osd.OsdTextScale(com.enigmacast.ui.osd.rememberOsdTextStep()) {
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
         if (model.liveConnectionNearLimit() && item?.section == XtreamSection.LIVE) {
             androidx.tv.material3.Text(
@@ -1631,6 +1634,7 @@ private fun IptvOsd(
                 modifier = Modifier.padding(bottom = 2.dp),
             )
         }
+    }
     }
 }
 

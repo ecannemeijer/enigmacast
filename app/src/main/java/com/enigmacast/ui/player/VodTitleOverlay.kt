@@ -64,6 +64,7 @@ fun VodTitleOverlay(
     }
     // Once the OSD itself has been up, the block hides with it.
     LaunchedEffect(controller.visible) { if (controller.visible) peek = false }
+    com.enigmacast.ui.osd.OsdTextScale(com.enigmacast.ui.osd.rememberOsdTextStep()) {
     AnimatedVisibility(
         visible = info != null && (controller.visible || peek),
         enter = fadeIn(),
@@ -71,6 +72,7 @@ fun VodTitleOverlay(
         modifier = modifier,
     ) {
         if (info != null) VodTitleBlock(info)
+    }
     }
 }
 

@@ -207,6 +207,8 @@ data class RemoteDisplayUiState(
     val osdInfoFields: OsdInfoFields = OsdInfoFields(),
     /** 0 is a solid panel, 100 is a clear one. Channel banner, channel list and receiver OSD. */
     val panelTransparency: Int = 10,
+    /** [com.enigmacast.domain.osd.OsdTextSize]: 0 keeps the banner text as it is. */
+    val osdTextStep: Int = 0,
     /** Audio boost of the channel that plays, 0 (off) to [com.enigmacast.domain.player.AudioBoost.MAX]. */
     val boostLevel: Int = 0,
 )
@@ -341,6 +343,7 @@ class RemoteDisplayViewModel @Inject constructor(
                         osdSkin = settings.osdSkin,
                         osdInfoFields = settings.osdInfo,
                         panelTransparency = settings.osd.transparencyPercent.coerceIn(0, 100),
+                        osdTextStep = com.enigmacast.domain.osd.OsdTextSize.sanitize(settings.osdTextStep),
                         hdmiPassthrough = settings.playback.hdmiPassthrough,
                         recent = ChannelMemory.recentFor(settings, settings.activeReceiver()?.id.orEmpty()),
                         receiverAddress = settings.activeReceiver()?.let { receiver -> "${receiver.host}:${receiver.streamingPort}" }.orEmpty(),

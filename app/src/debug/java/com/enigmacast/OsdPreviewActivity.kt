@@ -2,6 +2,7 @@ package com.enigmacast
 
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import dagger.hilt.android.AndroidEntryPoint
 import androidx.activity.compose.setContent
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
@@ -35,6 +36,7 @@ import com.enigmacast.util.UiText
 import kotlinx.coroutines.delay
 
 /** Debug-only: the VOD OSD over a sample frame, for screenshots (am start -n com.enigmacast/.OsdPreviewActivity). */
+@AndroidEntryPoint
 class OsdPreviewActivity : ComponentActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
@@ -45,6 +47,7 @@ class OsdPreviewActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         val id = runCatching { OsdSkinId.valueOf(intent.getStringExtra("skin").orEmpty()) }.getOrDefault(OsdSkinId.STANDARD)
+        val textStep = if (intent.getBooleanExtra("largeOsd", false)) com.enigmacast.domain.osd.OsdTextSize.LARGE else com.enigmacast.domain.osd.OsdTextSize.NORMAL
         ActiveSkin.apply(id)
         setContent {
             EnigmaCastTheme {
@@ -80,6 +83,7 @@ class OsdPreviewActivity : ComponentActivity() {
                             onSubtitles = {}, onAudio = {}, onPictureMode = {}, onAudioDelay = {}, onSubtitleDelay = {},
                             onRestart = { position = 0 }, onSpeed = {}, onSleep = {},
                         ),
+                        textStep = textStep,
                         modifier = Modifier.align(Alignment.BottomCenter),
                     )
                 }

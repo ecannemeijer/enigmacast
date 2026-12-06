@@ -2286,4 +2286,9 @@
     <string name="test_pattern">Testbild</string>
     <string name="test_pattern_desc">Farbbalken und eine Graustufe, von der App gezeichnet, zum Einstellen des Bildes.</string>
     <string name="test_pattern_open">Anzeigen</string>
+    <string name="osd_text_size">OSD-Text</string>
+    <string name="osd_text_size_desc">Eine eigene Stufe für das Senderbanner und das Player-OSD. Die Schrift in den Einstellungen bleibt gleich.</string>
+    <string name="osd_text_normal">Normal</string>
+    <string name="osd_text_large">Groß</string>
+    <string name="osd_text_preview">Sender 1 · Abendnachrichten</string>
 </resources>

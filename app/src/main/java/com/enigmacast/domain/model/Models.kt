@@ -410,6 +410,12 @@ data class AppSettings(
     val autoSwitchQuietEndMinutes: Int = 0,
     /** Last search queries on this device (newest first, capped in [com.enigmacast.domain.search.SearchHistory]). */
     val searchHistory: List<String> = emptyList(),
+    /**
+     * Settings › Appearance: size of text on the channel banner and player OSD.
+     * 0 is the size the app already uses. It does not change Settings text.
+     * See [com.enigmacast.domain.osd.OsdTextSize].
+     */
+    val osdTextStep: Int = 0,
 ) {
     fun activeReceiver(): ReceiverConfig? {
         return receivers.firstOrNull { it.id == activeReceiverId } ?: receivers.firstOrNull()

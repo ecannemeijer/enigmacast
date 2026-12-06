@@ -2176,6 +2176,25 @@ private fun OsdSettingsPanel(
     contentFocus: FocusRequester,
     skin: com.enigmacast.domain.model.OsdSkinId = com.enigmacast.domain.model.OsdSkinId.STANDARD,
 ) {
+    val osdStep = com.enigmacast.domain.osd.OsdTextSize.sanitize(
+        viewModel.settings.collectAsStateWithLifecycle().value.osdTextStep,
+    )
+    SettingsCard(stringResource(R.string.osd_text_size)) {
+        ValueSetting(
+            title = stringResource(R.string.osd_text_size),
+            description = stringResource(R.string.osd_text_size_desc),
+            options = listOf(stringResource(R.string.osd_text_normal), stringResource(R.string.osd_text_large)),
+            selectedIndex = osdStep,
+            onSelect = viewModel::setOsdTextStep,
+        )
+        Text(
+            stringResource(R.string.osd_text_preview),
+            color = EnigmaColors.Text,
+            fontSize = 22.sp * com.enigmacast.domain.osd.OsdTextSize.factor(osdStep),
+            fontWeight = EnigmaType.Strong,
+            modifier = Modifier.padding(horizontal = 12.dp, vertical = 4.dp),
+        )
+    }
     SettingsCard(stringResource(R.string.osd_transparency)) {
         StepperRow(
             title = stringResource(R.string.osd_transparency),

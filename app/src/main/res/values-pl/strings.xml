@@ -2288,4 +2288,9 @@
     <string name="test_pattern">Obraz testowy</string>
     <string name="test_pattern_desc">Paski kolorów i skala szarości, rysowane przez aplikację, do ustawienia obrazu.</string>
     <string name="test_pattern_open">Pokaż</string>
+    <string name="osd_text_size">Tekst OSD</string>
+    <string name="osd_text_size_desc">Osobny krok dla banera kanału i OSD odtwarzacza. Rozmiar tekstu w ustawieniach się nie zmienia.</string>
+    <string name="osd_text_normal">Normalny</string>
+    <string name="osd_text_large">Duży</string>
+    <string name="osd_text_preview">Kanał 1 · Wiadomości</string>
 </resources>

@@ -249,13 +249,15 @@ fun EnigmaRemoteScreen(
                 guideActions = guideActions,
             )
         } else if (ui.quickBar) {
-            QuickOptionsBar(
-                ui = ui,
-                actions = quickBarActions,
-                modifier = Modifier
-                    .align(Alignment.BottomCenter)
-                    .padding(bottom = 2.dp),
-            )
+            com.enigmacast.ui.osd.OsdTextScale(ui.osdTextStep) {
+                QuickOptionsBar(
+                    ui = ui,
+                    actions = quickBarActions,
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(bottom = 2.dp),
+                )
+            }
         }
         if (ui.searchOpen) {
             SearchPanel(

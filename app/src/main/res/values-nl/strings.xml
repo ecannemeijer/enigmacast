@@ -2281,4 +2281,9 @@
     <string name="test_pattern">Testbeeld</string>
     <string name="test_pattern_desc">Kleurbalken en een grijstrap, door de app getekend, om het beeld in te stellen.</string>
     <string name="test_pattern_open">Tonen</string>
+    <string name="osd_text_size">OSD-tekst</string>
+    <string name="osd_text_size_desc">Een aparte stap voor de zenderbanner en de speler-OSD. De lettergrootte in Instellingen blijft gelijk.</string>
+    <string name="osd_text_normal">Normaal</string>
+    <string name="osd_text_large">Groot</string>
+    <string name="osd_text_preview">Zender 1 · Avondnieuws</string>
 </resources>

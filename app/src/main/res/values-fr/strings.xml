@@ -2290,4 +2290,9 @@
     <string name="test_pattern">Mire</string>
     <string name="test_pattern_desc">Barres de couleur et une rampe de gris, dessinées par l\'application, pour régler l\'image.</string>
     <string name="test_pattern_open">Afficher</string>
+    <string name="osd_text_size">Texte de l\'OSD</string>
+    <string name="osd_text_size_desc">Une étape à part pour la bannière de chaîne et l\'OSD du lecteur. La taille du texte dans les réglages ne change pas.</string>
+    <string name="osd_text_normal">Normal</string>
+    <string name="osd_text_large">Grand</string>
+    <string name="osd_text_preview">Chaîne 1 · Journal du soir</string>
 </resources>
