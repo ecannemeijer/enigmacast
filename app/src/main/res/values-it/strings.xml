@@ -2287,4 +2287,7 @@
     <string name="smart_play_original">Riproduci la lingua originale</string>
     <string name="smart_play_secondary">Lingua secondaria (%1$s)</string>
     <string name="smart_choose_myself">Scegli tu</string>
+    <string name="test_pattern">Monoscopio</string>
+    <string name="test_pattern_desc">Barre colore e una scala di grigi, disegnate dall\'app, per regolare l\'immagine.</string>
+    <string name="test_pattern_open">Mostra</string>
 </resources>

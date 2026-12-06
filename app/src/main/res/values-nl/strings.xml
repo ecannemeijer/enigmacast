@@ -2278,4 +2278,7 @@
     <string name="smart_play_original">Originele taal afspelen</string>
     <string name="smart_play_secondary">Secundaire taal (%1$s)</string>
     <string name="smart_choose_myself">Zelf kiezen</string>
+    <string name="test_pattern">Testbeeld</string>
+    <string name="test_pattern_desc">Kleurbalken en een grijstrap, door de app getekend, om het beeld in te stellen.</string>
+    <string name="test_pattern_open">Tonen</string>
 </resources>

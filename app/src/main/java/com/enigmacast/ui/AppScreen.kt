@@ -16,6 +16,8 @@ enum class AppScreen {
     Diagnostics,
     SignalMeter,
     Oscam,
+    /** Colour bars and a grey ramp, drawn by the app. */
+    TestPattern,
     /** Hotel mode: the guest's menu (live TV, films/series when allowed, Settings behind the hotel PIN). */
     Hotel,
 }

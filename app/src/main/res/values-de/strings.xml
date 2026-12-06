@@ -2283,4 +2283,7 @@
     <string name="smart_play_original">Originalsprache abspielen</string>
     <string name="smart_play_secondary">Zweitsprache (%1$s)</string>
     <string name="smart_choose_myself">Selbst wählen</string>
+    <string name="test_pattern">Testbild</string>
+    <string name="test_pattern_desc">Farbbalken und eine Graustufe, von der App gezeichnet, zum Einstellen des Bildes.</string>
+    <string name="test_pattern_open">Anzeigen</string>
 </resources>

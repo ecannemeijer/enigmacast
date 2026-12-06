@@ -212,6 +212,7 @@ fun DashboardScreen(
     returnToSettingsHub: Boolean = false,
     onSettingsHubShown: () -> Unit = {},
     onSignalMeter: () -> Unit = {},
+    onTestPattern: () -> Unit = {},
     onOscam: () -> Unit = {},
     onSettingsImport: () -> Unit = {},
     onXtream: () -> Unit = {},
@@ -1148,6 +1149,7 @@ fun DashboardScreen(
                             onLanguageSettingFocused,
                             onChooseLanguage,
                             onSignalMeter = onSignalMeter,
+                            onTestPattern = onTestPattern,
                             onOscam = onOscam,
                             onSettingsImport = onSettingsImport,
                             onRunSetup = onRunSetup,
@@ -1570,6 +1572,7 @@ private fun SettingsHub(
     onLanguageFocused: () -> Unit,
     onChooseLanguage: (AppLanguage) -> Unit,
     onSignalMeter: () -> Unit,
+    onTestPattern: () -> Unit,
     onOscam: () -> Unit,
     onSettingsImport: () -> Unit,
     onRunSetup: () -> Unit,
@@ -1731,6 +1734,7 @@ private fun SettingsHub(
                         contentFocus = pageContentFocus,
                         fastStart = settings.playback.fastStart,
                         part = PlaybackPart.STREAMING,
+                        onTestPattern = onTestPattern,
                     )
                     SettingPage.Viewing -> PlaybackSettingsPanel(
                         settings.streamMode,
@@ -1838,6 +1842,7 @@ private fun PlaybackSettingsPanel(
     part: PlaybackPart,
     fastStart: Boolean = false,
     remote: RemoteDisplayViewModel = hiltViewModel(),
+    onTestPattern: () -> Unit = {},
 ) {
     val playback by remote.uiState.collectAsStateWithLifecycle()
     val passthroughActive by remote.audioPassthroughActive.collectAsStateWithLifecycle()
@@ -1941,6 +1946,12 @@ private fun PlaybackSettingsPanel(
             options = listOf(stringResource(R.string.off), stringResource(R.string.on)),
             selectedIndex = if (fastStart) 1 else 0,
             onSelect = { viewModel.setFastStart(it == 1) },
+        )
+        ValueRow(
+            title = stringResource(R.string.test_pattern),
+            description = stringResource(R.string.test_pattern_desc),
+            value = stringResource(R.string.test_pattern_open),
+            onClick = onTestPattern,
         )
     }
     val presenceMinutes = viewModel.settings.collectAsStateWithLifecycle().value.presenceMinutes

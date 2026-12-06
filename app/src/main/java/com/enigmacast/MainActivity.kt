@@ -177,7 +177,7 @@ class MainActivity : ComponentActivity() {
                 when (appViewModel.screen) {
                     // Hotel menu: Back never leaves the app (the menu itself handles Back first).
                     AppScreen.Hotel -> appViewModel.back()
-                    AppScreen.Settings, AppScreen.Diagnostics, AppScreen.SignalMeter, AppScreen.Oscam, AppScreen.SettingsImport, AppScreen.Xtream, AppScreen.Torrent -> appViewModel.back()
+                    AppScreen.Settings, AppScreen.Diagnostics, AppScreen.SignalMeter, AppScreen.Oscam, AppScreen.SettingsImport, AppScreen.TestPattern, AppScreen.Xtream, AppScreen.Torrent -> appViewModel.back()
                     AppScreen.Connection -> appViewModel.askExit()
                     AppScreen.Setup -> appViewModel.leaveSetup()
                     AppScreen.Remote -> {
@@ -705,6 +705,7 @@ private fun EnigmaCastAppBody(appViewModel: AppViewModel, onChooseLanguage: (App
                 returnToSettingsHub = appViewModel.returnToSettingsHub,
                 onSettingsHubShown = appViewModel::settingsHubShown,
                 onSignalMeter = appViewModel::openSignalMeter,
+                onTestPattern = appViewModel::openTestPattern,
                 onOscam = appViewModel::openOscam,
                 onSettingsImport = appViewModel::openSettingsImport,
                 onXtream = appViewModel::openXtream,
@@ -734,6 +735,7 @@ private fun EnigmaCastAppBody(appViewModel: AppViewModel, onChooseLanguage: (App
             )
             AppScreen.Diagnostics -> OsdDiagnosticsScreen(onBack = appViewModel::back)
             AppScreen.SignalMeter -> com.enigmacast.ui.settings.SignalMeterScreen(onBack = appViewModel::back)
+            AppScreen.TestPattern -> com.enigmacast.ui.picture.TestPatternScreen(onBack = appViewModel::back)
             AppScreen.Oscam -> com.enigmacast.ui.settings.OscamScreen(onBack = appViewModel::back)
             AppScreen.SettingsImport -> com.enigmacast.ui.settingsimport.SettingsImportScreen(onBack = appViewModel::back)
             AppScreen.Torrent -> com.enigmacast.ui.torrent.TorrentScreen(onBack = appViewModel::back)

@@ -2287,4 +2287,7 @@
     <string name="smart_play_original">Lire la langue originale</string>
     <string name="smart_play_secondary">Langue secondaire (%1$s)</string>
     <string name="smart_choose_myself">Choisir moi-même</string>
+    <string name="test_pattern">Mire</string>
+    <string name="test_pattern_desc">Barres de couleur et une rampe de gris, dessinées par l\'application, pour régler l\'image.</string>
+    <string name="test_pattern_open">Afficher</string>
 </resources>

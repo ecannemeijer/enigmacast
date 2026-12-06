@@ -2286,4 +2286,7 @@
     <string name="smart_play_original">Play original language</string>
     <string name="smart_play_secondary">Fallback language (%1$s)</string>
     <string name="smart_choose_myself">Choose myself</string>
+    <string name="test_pattern">Test pattern</string>
+    <string name="test_pattern_desc">Colour bars and a grey ramp, drawn by the app, for setting up the picture.</string>
+    <string name="test_pattern_open">Show</string>
 </resources>

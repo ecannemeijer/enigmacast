@@ -614,6 +614,11 @@ class AppViewModel @Inject constructor(
         screen = AppScreen.SignalMeter
     }
 
+    fun openTestPattern() {
+        toolReturn = if (screen == AppScreen.Dashboard) AppScreen.Dashboard else AppScreen.Settings
+        screen = AppScreen.TestPattern
+    }
+
     fun openSettingsImport() {
         toolReturn = if (screen == AppScreen.Dashboard) AppScreen.Dashboard else AppScreen.Settings
         screen = AppScreen.SettingsImport
@@ -645,7 +650,7 @@ class AppViewModel @Inject constructor(
         }
         screen = when (screen) {
             AppScreen.Xtream, AppScreen.Torrent -> AppScreen.Dashboard
-            AppScreen.SignalMeter, AppScreen.Oscam, AppScreen.SettingsImport -> {
+            AppScreen.SignalMeter, AppScreen.Oscam, AppScreen.SettingsImport, AppScreen.TestPattern -> {
                 if (toolReturn == AppScreen.Dashboard) returnToSettingsHub = true
                 toolReturn
             }

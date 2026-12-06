@@ -2285,4 +2285,7 @@
     <string name="smart_play_original">Odtwórz język oryginalny</string>
     <string name="smart_play_secondary">Język dodatkowy (%1$s)</string>
     <string name="smart_choose_myself">Wybiorę sam</string>
+    <string name="test_pattern">Obraz testowy</string>
+    <string name="test_pattern_desc">Paski kolorów i skala szarości, rysowane przez aplikację, do ustawienia obrazu.</string>
+    <string name="test_pattern_open">Pokaż</string>
 </resources>
