@@ -18,6 +18,34 @@ Op de filminfo van Home staat een regel als die titel ná de klok eindigt. Exact
 
 Een lopende slaaptimer van de app gebruikt dezelfde rij. Staat de afbouwtijd uit, dan is het einde van de timer de klok. Staan beide aan, dan geldt het vroegste tijdstip. Er komt geen tweede rij. Onder de titel staat dan dat de slaaptimer het afspelen stopt. Een timer die al voorbij is, of verder dan 12 uur weg, telt niet. De radiotimer blijft van de radio.
 
+### Overlap bij plannen (`e98d020`)
+
+Bij het inplannen van een opname of AutoSwitch verschijnt een extra regel als een andere opname of herinnering hetzelfde tijdvak raakt, of als een tweede transponder een extra tuner kan vragen. Er wordt niets automatisch geannuleerd.
+
+### Kijkdagboek (`55c1ea6`, `0df50d7`)
+
+Settings › Playback › Kijkdagboek. Standaard uit. Telt lokale kijktijd per zender en toont in My Items een weekoverzicht met uren en topzenders.
+
+### Stille uren AutoSwitch (`a401887`)
+
+Settings › Guide & Home: begin- en eindtijd. AutoSwitch zap't in dat venster niet; beide uit is uit.
+
+### IPTV verbindingslimiet op OSD (`dba783a`)
+
+Op live IPTV verschijnt een korte waarschuwing op het OSD als het account bijna op max_connections zit. De opname-dialoog blijft zoals die was.
+
+### Zoekgeschiedenis (`5ae4237`)
+
+De laatste acht zoekopdrachten staan boven het zoekveld.
+
+### Slaaptimer volume (`6573c7d`, `0df50d7`)
+
+In de laatste twee minuten van de app-slaaptimer zakt het mediavolume geleidelijk. Niet voor de radiotimer.
+
+### Poster-rand Home (`d3608eb`)
+
+Op Films/Series-hero: zachte horizontale rand uit de gemiddelde backdroptint (lokaal berekend).
+
 ### Still watching (`b95d4b1`)
 
 Settings › Playback › Still watching. Uit is de standaard.

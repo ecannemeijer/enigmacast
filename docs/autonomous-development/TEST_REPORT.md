@@ -31,6 +31,7 @@ Gedekt in `PresencePolicyTest`: uit en ongeldige waarden, niets in afspelen, vra
 | `:app:testDebugUnitTest --offline` | 1579 tests, 0 mislukt, na Still watching |
 | Zelfde suite na de filminfo-regel | 1580 tests, 0 mislukt, 0 overgeslagen |
 | Zelfde suite na de slaaptimer als tweede klok | 1583 tests, 0 mislukt, 0 overgeslagen |
+| Na ideeën 6–12 (overlap, dagboek, stille uren, OSD, zoeken, volume, poster) | 1598 tests, 0 mislukt, 0 overgeslagen |
 
 ## Nog niet gedaan
 

@@ -51,4 +51,6 @@ Overige schermen: setup-wizard, verbinding, dashboard, live-speler met OSD, IPTV
 - Geen vraag of er nog iemand kijkt, om een achtergebleven tuner of IPTV-verbinding zichtbaar te maken.
 - Geen leeftijdsfilter op TMDB-keuring, ondanks een `certification`-veld op de film.
 - Geen lokaal kijkdagboek.
-- Geen conflictmelding als twee herinneringen of opnames elkaar overlappen.
+- Bij plannen: melding als opname/herinnering overlapt (geen auto-annulering).
+- Kijkdagboek in My Items (instelbaar, standaard uit).
+- Stille uren voor AutoSwitch; zoekgeschiedenis; IPTV OSD bij bijna-volle verbinding; volume-fade laatste 2 min slaaptimer; poster-rand op film-hero.

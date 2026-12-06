@@ -11,13 +11,13 @@ Een idee is alleen opgenomen als een vergelijkbare functie niet al af was. Snelh
 | 3 | Op de filminfo: deze titel eindigt ná de afbouwtijd | 8 | 7 | 9 | 9 | 10 | 8 | 9 | 9 | 9 | Gebouwd |
 | 4 | Slaaptimer als klok: rij "klaar vóór de timer" zonder aparte instelling | 7 | 7 | 8 | 8 | 9 | 7 | 7 | 8 | 8 | Gebouwd |
 | 5 | Leeftijdsgrens per profiel op TMDB-keuring, met de bestaande PIN | 8 | 5 | 7 | 6 | 9 | 6 | 5 | 6 | 6 | Open |
-| 6 | Conflict tussen twee herinneringen of opnames op dezelfde tuner | 8 | 5 | 8 | 7 | 9 | 6 | 6 | 7 | 7 | Open |
-| 7 | Lokaal kijkdagboek: uren, topzenders, geen server | 7 | 6 | 8 | 8 | 8 | 6 | 6 | 8 | 7 | Open |
-| 8 | Stille uren waarin AutoSwitch niet zap't | 7 | 5 | 8 | 8 | 10 | 5 | 8 | 8 | 8 | Open |
-| 9 | Waarschuwing als een IPTV-verbinding de accountlimiet nadert, op het OSD | 8 | 4 | 7 | 7 | 9 | 5 | 6 | 7 | 7 | Open |
-| 10 | Zoekgeschiedenis op het toestel, laatste acht | 6 | 3 | 8 | 9 | 10 | 3 | 8 | 9 | 8 | Open |
-| 11 | Volume laat in de laatste twee minuten van de slaaptimer zachtjes zakken | 6 | 6 | 7 | 7 | 9 | 6 | 6 | 6 | 7 | Open |
-| 12 | Kleur van de poster als zachte rand op de film-hero, zelf berekend | 5 | 6 | 8 | 6 | 7 | 5 | 5 | 7 | 6 | Open |
+| 6 | Conflict tussen twee herinneringen of opnames op dezelfde tuner | 8 | 5 | 8 | 7 | 9 | 6 | 6 | 7 | 7 | Gebouwd |
+| 7 | Lokaal kijkdagboek: uren, topzenders, geen server | 7 | 6 | 8 | 8 | 8 | 6 | 6 | 8 | 7 | Gebouwd |
+| 8 | Stille uren waarin AutoSwitch niet zap't | 7 | 5 | 8 | 8 | 10 | 5 | 8 | 8 | 8 | Gebouwd |
+| 9 | Waarschuwing als een IPTV-verbinding de accountlimiet nadert, op het OSD | 8 | 4 | 7 | 7 | 9 | 5 | 6 | 7 | 7 | Gebouwd |
+| 10 | Zoekgeschiedenis op het toestel, laatste acht | 6 | 3 | 8 | 9 | 10 | 3 | 8 | 9 | 8 | Gebouwd |
+| 11 | Volume laat in de laatste twee minuten van de slaaptimer zachtjes zakken | 6 | 6 | 7 | 7 | 9 | 6 | 6 | 6 | 7 | Gebouwd |
+| 12 | Kleur van de poster als zachte rand op de film-hero, zelf berekend | 5 | 6 | 8 | 6 | 7 | 5 | 5 | 7 | 6 | Gebouwd |
 | 13 | Testbeeld in de app (balken, grijs) voor beeldinstelling, eigen tekening | 5 | 5 | 7 | 8 | 10 | 5 | 7 | 9 | 8 | Open |
 | 14 | Grote OSD-tekst als aparte stap, los van de instellingenlettergrootte | 6 | 3 | 7 | 7 | 9 | 4 | 6 | 7 | 6 | Open |
 | 15 | Aanraakgebaar voor volume op een telefoon, tv-bediening ongemoeid | 5 | 3 | 6 | 6 | 9 | 3 | 5 | 6 | 6 | Open |
