@@ -6,13 +6,13 @@ Bijgewerkt: 2026-12-06.
 
 - Actieve branch: `feature/enigmacast-autonomous-innovation`
 - Aangemaakt vanaf: `feature/carousel` (`d4a9c8a`)
-- Laatste codecommit: `80f3876` — grote OSD-tekst wordt op deze Compose-versie echt groter
+- Laatste commit op deze branch: `f70150a` — documentatie ideeën 13–17
+- `80f3876` — grote OSD-tekst wordt op deze Compose-versie echt groter
 - `79241c6` — vaak om deze tijd, alleen uit het lokale dagboek
 - `0554848` — bytes van deze kijkbeurt in streaminfo
 - `6d71ec6` — aanraakvolume op een telefoon
 - `7b85717` — OSD-tekst als eigen stap
 - `72c9f10` — testbeeld in de app
-- Documentatie van ideeën 13–17 zit in de commit die dit bestand bijwerkt. Daarna wijst een korte notitie naar die hash.
 - Remote: niet gepusht. `feature/carousel` is niet gewijzigd.
 - Ongemoeid gelaten (untracked): `_iptv_shots/`, `_website_work/`, `ec_bak2.py`, `tatus`.
 
