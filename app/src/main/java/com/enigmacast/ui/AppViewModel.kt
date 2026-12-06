@@ -58,6 +58,7 @@ class AppViewModel @Inject constructor(
     private val playbackLifecycle: com.enigmacast.live.PlaybackLifecycle,
     private val playbackOwner: com.enigmacast.playback.PlaybackOwner,
     private val sleepTimer: AppSleepTimer,
+    private val presence: com.enigmacast.playback.PresenceWatch,
     private val tunnel: WireGuardTunnel,
     private val reminders: ReminderScheduler,
     private val autoSwitcher: AutoSwitcher,
@@ -141,6 +142,8 @@ class AppViewModel @Inject constructor(
 
     /** Back would leave the app; the activity asks before closing. */
     var exitPrompt by mutableStateOf(false)
+    /** Playback has been quiet long enough to ask. Off, and hotel mode, leave this false. */
+    var presencePrompt by mutableStateOf(false)
         private set
     private var downloadJob: Job? = null
 
@@ -165,6 +168,7 @@ class AppViewModel @Inject constructor(
     init {
         playback.allowPlayback()
         watchSleepTimer()
+        viewModelScope.launch { presence.asking.collect { presencePrompt = it } }
         viewModelScope.launch { recordings.ensureArmed() }
         viewModelScope.launch {
             reminders.switches.collect { if (!hotel.current.enabled) autoSwitch(it) }
@@ -703,6 +707,19 @@ class AppViewModel @Inject constructor(
 
     fun confirmExit() {
         exitPrompt = false
+        exit()
+    }
+
+    /** A key during playback. The open question stays until Still watching or Close. */
+    fun notePresence() = presence.noteInput()
+
+    fun stayWatching() = presence.stillWatching()
+
+    /** Same shutdown as the sleep timer: stop playback, release the stream, leave the app. */
+    fun closeFromPresence() {
+        presence.dismiss()
+        if (hotel.current.enabled) return
+        EnigmaLog.player("presence close")
         exit()
     }
 

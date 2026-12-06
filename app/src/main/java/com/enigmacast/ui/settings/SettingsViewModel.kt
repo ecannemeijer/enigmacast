@@ -128,6 +128,9 @@ class SettingsViewModel @Inject constructor(
     fun setNavigationSounds(enabled: Boolean) = update { it.copy(navigationSounds = enabled) }
     fun setMotionQuality(quality: MotionQuality) = update { it.copy(motionQuality = quality) }
     fun setFastMode(mode: com.enigmacast.domain.model.FastMode) = update { it.copy(fastMode = mode) }
+    fun setPresenceMinutes(minutes: Int) = update {
+        it.copy(presenceMinutes = com.enigmacast.domain.player.PresencePolicy.sanitize(minutes))
+    }
     fun setBrowseLayout(layout: com.enigmacast.domain.model.BrowseLayout) = update { it.copy(browseLayout = layout) }
     fun setOsdInfoFields(fields: OsdInfoFields) = update { it.copy(osdInfo = fields) }
     fun setOsdTransparency(percent: Int) = update {

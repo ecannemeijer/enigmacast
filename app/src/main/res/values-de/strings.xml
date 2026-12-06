@@ -758,6 +758,16 @@
     <string name="home_wind_down">Ausklang</string>
     <string name="home_wind_down_desc">Filme und Folgen, die vor dieser Uhrzeit enden, bekommen eine eigene Zeile, plus ein Doppelprogramm das passt. Aus lässt die Startseite unverändert.</string>
     <string name="home_wind_down_off">Aus</string>
+    <string name="presence_setting">Schaust du noch</string>
+    <string name="presence_setting_desc">Nach dieser Zeit ohne Taste während der Wiedergabe fragt EnigmaCast, ob noch jemand schaut. Weiterschauen lässt alles laufen. Schließen beendet die Wiedergabe und verlässt die App. Aus fragt nicht, und der Hotelmodus fragt nie.</string>
+    <string name="presence_title">Schaust du noch?</string>
+    <string name="presence_message">Seit einer Weile wurde keine Taste gedrückt. EnigmaCast schließen beendet die Wiedergabe und gibt den Stream frei.</string>
+    <string name="presence_stay">Ich schaue noch</string>
+    <string name="presence_close">EnigmaCast schließen</string>
+    <string name="presence_90">90 Min.</string>
+    <string name="presence_2h">2 Stunden</string>
+    <string name="presence_3h">3 Stunden</string>
+    <string name="presence_4h">4 Stunden</string>
     <string name="home_loading">Suche nach den heutigen Filmen…</string>
     <string name="home_no_films">Keine Filme im heutigen Programm gefunden</string>
     <string name="home_no_films_hint">EnigmaCast durchsucht alle TV-Bouquets deines Receivers von jetzt bis Mitternacht. Versuche es später erneut oder prüfe, ob der Receiver EPG-Daten hat.</string>

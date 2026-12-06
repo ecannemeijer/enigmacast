@@ -760,6 +760,16 @@
     <string name="home_wind_down">Heure de fin</string>
     <string name="home_wind_down_desc">Les films et épisodes qui se terminent avant cette heure ont leur propre rangée, plus un double programme qui tient. Désactivé laisse l\'accueil inchangé.</string>
     <string name="home_wind_down_off">Désactivé</string>
+    <string name="presence_setting">Toujours là</string>
+    <string name="presence_setting_desc">Après ce délai sans touche pendant la lecture, EnigmaCast demande si quelqu\'un regarde encore. Je regarde laisse tout continuer. Fermer arrête la lecture et quitte l\'application. Désactivé ne demande rien, et le mode hôtel ne demande jamais.</string>
+    <string name="presence_title">Toujours là ?</string>
+    <string name="presence_message">Aucune touche n\'a été pressée depuis un moment. Fermer EnigmaCast arrête la lecture et libère le flux.</string>
+    <string name="presence_stay">Je regarde</string>
+    <string name="presence_close">Fermer EnigmaCast</string>
+    <string name="presence_90">90 min</string>
+    <string name="presence_2h">2 heures</string>
+    <string name="presence_3h">3 heures</string>
+    <string name="presence_4h">4 heures</string>
     <string name="home_loading">Recherche des films du jour…</string>
     <string name="home_no_films">Aucun film trouvé dans le guide du jour</string>
     <string name="home_no_films_hint">EnigmaCast parcourt tous les bouquets TV de votre récepteur de maintenant à minuit. Réessayez plus tard, ou vérifiez que le récepteur dispose des données du guide.</string>

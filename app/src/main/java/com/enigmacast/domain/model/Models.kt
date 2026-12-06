@@ -398,6 +398,11 @@ data class AppSettings(
      * 0 is off (older settings and the default). See [com.enigmacast.domain.films.EveningFit].
      */
     val windDownMinutes: Int = 0,
+    /**
+     * Settings › Playback: minutes of playback without a key before asking if anyone is still
+     * watching. 0 is off. See [com.enigmacast.domain.player.PresencePolicy].
+     */
+    val presenceMinutes: Int = 0,
 ) {
     fun activeReceiver(): ReceiverConfig? {
         return receivers.firstOrNull { it.id == activeReceiverId } ?: receivers.firstOrNull()

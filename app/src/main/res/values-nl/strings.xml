@@ -759,6 +759,16 @@
     <string name="home_wind_down">Afbouwtijd</string>
     <string name="home_wind_down_desc">Films en afleveringen die vóór dit tijdstip eindigen krijgen een eigen rij, plus één dubbelprogramma dat past. Uit laat de startpagina ongewijzigd.</string>
     <string name="home_wind_down_off">Uit</string>
+    <string name="presence_setting">Nog aan het kijken</string>
+    <string name="presence_setting_desc">Na deze tijd zonder toets tijdens afspelen vraagt EnigmaCast of er nog iemand kijkt. Nog aan het kijken laat alles doorlopen. Sluiten stopt het afspelen en verlaat de app. Uit vraagt niets, en hotelmodus vraagt nooit.</string>
+    <string name="presence_title">Nog aan het kijken?</string>
+    <string name="presence_message">Er is een tijd geen toets ingedrukt. EnigmaCast sluiten stopt het afspelen en geeft de stream vrij.</string>
+    <string name="presence_stay">Nog aan het kijken</string>
+    <string name="presence_close">EnigmaCast sluiten</string>
+    <string name="presence_90">90 min</string>
+    <string name="presence_2h">2 uur</string>
+    <string name="presence_3h">3 uur</string>
+    <string name="presence_4h">4 uur</string>
     <string name="home_loading">Films van vandaag zoeken…</string>
     <string name="home_no_films">Geen films gevonden in de gids van vandaag</string>
     <string name="home_no_films_hint">EnigmaCast zoekt in alle tv-bouquets van je ontvanger van nu tot middernacht. Probeer het later opnieuw, of controleer of de ontvanger gidsgegevens heeft.</string>

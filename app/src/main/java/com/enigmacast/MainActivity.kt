@@ -166,6 +166,10 @@ class MainActivity : ComponentActivity() {
                     appViewModel.dismissExit()
                     return
                 }
+                if (appViewModel.presencePrompt) {
+                    appViewModel.stayWatching()
+                    return
+                }
                 if (appViewModel.updatePrompt != null) {
                     appViewModel.dismissUpdate()
                     return
@@ -503,6 +507,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) appViewModel.notePresence()
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (event.action == KeyEvent.ACTION_DOWN && com.enigmacast.ui.remote.PanelBackGuard.isActive()) {
                 panelBackDown = true
@@ -791,6 +796,17 @@ private fun EnigmaCastAppBody(appViewModel: AppViewModel, onChooseLanguage: (App
                 dismissLabel = stringResource(R.string.cancel),
                 onConfirm = appViewModel::confirmExit,
                 onDismiss = appViewModel::dismissExit,
+                destructive = true,
+            )
+        }
+        if (appViewModel.presencePrompt && !appViewModel.exitPrompt) {
+            TvConfirmDialog(
+                title = stringResource(R.string.presence_title),
+                message = stringResource(R.string.presence_message),
+                confirmLabel = stringResource(R.string.presence_close),
+                dismissLabel = stringResource(R.string.presence_stay),
+                onConfirm = appViewModel::closeFromPresence,
+                onDismiss = appViewModel::stayWatching,
                 destructive = true,
             )
         }

@@ -762,6 +762,16 @@
     <string name="home_wind_down">Wind-down</string>
     <string name="home_wind_down_desc">Films and episodes that end before this time get their own Home row, plus one double bill that fits. Off leaves Home unchanged.</string>
     <string name="home_wind_down_off">Off</string>
+    <string name="presence_setting">Still watching</string>
+    <string name="presence_setting_desc">After this long without a key during playback, EnigmaCast asks if anyone is still there. Still watching keeps playing. Close stops playback and leaves the app. Off asks nothing, and hotel mode never asks.</string>
+    <string name="presence_title">Still watching?</string>
+    <string name="presence_message">No key has been pressed for a while. Closing EnigmaCast stops playback and releases the stream.</string>
+    <string name="presence_stay">Still watching</string>
+    <string name="presence_close">Close EnigmaCast</string>
+    <string name="presence_90">90 min</string>
+    <string name="presence_2h">2 hours</string>
+    <string name="presence_3h">3 hours</string>
+    <string name="presence_4h">4 hours</string>
     <string name="home_loading">Looking for today\'s films…</string>
     <string name="home_no_films">No films found in today\'s guide</string>
     <string name="home_no_films_hint">EnigmaCast searches all TV bouquets of your receiver from now until midnight. Try again later, or check that the receiver has guide data.</string>

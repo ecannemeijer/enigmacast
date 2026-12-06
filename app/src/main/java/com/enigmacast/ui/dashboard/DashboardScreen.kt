@@ -36,6 +36,7 @@ import androidx.compose.material.icons.filled.Person
 import androidx.compose.foundation.focusGroup
 import androidx.compose.foundation.layout.widthIn
 import com.enigmacast.ui.theme.ValueRow
+import com.enigmacast.ui.theme.ValueSetting
 import com.enigmacast.ui.theme.NavIconStyle
 import com.enigmacast.ui.radio.RadioScreen
 import com.enigmacast.ui.theme.NavIconMotion
@@ -1940,6 +1941,30 @@ private fun PlaybackSettingsPanel(
             options = listOf(stringResource(R.string.off), stringResource(R.string.on)),
             selectedIndex = if (fastStart) 1 else 0,
             onSelect = { viewModel.setFastStart(it == 1) },
+        )
+    }
+    val presenceMinutes = viewModel.settings.collectAsStateWithLifecycle().value.presenceMinutes
+    val presenceChoices = com.enigmacast.domain.player.PresencePolicy.CHOICES
+    val presenceOff = stringResource(R.string.off)
+    val presence90 = stringResource(R.string.presence_90)
+    val presence2h = stringResource(R.string.presence_2h)
+    val presence3h = stringResource(R.string.presence_3h)
+    val presence4h = stringResource(R.string.presence_4h)
+    SettingsCard(stringResource(R.string.presence_setting)) {
+        ValueSetting(
+            title = stringResource(R.string.presence_setting),
+            description = stringResource(R.string.presence_setting_desc),
+            options = presenceChoices.map { minutes ->
+                when (minutes) {
+                    90 -> presence90
+                    120 -> presence2h
+                    180 -> presence3h
+                    240 -> presence4h
+                    else -> presenceOff
+                }
+            },
+            selectedIndex = presenceChoices.indexOf(presenceMinutes).coerceAtLeast(0),
+            onSelect = { viewModel.setPresenceMinutes(presenceChoices[it]) },
         )
     }
     VideoDecoderCard(viewModel)

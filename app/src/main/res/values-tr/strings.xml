@@ -762,6 +762,16 @@
     <string name="home_wind_down">Kapanış saati</string>
     <string name="home_wind_down_desc">Bu saatten önce biten filmler ve bölümler kendi satırını alır; sığan bir ikili program da gösterilir. Kapalıyken Ana sayfa değişmez.</string>
     <string name="home_wind_down_off">Kapalı</string>
+    <string name="presence_setting">Hâlâ izliyor musun</string>
+    <string name="presence_setting_desc">Oynatma sırasında bu kadar süre tuş gelmezse EnigmaCast birinin hâlâ izleyip izlemediğini sorar. İzliyorum her şeyi sürdürür. Kapatmak oynatmayı durdurur ve uygulamadan çıkar. Kapalıyken sormaz ve otel modu hiç sormaz.</string>
+    <string name="presence_title">Hâlâ izliyor musun?</string>
+    <string name="presence_message">Bir süredir tuşa basılmadı. EnigmaCast\'i kapatmak oynatmayı durdurur ve yayını bırakır.</string>
+    <string name="presence_stay">İzliyorum</string>
+    <string name="presence_close">EnigmaCast\'i kapat</string>
+    <string name="presence_90">90 dk</string>
+    <string name="presence_2h">2 saat</string>
+    <string name="presence_3h">3 saat</string>
+    <string name="presence_4h">4 saat</string>
     <string name="home_loading">Bugünün filmlerini arıyorum…</string>
     <string name="home_no_films">Bugünkü rehberde film bulunamadı</string>
     <string name="home_no_films_hint">EnigmaCast şu andan gece yarısına kadar alıcınızın tüm TV buketlerini arar. Daha sonra tekrar deneyin veya alıcının kılavuz verileri olup olmadığını kontrol edin.</string>

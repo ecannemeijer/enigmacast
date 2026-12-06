@@ -1,5 +1,8 @@
 package com.enigmacast.playback
 
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -20,6 +23,22 @@ class PlaybackOwner @Inject constructor() {
     var current: Owner? = null
         private set
 
+    /**
+     * Whether a player is actually holding the output. [stopCurrent] clears this without
+     * changing [current], so a stopped stream does not look like it is still playing.
+     * [generation] changes on every [claim], including a resume of the same owner.
+     */
+    data class Hold(val owner: Owner?, val generation: Int)
+
+    private var generation = 0
+    private val _hold = MutableStateFlow(Hold(null, 0))
+    val hold: StateFlow<Hold> = _hold.asStateFlow()
+
+    private fun setCurrent(value: Owner?) {
+        current = value
+        _hold.value = Hold(value, generation)
+    }
+
     /** Which player's screen is in front (IPTV page); background starts of the other are refused. */
     var foreground: Owner? = null
 
@@ -32,7 +51,7 @@ class PlaybackOwner @Inject constructor() {
 
     fun unregister(owner: Owner) {
         stoppers.remove(owner)
-        if (current == owner) current = null
+        if (current == owner) setCurrent(null)
     }
 
     /**
@@ -48,7 +67,8 @@ class PlaybackOwner @Inject constructor() {
                 runCatching { stop() }
             }
         }
-        current = owner
+        generation++
+        setCurrent(owner)
     }
 
     /** The app left the screen: stop whoever is playing so the sound does not continue. */
@@ -56,6 +76,7 @@ class PlaybackOwner @Inject constructor() {
         val owner = current ?: return
         log("owner stop $owner (background)")
         runCatching { stoppers[owner]?.invoke() }
+        _hold.value = Hold(null, generation)
     }
 
     /**
@@ -73,7 +94,7 @@ class PlaybackOwner @Inject constructor() {
     /** [owner] stopped by itself. */
     fun release(owner: Owner) {
         log("owner release $owner (was $current)")
-        if (current == owner) current = null
+        if (current == owner) setCurrent(null)
     }
 }
 

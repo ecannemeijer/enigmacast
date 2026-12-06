@@ -762,6 +762,16 @@
     <string name="home_wind_down">Godzina wyciszenia</string>
     <string name="home_wind_down_desc">Filmy i odcinki, które kończą się przed tą godziną, dostają własny rząd oraz jeden podwójny seans, który się mieści. Wyłączone zostawia stronę główną bez zmian.</string>
     <string name="home_wind_down_off">Wyłączone</string>
+    <string name="presence_setting">Nadal oglądasz</string>
+    <string name="presence_setting_desc">Po tym czasie bez klawisza podczas odtwarzania EnigmaCast pyta, czy ktoś jeszcze ogląda. Oglądam zostawia odtwarzanie. Zamknij zatrzymuje odtwarzanie i zamyka aplikację. Wyłączone nie pyta, a tryb hotelowy nie pyta nigdy.</string>
+    <string name="presence_title">Nadal oglądasz?</string>
+    <string name="presence_message">Od jakiegoś czasu nie naciśnięto klawisza. Zamknięcie EnigmaCast zatrzymuje odtwarzanie i zwalnia strumień.</string>
+    <string name="presence_stay">Oglądam</string>
+    <string name="presence_close">Zamknij EnigmaCast</string>
+    <string name="presence_90">90 min</string>
+    <string name="presence_2h">2 godziny</string>
+    <string name="presence_3h">3 godziny</string>
+    <string name="presence_4h">4 godziny</string>
     <string name="home_loading">Szukam dzisiejszych filmów...</string>
     <string name="home_no_films">Brak filmów w dzisiejszym przewodniku</string>
     <string name="home_no_films_hint">EnigmaCast wyszukuje wszystkie bukiety TV swojego odbiornika od teraz do północy. Spróbuj ponownie później, lub sprawdź, czy odbiornik ma dane przewodnika.</string>
