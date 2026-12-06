@@ -6,21 +6,18 @@ Bijgewerkt: 2026-12-06.
 
 - Actieve branch: `feature/enigmacast-autonomous-innovation`
 - Aangemaakt vanaf: `feature/carousel` (`d4a9c8a`)
-- Laatste commit op deze branch: `7b0fcb3` — voortgang na ideeën 13–17
-- `f70150a` — documentatie ideeën 13–17
-- `80f3876` — grote OSD-tekst wordt op deze Compose-versie echt groter
-- `79241c6` — vaak om deze tijd, alleen uit het lokale dagboek
-- `0554848` — bytes van deze kijkbeurt in streaminfo
-- `6d71ec6` — aanraakvolume op een telefoon
-- `7b85717` — OSD-tekst als eigen stap
-- `72c9f10` — testbeeld in de app
+- Laatste feature-commit: `b85774c` — audiotaal per serie, alleen op dit toestel
+- `5215c41` — gisteren om deze tijd op de gids, via de bestaande catch-up
+- `d88fe55` — leeftijd van de laatste playlistverversing en de fout van die lading
+- `f368f1d` — dubbelprogramma uit Verder kijken onder dezelfde klok
+- `24bd2ce` — leeftijdsgrens per profiel met de bestaande PIN
 - Remote: niet gepusht. `feature/carousel` is niet gewijzigd.
 - Ongemoeid gelaten (untracked): `_iptv_shots/`, `_website_work/`, `ec_bak2.py`, `tatus`.
 
 ## Afgerond
 
-- Ideeën 1–4 en 6–17. Idee 5 is nog open.
-- Volledige unit-testsuite: **1620** tests, 0 mislukt, 0 overgeslagen (`:app:testDebugUnitTest --offline`).
+- Ideeën 1–19 en 21–22. Idee 20 blijft later. Idee 23 is gedekt door 3 en 4.
+- Volledige unit-testsuite: **1639** tests, 0 mislukt, 0 overgeslagen (`:app:testDebugUnitTest --offline`).
 
 ## Huidige werkzaamheden
 
@@ -28,11 +25,11 @@ Bijgewerkt: 2026-12-06.
 
 ## Openstaand
 
-- Testbeeld (idee 13): gezien op `Television_1080p` (`emulator-5554`). Kleurbalken en grijstrap, screenshot in `_iptv_shots/test_pattern.png`.
-- Grote OSD-tekst (idee 14): preview-activiteit, titel 53 px normaal en 75 px groot. Live banner op de emulator stond op de standaardgrootte.
-- Aanraakvolume (idee 15): niet op de tv-emulator. Unit tests dekken de beslissing. Afstandsbediening ongewijzigd. Standaard uit.
-- Kijkbytes (idee 16): streaminfo niet geopend op de emulator. Telling via unit test.
-- Vaak om deze tijd (idee 17): dagboek stond uit, dus geen regel. Niet geforceerd met nepdata.
+- Leeftijdsgrens (idee 5): op `Television_1080p` (`emulator-5554`) opent Profielen beheren het bestaande bewerkscherm. Bij Stella stond "Leeftijd: Uit" en de tekst dat films in de lijsten blijven. Dat profiel heeft nog geen PIN ("Pincode instellen"), dus de grens blijft uit tot er een PIN is. De PIN-stap bij afspelen is niet doorlopen: geen keuring boven de grens en geen PIN ingevoerd. Screenshot `_iptv_shots/profile_editor.png`. Niets opgeslagen.
+- Dubbelprogramma uit Verder kijken (idee 18): de klok staat uit en er is geen Verder-kijken-lijst. De regel is niet geforceerd met nepdata.
+- Providerregel (idee 19): Instellingen › IPTV toont de leeftijd alleen als er al een playliststempel is. Geen nieuwe verversing gestart.
+- Gisteren om deze tijd (idee 21): de gidsrij heeft een zender met archief nodig. Niet afgespeeld op de emulator.
+- Audiotaal (idee 22): geen aflevering afgespeeld. De keuze wordt pas bewaard als de kijker een audiospoor kiest.
 - Geen lint-rapport naast de unit tests.
 
 ## Bekende problemen
@@ -43,4 +40,4 @@ Bijgewerkt: 2026-12-06.
 
 ## Eerstvolgende taak
 
-Idee 5: leeftijdsgrens per profiel op de TMDB-keuring, met de bestaande PIN. Niet stil filteren. De kijker moet de PIN-stap zien; titels niet stilletjes verbergen.
+Idee 24: favoriete live-zenders als eigen strip, los van de laatste acht. Daarna idee 25 (export van een gidsdag). Idee 20 blijft later.

@@ -1,6 +1,6 @@
 # Testrapport
 
-Omgeving: Windows, `gradlew.bat --offline`, JDK van de bestaande projectsetup. Geen emulator en geen adb-apparaat gebruikt in deze sessie. Geen screenshots van de tv-ui.
+Omgeving: Windows, `gradlew.bat --offline`, JDK van de bestaande projectsetup. De tv-emulator is gebruikt voor het profielscherm; zie Emulator.
 
 ## Baseline, vóór codewijzigingen
 
@@ -33,12 +33,18 @@ Gedekt in `PresencePolicyTest`: uit en ongeldige waarden, niets in afspelen, vra
 | Zelfde suite na de slaaptimer als tweede klok | 1583 tests, 0 mislukt, 0 overgeslagen |
 | Na ideeën 6–12 (overlap, dagboek, stille uren, OSD, zoeken, volume, poster) | 1598 tests, 0 mislukt, 0 overgeslagen |
 | Na ideeën 13–17 (testbeeld, OSD-tekst, aanraakvolume, kijkbytes, vaak om deze tijd) | 1620 tests, 0 mislukt, 0 overgeslagen |
+| Na ideeën 5, 18, 19, 21 en 22 | 1639 tests, 0 mislukt, 0 overgeslagen |
 
 Nieuw gedekt: kleurbalken en grijstrap, OSD-tekststap (normaal blijft 1, groot is groter, onbekende waarden vallen terug), aanraakvolume (televisie en uit doen niets, rechts omhoog/omlaag wel, midden en een korte sleep niet), bytes optellen en formatteren en een nieuw adres dat opnieuw begint, vaak-om-deze-tijd (uit of leeg is niets, één avond telt niet, hetzelfde uur op twee dagen wel, een ander uur niet, dagtotalen zonder klok blijven verborgen).
+
+Na ideeën 5, 18, 19, 21 en 22: leeftijdsgrens (uit en onbekend blokkeren niet, 12 blokkeert 16 en PG-13 wel en 12 niet, hotel en geen PIN vragen niet), Verder-kijken-dubbelprogramma (één titel of te lang is niets, het strakkere paar wint, twee afleveringen van één serie mogen, een afgekeken titel valt af), verversingsleeftijd (geen stempel, zojuist, minuten, uren, dagen), gisteren om deze tijd (het programma dat dat tijdstip dekt, overlap pakt de latere start, catch-up alleen binnen het bestaande archief), audiotaal (lege keuze kiest niets, een opgeslagen taal wel, de oudste serie valt af).
 
 ## Emulator
 
 `Television_1080p` (`emulator-5554`), debug-APK geïnstalleerd.
+
+- Leeftijdsgrens: profielkiezer "Wie kijkt er?" en daarna bewerken van Stella. De regel "Leeftijd: Uit" en de uitleg staan in het scherm. Geen PIN ingevoerd, niets opgeslagen. Screenshot `_iptv_shots/profile_editor.png`.
+- Verder kijken, providerregel, gisteren-op-de-gids en audiotaal: niet op de emulator afgespeeld. Die schermen hebben een klok die aan staat, een playliststempel, een zender met archief, of een gekozen audiospoor. Geen nepdata toegevoegd.
 
 - Testbeeld: geopend via Instellingen › Afspelen & streaming › Beeld › Testbeeld. Kleurbalken en grijstrap vullen het scherm. Screenshot `_iptv_shots/test_pattern.png` (map blijft untracked).
 - Grote OSD-tekst: debug-activiteit `OsdPreviewActivity` met `largeOsd`. Titelhoogte 53 px bij Normaal en 75 px bij Groot. De live zenderbanner is op deze emulator gezien op de standaardgrootte; de instelling zelf staat standaard op Normaal.

@@ -4,6 +4,26 @@ Branch `feature/enigmacast-autonomous-innovation`. Versienummer van de app is ni
 
 ## 2026-12-06
 
+### Leeftijdsgrens per profiel (`24bd2ce`)
+
+Op het profiel, standaard uit. De grens gebruikt de TMDB-keuring die de titel al heeft en de pincode die het profiel al heeft. Titels blijven in de lijsten. Kijken op Home, en afspelen van een IPTV- of torrenttitel met die keuring, toont eerst de bestaande PIN-stap. Zonder pincode wordt er niets geblokkeerd. Een onbekende keuring telt niet. Hotelmodus vraagt deze stap niet en de hotel-PIN blijft zoals die was. De pincode wissen zet de grens uit.
+
+### Dubbelprogramma uit Verder kijken (`f368f1d`)
+
+Onder dezelfde klok als de wind-downrij (afbouwtijd of een lopende slaaptimer). Twee onafgekezen titels uit Verder kijken waarvan de resterende tijd samen vóór de klok past. De regel staat op de wind-downrij als die er is, anders onder Vanavond of Nu. Er komt geen tweede rij. Staat de klok uit, dan verschijnt de regel niet. Het dubbelprogramma uit de gids blijft staan.
+
+### Providerregel (`d88fe55`)
+
+Onder elke provider, en op de statusregel: hoe oud de opgeslagen playlistverversing is (zojuist, minuten, uren, dagen). De laatste fout van die lading (HTTP, onbereikbaar, leeg, login, niet ingesteld) staat op de providerregel. Geen extra netwerkverzoek. Zonder opgeslagen tijdstip blijft de regel zoals die was.
+
+### Gisteren om deze tijd (`5215c41`)
+
+Boven de programmalijst van een IPTV-zender, alleen als de bestaande catch-up dat programma kan afspelen. OK gebruikt dezelfde archiefstart. Zonder archief verschijnt de regel niet.
+
+### Audiotaal per serie (`b85774c`)
+
+De taal die je op een aflevering kiest geldt voor de volgende aflevering van die serie, op dit toestel. Niets wordt gesynchroniseerd. Zolang er voor die serie niets is gekozen, blijft de audio zoals die was.
+
 ### Testbeeld (`72c9f10`)
 
 Settings › Playback › Beeld › Testbeeld. De app tekent zelf kleurbalken (wit, geel, cyaan, groen, magenta, rood, blauw, zwart) en daaronder een grijstrap. Geen afbeelding en geen nieuwe dependency. Terug sluit het scherm.
