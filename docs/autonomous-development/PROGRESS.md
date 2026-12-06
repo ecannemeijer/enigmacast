@@ -6,7 +6,8 @@ Bijgewerkt: 2026-12-06.
 
 - Actieve branch: `feature/enigmacast-autonomous-innovation`
 - Aangemaakt vanaf: `feature/carousel` (`d4a9c8a`)
-- Laatste commit op deze branch: `ed3171f` — filminfo zegt het als een titel na de afbouwtijd eindigt
+- Laatste commit op deze branch: `35fdb0c` — slaaptimer deelt de wind-downrij
+- `ed3171f` — filminfo zegt het als een titel na de afbouwtijd eindigt
 - `68413b1` — documentatie
 - `b95d4b1` — Still watching
 - `a0703da` — wind-downrij op Home
@@ -26,7 +27,7 @@ Bijgewerkt: 2026-12-06.
 
 ## Huidige werkzaamheden
 
-- Slaaptimer als tweede klok voor dezelfde wind-downrij. De vroegste tijd wint. Geen tweede rij.
+- Geen. De slaaptimer deelt de wind-downrij (`35fdb0c`).
 
 ## Openstaand
 
