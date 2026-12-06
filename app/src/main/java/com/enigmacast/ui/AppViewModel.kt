@@ -68,6 +68,8 @@ class AppViewModel @Inject constructor(
     private val hotel: com.enigmacast.data.hotel.HotelStore,
     private val hotelCleanup: com.enigmacast.data.hotel.HotelCleanup,
     private val premiumGate: com.enigmacast.live.PremiumGate,
+    @Suppress("unused") sleepVolumeFade: com.enigmacast.playback.SleepVolumeFade,
+    @Suppress("unused") watchDiaryRecorder: com.enigmacast.live.WatchDiaryRecorder,
 ) : ViewModel() {
     private var rawScreen by mutableStateOf(AppScreen.Loading)
 

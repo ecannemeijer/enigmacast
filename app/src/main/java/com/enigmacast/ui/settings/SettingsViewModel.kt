@@ -131,6 +131,9 @@ class SettingsViewModel @Inject constructor(
     fun setPresenceMinutes(minutes: Int) = update {
         it.copy(presenceMinutes = com.enigmacast.domain.player.PresencePolicy.sanitize(minutes))
     }
+    fun setWatchDiaryEnabled(enabled: Boolean) = update { it.copy(watchDiaryEnabled = enabled) }
+    fun setAutoSwitchQuietStart(minutes: Int) = update { it.copy(autoSwitchQuietStartMinutes = minutes.coerceAtLeast(0)) }
+    fun setAutoSwitchQuietEnd(minutes: Int) = update { it.copy(autoSwitchQuietEndMinutes = minutes.coerceAtLeast(0)) }
     fun setBrowseLayout(layout: com.enigmacast.domain.model.BrowseLayout) = update { it.copy(browseLayout = layout) }
     fun setOsdInfoFields(fields: OsdInfoFields) = update { it.copy(osdInfo = fields) }
     fun setOsdTransparency(percent: Int) = update {

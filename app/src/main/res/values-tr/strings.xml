@@ -638,6 +638,16 @@
     <string name="autoswitch_set_notice">Otomatik Geçiş ayarı: %1$s açık %2$s</string>
     <string name="schedule_overlap_times">Şununla çakışıyor: %1$s.</string>
     <string name="schedule_overlap_tuner">O saatte başka bir transponder zaten ayrılmış (%1$s). Alıcıda boş tuner kalmamış olabilir.</string>
+    <string name="watch_diary_setting">İzleme günlüğü</string>
+    <string name="watch_diary_setting_desc">Bu TV\'deki izleme süresini sayar ve Öğelerim\'de haftalık özet gösterir.</string>
+    <string name="watch_diary_title">Bu hafta bu TV\'de</string>
+    <string name="watch_diary_week_hours">Yaklaşık %1$s saat izlendi</string>
+    <string name="watch_diary_top">%1$s — %2$d dk</string>
+    <string name="autoswitch_quiet_start">AutoSwitch sessiz başlangıç</string>
+    <string name="autoswitch_quiet_end">AutoSwitch sessiz bitiş</string>
+    <string name="autoswitch_quiet_desc">Bu aralıkta AutoSwitch zap yapmaz (ikisi de kapalıysa devre dışı).</string>
+    <string name="iptv_connection_osd_warning">Bu IPTV hesabı bağlantı sınırına yakın.</string>
+    <string name="search_recent">Son aramalar</string>
     <string name="autoswitch_cancelled_notice">Otomatik Geçiş iptal edildi: %s</string>
     <string name="autoswitch_already_begun">Bu program çoktan başladı.</string>
     <string name="autoswitch_notice_title">Otomatik Geçiş</string>

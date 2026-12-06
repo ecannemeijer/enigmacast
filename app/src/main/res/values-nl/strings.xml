@@ -635,6 +635,16 @@
     <string name="autoswitch_set_notice">AutoSwitch ingesteld: %1$s op %2$s</string>
     <string name="schedule_overlap_times">Dit overlapt met: %1$s.</string>
     <string name="schedule_overlap_tuner">Een andere transponder staat dan al geboekt (%1$s). De receiver heeft misschien geen vrije tuner.</string>
+    <string name="watch_diary_setting">Kijkdagboek</string>
+    <string name="watch_diary_setting_desc">Telt kijktijd op deze tv en toont een weekoverzicht bij Mijn items.</string>
+    <string name="watch_diary_title">Deze week op deze tv</string>
+    <string name="watch_diary_week_hours">Ongeveer %1$s uur gekeken</string>
+    <string name="watch_diary_top">%1$s — %2$d min</string>
+    <string name="autoswitch_quiet_start">AutoSwitch stil vanaf</string>
+    <string name="autoswitch_quiet_end">AutoSwitch stil tot</string>
+    <string name="autoswitch_quiet_desc">In dit venster zappt AutoSwitch niet (uit als beide uit staan).</string>
+    <string name="iptv_connection_osd_warning">Dit IPTV-account zit bijna aan de verbindingslimiet.</string>
+    <string name="search_recent">Recente zoekopdrachten</string>
     <string name="autoswitch_cancelled_notice">AutoSwitch geannuleerd: %s</string>
     <string name="autoswitch_already_begun">Dit programma is al begonnen.</string>
     <string name="autoswitch_notice_title">AutoSwitch</string>

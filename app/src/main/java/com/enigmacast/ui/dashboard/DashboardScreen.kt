@@ -1950,6 +1950,15 @@ private fun PlaybackSettingsPanel(
     val presence2h = stringResource(R.string.presence_2h)
     val presence3h = stringResource(R.string.presence_3h)
     val presence4h = stringResource(R.string.presence_4h)
+    val watchDiaryOn = viewModel.settings.collectAsStateWithLifecycle().value.watchDiaryEnabled
+    SettingsCard(stringResource(R.string.watch_diary_setting)) {
+        com.enigmacast.ui.theme.ToggleRow(
+            title = stringResource(R.string.watch_diary_setting),
+            description = stringResource(R.string.watch_diary_setting_desc),
+            checked = watchDiaryOn,
+            onCheckedChange = viewModel::setWatchDiaryEnabled,
+        )
+    }
     SettingsCard(stringResource(R.string.presence_setting)) {
         ValueSetting(
             title = stringResource(R.string.presence_setting),

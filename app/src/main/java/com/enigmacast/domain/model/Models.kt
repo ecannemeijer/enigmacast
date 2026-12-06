@@ -403,6 +403,13 @@ data class AppSettings(
      * watching. 0 is off. See [com.enigmacast.domain.player.PresencePolicy].
      */
     val presenceMinutes: Int = 0,
+    /** Settings › My Items: count local viewing time; off by default. */
+    val watchDiaryEnabled: Boolean = false,
+    /** Settings › Guide & Home: AutoSwitch does not zap during this window; 0 means off. */
+    val autoSwitchQuietStartMinutes: Int = 0,
+    val autoSwitchQuietEndMinutes: Int = 0,
+    /** Last search queries on this device (newest first, capped in [com.enigmacast.domain.search.SearchHistory]). */
+    val searchHistory: List<String> = emptyList(),
 ) {
     fun activeReceiver(): ReceiverConfig? {
         return receivers.firstOrNull { it.id == activeReceiverId } ?: receivers.firstOrNull()

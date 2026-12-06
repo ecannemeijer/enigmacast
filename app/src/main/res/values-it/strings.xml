@@ -634,6 +634,16 @@
     <string name="autoswitch_set_notice">AutoSwitch impostato: %1$s su %2$s</string>
     <string name="schedule_overlap_times">Si sovrappone a: %1$s.</string>
     <string name="schedule_overlap_tuner">Un altro transponder è già prenotato in quel momento (%1$s). Il ricevitore potrebbe non avere un tuner libero.</string>
+    <string name="watch_diary_setting">Diario di visione</string>
+    <string name="watch_diary_setting_desc">Conta il tempo su questa TV e mostra un riepilogo settimanale in I miei contenuti.</string>
+    <string name="watch_diary_title">Questa settimana su questa TV</string>
+    <string name="watch_diary_week_hours">Circa %1$s ore di visione</string>
+    <string name="watch_diary_top">%1$s — %2$d min</string>
+    <string name="autoswitch_quiet_start">AutoSwitch silenzioso dalle</string>
+    <string name="autoswitch_quiet_end">AutoSwitch silenzioso fino alle</string>
+    <string name="autoswitch_quiet_desc">In questa fascia AutoSwitch non zappa (spento se entrambi sono spenti).</string>
+    <string name="iptv_connection_osd_warning">Questo account IPTV è quasi al limite di connessioni.</string>
+    <string name="search_recent">Ricerche recenti</string>
     <string name="autoswitch_cancelled_notice">AutoSwitch annullato: %s</string>
     <string name="autoswitch_already_begun">Questo programma è già iniziato.</string>
     <string name="autoswitch_notice_title">AutoSwitch</string>
