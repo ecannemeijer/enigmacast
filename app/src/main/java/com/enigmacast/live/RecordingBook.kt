@@ -19,6 +19,7 @@ import com.enigmacast.domain.recording.IptvRecordAsk
 import com.enigmacast.domain.recording.IptvRecordTimes
 import com.enigmacast.domain.recording.RecordAsk
 import com.enigmacast.domain.recording.Recording
+import com.enigmacast.domain.schedule.ScheduleConflict
 import com.enigmacast.domain.recording.RecordingPlace
 import com.enigmacast.domain.recording.RecordingStatus
 import com.enigmacast.domain.recording.receiverTimers
@@ -59,6 +60,7 @@ class RecordingBook @Inject constructor(
     private val playlistStore: com.enigmacast.data.xtream.IptvPlaylistStore,
     private val headerResolver: com.enigmacast.data.xtream.IptvHeaderResolver,
     private val accounts: com.enigmacast.data.xtream.IptvAccountStore,
+    private val reminders: ReminderScheduler,
 ) {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private val gate = Mutex()
@@ -135,19 +137,19 @@ class RecordingBook @Inject constructor(
             status = RecordingStatus.SCHEDULED,
             receiverId = receiver.id,
         )
-        return if (recording.place == RecordingPlace.RECEIVER) {
+        val base = if (recording.place == RecordingPlace.RECEIVER) {
             scheduleOnReceiver(receiver, recording)
         } else {
             save(recording)
             if (recording.beginEpochSec <= now + START_SLOP_SEC) startCapture(recording.id)
             else armOne(recording)
-            val whenText = if (event.beginEpochSec <= now) {
+            if (event.beginEpochSec <= now) {
                 UiText.res(R.string.record_started_now, recording.title)
             } else {
                 UiText.res(R.string.record_scheduled_tv, recording.title)
             }
-            whenText
         }
+        return scheduleWarning(base, recording.beginEpochSec, recording.endEpochSec, recording.reference, recording.id)
     }
 
     /**
@@ -219,11 +221,12 @@ class RecordingBook @Inject constructor(
         save(recording)
         if (recording.beginEpochSec <= now + START_SLOP_SEC) startCapture(recording.id)
         else armOne(recording)
-        return if (event.beginEpochSec <= now) {
+        val base = if (event.beginEpochSec <= now) {
             UiText.res(R.string.iptv_record_started, recording.title)
         } else {
             UiText.res(R.string.iptv_record_scheduled, recording.title)
         }
+        return scheduleWarning(base, recording.beginEpochSec, recording.endEpochSec, recording.reference, recording.id)
     }
 
     suspend fun stopIptvStream(streamId: String) {
@@ -477,7 +480,34 @@ class RecordingBook @Inject constructor(
             return UiText.Raw(message)
         }
         save(recording)
-        return UiText.res(R.string.record_scheduled_receiver, recording.title)
+        val base = UiText.res(R.string.record_scheduled_receiver, recording.title)
+        return scheduleWarning(base, recording.beginEpochSec, recording.endEpochSec, recording.reference, recording.id)
+    }
+
+    private fun scheduleWarning(
+        base: UiText,
+        beginEpochSec: Long,
+        endEpochSec: Long,
+        reference: String,
+        excludeRecordingId: String,
+    ): UiText {
+        if (!scheduleSucceeded(base)) return base
+        val now = nowSec()
+        val hits = ScheduleConflict.overlapsForRecording(
+            beginEpochSec,
+            endEpochSec,
+            reference,
+            _items.value,
+            reminders.reminders.value,
+            now,
+            excludeRecordingId,
+        )
+        return ScheduleConflictTexts.withWarning(base, hits)
+    }
+
+    private fun scheduleSucceeded(text: UiText): Boolean = when (text) {
+        is UiText.Res -> text.id in SUCCESS_SCHEDULE_MSG
+        else -> false
     }
 
     private suspend fun arm() {
@@ -617,6 +647,14 @@ class RecordingBook @Inject constructor(
     companion object {
         private const val START_SLOP_SEC = 20L
         const val MIN_PLAY_BYTES = 64L * 1024
+
+        private val SUCCESS_SCHEDULE_MSG = setOf(
+            R.string.record_scheduled_tv,
+            R.string.record_started_now,
+            R.string.record_scheduled_receiver,
+            R.string.iptv_record_started,
+            R.string.iptv_record_scheduled,
+        )
 
         const val BOX_MOVIE = "box-movie:"
         const val BOX_TIMER = "box-timer:"

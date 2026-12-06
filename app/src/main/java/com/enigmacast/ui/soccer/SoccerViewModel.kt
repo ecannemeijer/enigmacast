@@ -46,6 +46,7 @@ class SoccerViewModel @Inject constructor(
     private val repository: SoccerRepository,
     private val settingsRepository: SettingsRepository,
     private val reminders: ReminderScheduler,
+    private val recordings: com.enigmacast.live.RecordingBook,
 ) : ViewModel() {
     enum class Problem { NONE, NO_KEY, INVALID_KEY, RATE_LIMITED, NOT_IN_PLAN, OFFLINE, SERVER }
 
@@ -301,7 +302,9 @@ class SoccerViewModel @Inject constructor(
             val key = Reminder.keyOf(link.event.reference, link.event.beginEpochSec)
             val prompt = ProgrammePrompt(link.event, link.entry.name, reminders.isScheduled(key))
             val toggle = reminders.toggle(link.event, link.entry.name, receiverId)
-            showNotice(AutoSwitchTexts.result(toggle, prompt))
+            showNotice(
+                AutoSwitchTexts.result(toggle, prompt, recordings.items.value, reminders.reminders.value, receiverId),
+            )
         }
     }
 

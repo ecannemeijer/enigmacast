@@ -240,7 +240,15 @@ class HomeFilmsViewModel @Inject constructor(
             val receiverId = settingsRepository.current().activeReceiver()?.id.orEmpty()
             val prompt = ProgrammePrompt(film.event, film.candidate.channelName, reminders.isScheduled(film.key))
             val toggle = reminders.toggle(film.event, film.candidate.channelName, receiverId)
-            showNotice(AutoSwitchTexts.result(toggle, prompt))
+            showNotice(
+                AutoSwitchTexts.result(
+                    toggle,
+                    prompt,
+                    recordings.items.value,
+                    reminders.reminders.value,
+                    receiverId,
+                ),
+            )
         }
     }
 

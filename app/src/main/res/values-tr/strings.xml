@@ -636,6 +636,8 @@
     <string name="autoswitch_dialog_set">AutoSwitch bu program için ayarlanmıştır.</string>
     <string name="autoswitch_set_label">Otomatik Geçiş</string>
     <string name="autoswitch_set_notice">Otomatik Geçiş ayarı: %1$s açık %2$s</string>
+    <string name="schedule_overlap_times">Şununla çakışıyor: %1$s.</string>
+    <string name="schedule_overlap_tuner">O saatte başka bir transponder zaten ayrılmış (%1$s). Alıcıda boş tuner kalmamış olabilir.</string>
     <string name="autoswitch_cancelled_notice">Otomatik Geçiş iptal edildi: %s</string>
     <string name="autoswitch_already_begun">Bu program çoktan başladı.</string>
     <string name="autoswitch_notice_title">Otomatik Geçiş</string>

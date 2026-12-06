@@ -632,6 +632,8 @@
     <string name="autoswitch_dialog_set">AutoSwitch ist für diese Sendung eingestellt.</string>
     <string name="autoswitch_set_label">AutoSwitch</string>
     <string name="autoswitch_set_notice">AutoSwitch eingestellt: %1$s auf %2$s</string>
+    <string name="schedule_overlap_times">Überschneidung mit: %1$s.</string>
+    <string name="schedule_overlap_tuner">Ein anderer Transponder ist dann schon gebucht (%1$s). Dem Receiver fehlt vielleicht ein freier Tuner.</string>
     <string name="autoswitch_cancelled_notice">AutoSwitch abgebrochen: %s</string>
     <string name="autoswitch_already_begun">Diese Sendung hat bereits begonnen.</string>
     <string name="autoswitch_notice_title">AutoSwitch</string>

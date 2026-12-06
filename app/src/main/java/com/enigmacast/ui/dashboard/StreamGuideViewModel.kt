@@ -311,7 +311,11 @@ class StreamGuideViewModel @Inject constructor(
         programmePrompt = null
         viewModelScope.launch {
             val receiverId = settingsRepository.current().activeReceiver()?.id.orEmpty()
-            showNotice(AutoSwitchTexts.result(reminders.toggle(prompt.event, prompt.channelName, receiverId), prompt), NOTICE_LONG_MS)
+            val toggle = reminders.toggle(prompt.event, prompt.channelName, receiverId)
+            showNotice(
+                AutoSwitchTexts.result(toggle, prompt, recordings.items.value, reminders.reminders.value, receiverId),
+                NOTICE_LONG_MS,
+            )
         }
     }
 

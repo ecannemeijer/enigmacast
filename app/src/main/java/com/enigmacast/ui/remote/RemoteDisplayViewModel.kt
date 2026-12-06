@@ -1103,7 +1103,11 @@ class RemoteDisplayViewModel @Inject constructor(
         val prompt = _ui.value.programmePrompt ?: return
         _ui.update { it.copy(programmePrompt = null) }
         val receiverId = settingsSnapshot.activeReceiver()?.id.orEmpty()
-        showNotice(AutoSwitchTexts.result(reminders.toggle(prompt.event, prompt.channelName, receiverId), prompt), NOTICE_LONG_MS)
+        val toggle = reminders.toggle(prompt.event, prompt.channelName, receiverId)
+        showNotice(
+            AutoSwitchTexts.result(toggle, prompt, recordings.items.value, reminders.reminders.value, receiverId),
+            NOTICE_LONG_MS,
+        )
     }
 
     /** Record in the programme dialog: confirm the destination, then store it. */

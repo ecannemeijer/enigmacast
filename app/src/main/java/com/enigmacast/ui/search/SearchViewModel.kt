@@ -122,7 +122,13 @@ class SearchViewModel @Inject constructor(
         viewModelScope.launch {
             val receiverId = settingsRepository.current().activeReceiver()?.id.orEmpty()
             val toggle = reminders.toggle(event, hit.channelName, receiverId)
-            message = com.enigmacast.ui.remote.AutoSwitchTexts.result(toggle, com.enigmacast.domain.epg.ProgrammePrompt(event, hit.channelName, false))
+            message = com.enigmacast.ui.remote.AutoSwitchTexts.result(
+                toggle,
+                com.enigmacast.domain.epg.ProgrammePrompt(event, hit.channelName, false),
+                recordings.items.value,
+                reminders.reminders.value,
+                receiverId,
+            )
         }
     }
 

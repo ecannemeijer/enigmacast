@@ -636,6 +636,8 @@
     <string name="autoswitch_dialog_set">AutoSwitch is set for this programme.</string>
     <string name="autoswitch_set_label">AutoSwitch</string>
     <string name="autoswitch_set_notice">AutoSwitch set: %1$s on %2$s</string>
+    <string name="schedule_overlap_times">This overlaps with: %1$s.</string>
+    <string name="schedule_overlap_tuner">A different transponder is already booked then (%1$s). The receiver may not have a free tuner.</string>
     <string name="autoswitch_cancelled_notice">AutoSwitch cancelled: %s</string>
     <string name="autoswitch_already_begun">This programme has already begun.</string>
     <string name="autoswitch_notice_title">AutoSwitch</string>
