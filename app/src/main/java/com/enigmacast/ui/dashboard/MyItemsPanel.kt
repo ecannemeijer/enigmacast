@@ -207,6 +207,25 @@ fun MyItemsPanel(
                         overflow = TextOverflow.Ellipsis,
                     )
                 }
+                val often = viewModel.oftenNow
+                if (often.isNotEmpty()) {
+                    Text(
+                        stringResource(R.string.often_now_title),
+                        color = EnigmaColors.Text,
+                        fontSize = 13.sp,
+                        fontWeight = EnigmaType.Strong,
+                        modifier = Modifier.padding(top = 8.dp),
+                    )
+                    often.forEach { ch ->
+                        Text(
+                            ch.name,
+                            color = EnigmaColors.Muted,
+                            fontSize = 12.sp,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                }
             }
         }
         val notice = viewModel.notice.asString()

@@ -2294,4 +2294,5 @@
     <string name="touch_volume">Touch-Lautstärke</string>
     <string name="touch_volume_desc">Auf einem Telefon wischst du am rechten Bildrand nach oben oder unten, um die Lautstärke zu ändern. Die TV-Fernbedienung bleibt unverändert.</string>
     <string name="quick_info_session">Diese Wiedergabe: %1$s</string>
+    <string name="often_now_title">Oft um diese Zeit</string>
 </resources>

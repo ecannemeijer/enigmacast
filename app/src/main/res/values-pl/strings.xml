@@ -2296,4 +2296,5 @@
     <string name="touch_volume">Głośność dotykiem</string>
     <string name="touch_volume_desc">Na telefonie przesuń w górę lub w dół przy prawej krawędzi obrazu, aby zmienić głośność. Pilot telewizora pozostaje bez zmian.</string>
     <string name="quick_info_session">To oglądanie: %1$s</string>
+    <string name="often_now_title">Często o tej porze</string>
 </resources>

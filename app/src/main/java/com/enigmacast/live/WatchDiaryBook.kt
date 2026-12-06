@@ -34,13 +34,18 @@ class WatchDiaryBook @Inject constructor(
     suspend fun summary(nowSec: Long = System.currentTimeMillis() / 1000): WatchDiarySummary =
         WatchDiary.summarize(_days.value, nowSec)
 
-    suspend fun tick(channelKey: String, channelName: String, nowSec: Long = System.currentTimeMillis() / 1000) {
+    suspend fun tick(
+        channelKey: String,
+        channelName: String,
+        nowSec: Long = System.currentTimeMillis() / 1000,
+        hour: Int = -1,
+    ) {
         if (!settingsRepository.current().watchDiaryEnabled) return
         if (channelKey.isBlank()) return
         gate.withLock {
             val day = WatchDiary.dayStart(nowSec)
             val next = WatchDiary.trim(
-                WatchDiary.addSeconds(_days.value, day, channelKey, channelName, WatchDiary.TICK_SEC),
+                WatchDiary.addSeconds(_days.value, day, channelKey, channelName, WatchDiary.TICK_SEC, hour),
                 nowSec,
             )
             _days.value = next

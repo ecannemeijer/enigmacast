@@ -2297,4 +2297,5 @@
     <string name="touch_volume">Touch volume</string>
     <string name="touch_volume_desc">On a phone, swipe up or down along the right side of the picture to change the volume. The TV remote is left as it is.</string>
     <string name="quick_info_session">This viewing: %1$s</string>
+    <string name="often_now_title">Often around this time</string>
 </resources>

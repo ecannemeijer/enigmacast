@@ -2296,4 +2296,5 @@
     <string name="touch_volume">Dokunmatik ses</string>
     <string name="touch_volume_desc">Telefonda sesi değiştirmek için görüntünün sağ kenarında yukarı veya aşağı kaydırın. TV kumandası aynı kalır.</string>
     <string name="quick_info_session">Bu izleme: %1$s</string>
+    <string name="often_now_title">Genellikle bu saatte</string>
 </resources>

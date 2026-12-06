@@ -2298,4 +2298,5 @@
     <string name="touch_volume">Volume touch</string>
     <string name="touch_volume_desc">Su un telefono, scorri in alto o in basso sul bordo destro dell\'immagine per cambiare il volume. Il telecomando della TV resta com\'è.</string>
     <string name="quick_info_session">Questa visione: %1$s</string>
+    <string name="often_now_title">Spesso a quest\'ora</string>
 </resources>

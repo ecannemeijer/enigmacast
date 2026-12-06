@@ -44,11 +44,24 @@ class MyItemsViewModel @Inject constructor(
     var watchDiarySummary by mutableStateOf<com.enigmacast.domain.diary.WatchDiarySummary?>(null)
         private set
 
+    /** Channels often on around the current hour. Empty when the diary is off or has nothing to say. */
+    var oftenNow by mutableStateOf<List<com.enigmacast.domain.diary.OftenChannel>>(emptyList())
+        private set
+
     init {
         viewModelScope.launch {
-            kotlinx.coroutines.flow.combine(settingsSource.settings, watchDiary.days) { settings, _ ->
-                if (!settings.watchDiaryEnabled) null else watchDiary.summary()
-            }.collect { watchDiarySummary = it }
+            kotlinx.coroutines.flow.combine(settingsSource.settings, watchDiary.days) { settings, days ->
+                if (!settings.watchDiaryEnabled) {
+                    null to emptyList()
+                } else {
+                    val now = System.currentTimeMillis() / 1000
+                    com.enigmacast.domain.diary.WatchDiary.summarize(days, now) to
+                        com.enigmacast.domain.diary.OftenAround.suggestions(true, days, java.time.LocalTime.now().hour)
+                }
+            }.collect { (summary, often) ->
+                watchDiarySummary = summary
+                oftenNow = often
+            }
         }
     }
     val vodDownloads = downloads.items

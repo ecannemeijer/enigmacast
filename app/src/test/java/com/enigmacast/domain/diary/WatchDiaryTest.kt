@@ -8,6 +8,24 @@ class WatchDiaryTest {
     private val day = 1_800_000_000L
 
     @Test
+    fun recordsTheHourItWasWatched() {
+        val start = WatchDiary.dayStart(day)
+        val next = WatchDiary.addSeconds(emptyList(), start, "a", "NPO 1", 60, hour = 20)
+        val slot = next.single().slots.single()
+        assertEquals(20, slot.hour)
+        assertEquals(60, slot.seconds)
+        val again = WatchDiary.addSeconds(next, start, "a", "NPO 1", 60, hour = 20)
+        assertEquals(120, again.single().slots.single().seconds)
+    }
+
+    @Test
+    fun withoutAnHourTheClockStaysEmpty() {
+        val start = WatchDiary.dayStart(day)
+        val next = WatchDiary.addSeconds(emptyList(), start, "a", "NPO 1", 60)
+        assertTrue(next.single().slots.isEmpty())
+    }
+
+    @Test
     fun addsSecondsPerChannel() {
         val start = WatchDiary.dayStart(day)
         val next = WatchDiary.addSeconds(emptyList(), start, "a", "NPO 1", 60)

@@ -26,7 +26,7 @@ class WatchDiaryRecorder @Inject constructor(
                 val hold = owner.hold.value.owner
                 if (hold == null) continue
                 if (hold == PlaybackOwner.Owner.RADIO || hold == PlaybackOwner.Owner.TRAILER) continue
-                book.tick(label.key.value, label.name.value)
+                book.tick(label.key.value, label.name.value, hour = java.time.LocalTime.now().hour)
             }
         }
     }

@@ -187,7 +187,20 @@ fun TunerHomePanel(
                 down = chain.neighbourKey(key, 1)?.let(chain::requester) ?: FocusRequester.Cancel
                 up = chain.neighbourKey(key, -1)?.let(chain::requester) ?: FocusRequester.Cancel
             }
+            val often = library.oftenNow
             val list = buildList {
+                if (often.isNotEmpty()) add(PageSection("often") {
+                    Column(Modifier.fillMaxWidth().padding(bottom = 8.dp).then(left)) {
+                        Text(stringResource(R.string.often_now_title), color = EnigmaColors.Cyan, fontSize = 14.sp, fontWeight = EnigmaType.Strong)
+                        Text(
+                            often.joinToString("  ·  ") { it.name },
+                            color = EnigmaColors.Text,
+                            fontSize = 15.sp,
+                            maxLines = 2,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                    }
+                })
                 if (!hasReceiver) {
                     add(PageSection("add_receiver") {
                         AddReceiverHintCard(
