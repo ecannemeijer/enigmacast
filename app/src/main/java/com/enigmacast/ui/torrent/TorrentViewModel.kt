@@ -182,6 +182,9 @@ class TorrentViewModel @Inject constructor(
     /** Settings › Torrent: automatic stream selection and its preferences. */
     @Volatile private var selection = com.enigmacast.domain.torrent.smart.TorrentSelectionSettings()
     @Volatile private var cinemaSettings = com.enigmacast.domain.cinema.CinemaSettings()
+    /** Settings › Appearance. The browse page reads this so a change repaints at once. */
+    var browseLayout by mutableStateOf(com.enigmacast.domain.model.BrowseLayout.GRID)
+        private set
     /** Intro already used in this viewing. Cleared when playback is left, not on the next episode or a retry. */
     private var cinemaIntroDone = false
     private var cinemaRun: com.enigmacast.domain.cinema.CinemaRun? = null
@@ -218,6 +221,7 @@ class TorrentViewModel @Inject constructor(
                 hdmiPassthrough = it.playback.hdmiPassthrough
                 selection = it.torrentSelection.sanitized()
                 cinemaSettings = it.cinema.sanitized()
+                browseLayout = it.browseLayout
             }
         }
     }
@@ -332,6 +336,12 @@ class TorrentViewModel @Inject constructor(
     /** The TMDB info page of a card (film or series); streams are only fetched from its Play. */
     var info by mutableStateOf<TorrentInfo?>(null)
         private set
+    /**
+     * True when [info] should cover the grid (OK, Library, Home, a similar title).
+     * A carousel preview fills [info] without opening that window.
+     */
+    var infoPresented by mutableStateOf(false)
+        private set
     /** Key of the card whose info page was opened last: focus goes back to it on the grid. */
     var focusKey by mutableStateOf<String?>(null)
         private set
@@ -343,7 +353,15 @@ class TorrentViewModel @Inject constructor(
     private val similarBack = ArrayDeque<TmdbTitle>()
 
     /** OK on a card: the info page, filled in with TMDB details (runtime, genres, cast, seasons). */
-    fun openTitle(title: TmdbTitle, resumeAt: Pair<Int, Int>? = null, keepReturn: Boolean = false) {
+    fun openTitle(title: TmdbTitle, resumeAt: Pair<Int, Int>? = null, keepReturn: Boolean = false, present: Boolean = true) {
+        if (!present && infoPresented) return
+        // A carousel preview of this title is already loading: OK only opens the window.
+        if (info?.title?.key == title.key) {
+            infoPresented = present
+            if (!keepReturn) focusKey = title.key
+            return
+        }
+        infoPresented = present
         if (!keepReturn) {
             returnOrigin = null
             similarBack.clear()
@@ -391,6 +409,7 @@ class TorrentViewModel @Inject constructor(
         val step = com.enigmacast.ui.person.TitleTrails.shared.back(com.enigmacast.domain.person.TitleTrail.tmdbKey(current.title)) ?: return false
         infoJob?.cancel()
         stepJob?.cancel()
+        infoPresented = false
         info = null
         if (overlay is TorrentOverlay.Streams) overlay = TorrentOverlay.None
         returnOrigin = null
@@ -407,6 +426,14 @@ class TorrentViewModel @Inject constructor(
         return true
     }
 
+    /** Carousel moved back to the grid: drop a preview that was never shown as a window. */
+    fun dismissPreview() {
+        if (infoPresented) return
+        infoJob?.cancel()
+        stepJob?.cancel()
+        info = null
+    }
+
     /** Back on the info page: to the title it was opened from, else the grid, on the same card. */
     fun closeInfo() {
         similarBack.removeLastOrNull()?.let { parent ->
@@ -415,6 +442,7 @@ class TorrentViewModel @Inject constructor(
         }
         infoJob?.cancel()
         stepJob?.cancel()
+        infoPresented = false
         info = null
         if (overlay is TorrentOverlay.Streams) overlay = TorrentOverlay.None
         // Opened from Library or Home: back there, on the same card.
@@ -947,6 +975,7 @@ class TorrentViewModel @Inject constructor(
         // The info page closes once playback starts; Back from the player lands on the grid card.
         infoJob?.cancel()
         info?.let { playSeasons = it.seasons }
+        infoPresented = false
         info = null
         // One player at a time: Enigma2 and IPTV stop (and free the decoder) first.
         owner.register(PlaybackOwner.Owner.TORRENT) { stopPlayback() }

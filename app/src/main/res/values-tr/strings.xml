@@ -657,6 +657,12 @@
     <string name="fast_mode_auto">Otomatik</string>
     <string name="fast_mode_on">Açık</string>
     <string name="fast_mode_off">Kapalı</string>
+    <string name="browse_layout">Filmler ve diziler</string>
+    <string name="browse_layout_desc">Poster ızgarası veya başlık, özet ve düğmelerin aynı sayfada olduğu bir carousel.</string>
+    <string name="browse_layout_grid">Izgara</string>
+    <string name="browse_layout_carousel">Carousel</string>
+    <string name="browse_previous">Önceki</string>
+    <string name="browse_next">Sonraki</string>
     <string name="home_continue">Devam etmek</string>
     <string name="home_no_programme">Program bilgisi yok</string>
     <string name="mini_player_fullscreen">Tamam: tam ekran</string>

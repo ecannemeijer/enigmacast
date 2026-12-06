@@ -1,6 +1,7 @@
 package com.enigmacast.domain.profile
 
 import com.enigmacast.domain.model.AppSettings
+import com.enigmacast.domain.model.BrowseLayout
 import com.enigmacast.domain.model.LastChannel
 import com.enigmacast.domain.model.LastIptvChannel
 import com.enigmacast.domain.model.LastLiveSource
@@ -51,6 +52,8 @@ data class ProfileScope(
     val liveSubtitles: com.enigmacast.domain.player.LiveSubtitles = com.enigmacast.domain.player.LiveSubtitles(),
     /** Series subtitle choices; missing in older documents (see [ProfileCloud.keepSeriesSubtitlesWhenMissing]). */
     val seriesSubtitles: Map<String, com.enigmacast.domain.player.LiveSubtitles> = emptyMap(),
+    /** Poster grid or carousel for IPTV films/series and Torrents. Missing stays the grid. */
+    val browseLayout: BrowseLayout = BrowseLayout.GRID,
 ) {
     fun applyTo(settings: AppSettings): AppSettings = settings.copy(
         lastChannels = lastChannels,
@@ -65,6 +68,7 @@ data class ProfileScope(
         startupLive = startupLive,
         liveSubtitles = liveSubtitles,
         seriesSubtitles = seriesSubtitles,
+        browseLayout = browseLayout,
     )
 
     companion object {
@@ -72,6 +76,7 @@ data class ProfileScope(
             settings.lastChannels, settings.recentByReceiver, settings.lastLiveSource, settings.lastIptvChannels,
             settings.pictureModes, settings.osdSkin, settings.osdInfo, settings.navigationSounds, settings.motionQuality,
             settings.startupLive, liveSubtitles = settings.liveSubtitles, seriesSubtitles = settings.seriesSubtitles,
+            browseLayout = settings.browseLayout,
         )
     }
 }

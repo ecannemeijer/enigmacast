@@ -654,6 +654,12 @@
     <string name="fast_mode_auto">Automatisch</string>
     <string name="fast_mode_on">Aan</string>
     <string name="fast_mode_off">Uit</string>
+    <string name="browse_layout">Films en series</string>
+    <string name="browse_layout_desc">Posterraster, of een carousel met titel, verhaal en knoppen op dezelfde pagina.</string>
+    <string name="browse_layout_grid">Raster</string>
+    <string name="browse_layout_carousel">Carousel</string>
+    <string name="browse_previous">Vorige</string>
+    <string name="browse_next">Volgende</string>
     <string name="home_continue">Verder kijken</string>
     <string name="home_no_programme">Geen programmainformatie</string>
     <string name="mini_player_fullscreen">OK: volledig scherm</string>

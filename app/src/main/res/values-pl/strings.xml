@@ -657,6 +657,12 @@
     <string name="fast_mode_auto">Auto</string>
     <string name="fast_mode_on">On</string>
     <string name="fast_mode_off">Wyłącz</string>
+    <string name="browse_layout">Filmy i seriale</string>
+    <string name="browse_layout_desc">Siatka plakatów albo karuzela z tytułem, opisem i akcjami na tej samej stronie.</string>
+    <string name="browse_layout_grid">Siatka</string>
+    <string name="browse_layout_carousel">Karuzela</string>
+    <string name="browse_previous">Poprzedni</string>
+    <string name="browse_next">Następny</string>
     <string name="home_continue">Kontynuuj</string>
     <string name="home_no_programme">Brak informacji o programie</string>
     <string name="mini_player_fullscreen">OK: pełny ekran</string>

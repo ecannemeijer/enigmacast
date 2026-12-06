@@ -657,6 +657,12 @@
     <string name="fast_mode_auto">Auto</string>
     <string name="fast_mode_on">On</string>
     <string name="fast_mode_off">Off</string>
+    <string name="browse_layout">Films and series</string>
+    <string name="browse_layout_desc">Poster grid, or a carousel with the title, plot and actions on the same page.</string>
+    <string name="browse_layout_grid">Grid</string>
+    <string name="browse_layout_carousel">Carousel</string>
+    <string name="browse_previous">Previous</string>
+    <string name="browse_next">Next</string>
     <string name="home_continue">Continue</string>
     <string name="home_no_programme">No programme information</string>
     <string name="mini_player_fullscreen">OK: full screen</string>

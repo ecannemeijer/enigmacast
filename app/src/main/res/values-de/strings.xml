@@ -653,6 +653,12 @@
     <string name="fast_mode_auto">Automatisch</string>
     <string name="fast_mode_on">Ein</string>
     <string name="fast_mode_off">Aus</string>
+    <string name="browse_layout">Filme und Serien</string>
+    <string name="browse_layout_desc">Poster-Raster oder ein Karussell mit Titel, Handlung und Aktionen auf derselben Seite.</string>
+    <string name="browse_layout_grid">Raster</string>
+    <string name="browse_layout_carousel">Karussell</string>
+    <string name="browse_previous">Vorheriger</string>
+    <string name="browse_next">Nächster</string>
     <string name="home_continue">Weiterschauen</string>
     <string name="home_no_programme">Keine Sendungsinformationen</string>
     <string name="mini_player_fullscreen">OK: Vollbild</string>

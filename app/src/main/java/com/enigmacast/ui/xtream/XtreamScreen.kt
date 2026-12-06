@@ -334,7 +334,7 @@ fun XtreamScreen(
         }
     }
     LaunchedEffect(panelOpen, openRequest, column) {
-        if (model.detail != null) return@LaunchedEffect
+        if (model.detailPresented) return@LaunchedEffect
         if (!panelOpen) {
             // The OSD closing must not take the focus from the Next card (OK then paused instead).
             if (model.nextOffer() != null && !vodOsd.visible && nextFocus.requestWhenReady(4)) return@LaunchedEffect

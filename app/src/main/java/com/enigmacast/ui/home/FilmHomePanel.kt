@@ -487,13 +487,16 @@ internal fun PosterCard(
     onClick: () -> Unit,
     overlay: @Composable androidx.compose.foundation.layout.BoxScope.() -> Unit = {},
     lines: @Composable androidx.compose.foundation.layout.ColumnScope.() -> Unit = {},
+    focusBorder: Color = EnigmaColors.Cyan,
+    cardWidthDp: Float = CARD_WIDTH_DP.toFloat(),
+    showRating: Boolean = true,
 ) {
     val interaction = remember { MutableInteractionSource() }
     val focused by interaction.collectIsFocusedAsState()
     LaunchedEffect(focused) { if (focused) onFocus() }
     Column(
         modifier
-            .width(CARD_WIDTH_DP.dp)
+            .width(cardWidthDp.dp)
             .posterFocus(focused)
             .onKeyEvent { event ->
                 val confirm = event.key == Key.DirectionCenter || event.key == Key.Enter || event.key == Key.NumPadEnter
@@ -506,11 +509,11 @@ internal fun PosterCard(
         Box(
             Modifier
                 .fillMaxWidth()
-                .height((CARD_WIDTH_DP * 1.5f).dp)
+                .height((cardWidthDp * 1.5f).dp)
                 .posterFocusGlow(focused, PosterShape)
                 .clip(PosterShape)
                 .background(EnigmaColors.Card)
-                .border(if (focused) 2.dp else 1.dp, if (focused) EnigmaColors.Cyan else EnigmaColors.CardBorder, PosterShape),
+                .border(if (focused) 2.dp else 1.dp, if (focused) focusBorder else EnigmaColors.CardBorder, PosterShape),
         ) {
             val poster = film.movie.posterPath
             var failed by remember(poster) { mutableStateOf(false) }
@@ -520,7 +523,7 @@ internal fun PosterCard(
                 val fade = com.enigmacast.ui.animation.LocalMotionSpec.current.animate
                 val request = remember(poster, fade) {
                     // Decoded at card size (playlist covers are often full-size originals), faded in.
-                    val w = with(density) { CARD_WIDTH_DP.dp.roundToPx() }
+                    val w = with(density) { cardWidthDp.dp.roundToPx() }
                     coil3.request.ImageRequest.Builder(context)
                         .data(TmdbJson.image(poster, "w342"))
                         .size(w, (w * 1.5f).toInt())
@@ -558,9 +561,9 @@ internal fun PosterCard(
         // which focus brings into view, always include it: a rating that arrives with the artwork
         // after the card was focused and scrolled to no longer grows the card past the grid edge.
         val rating = film.movie.voteAverage
-        if (rating > 0.0) {
+        if (showRating && rating > 0.0) {
             RatingStars(rating, size = 10.sp)
-        } else {
+        } else if (showRating) {
             RatingStars(10.0, size = 10.sp, modifier = Modifier.alpha(0f).clearAndSetSemantics {})
         }
     }

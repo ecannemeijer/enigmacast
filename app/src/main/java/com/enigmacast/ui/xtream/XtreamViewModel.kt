@@ -352,6 +352,9 @@ class XtreamViewModel @Inject constructor(
     /** HDMI passthrough setting for the IPTV players (off: audio decoded to PCM). */
     @Volatile private var hdmiPassthrough = false
     @Volatile private var cinemaSettings = com.enigmacast.domain.cinema.CinemaSettings()
+    /** Settings › Appearance. The browse pages read this so a change repaints at once. */
+    var browseLayout by mutableStateOf(com.enigmacast.domain.model.BrowseLayout.GRID)
+        private set
     private var cinemaIntroDone = false
     private var cinemaRun: com.enigmacast.domain.cinema.CinemaRun? = null
     private var cinemaReady: (() -> Unit)? = null
@@ -383,6 +386,7 @@ class XtreamViewModel @Inject constructor(
         viewModelScope.launch { settingsRepository.settings.collect {
             hdmiPassthrough = it.playback.hdmiPassthrough
             cinemaSettings = it.cinema.sanitized()
+            browseLayout = it.browseLayout
         } }
         // A level changed on another device (sync pull) applies to the channel that plays, too.
         viewModelScope.launch {
@@ -902,6 +906,12 @@ class XtreamViewModel @Inject constructor(
     /** The info page of a film or series (OK on a card). */
     var detail by mutableStateOf<XtreamItem?>(null)
         private set
+    /**
+     * True when [detail] should cover the page (grid OK, Search, My items).
+     * A carousel preview loads the same detail without opening that window.
+     */
+    var detailPresented by mutableStateOf(false)
+        private set
     var detailFilm by mutableStateOf<com.enigmacast.domain.films.HomeFilm?>(null)
         private set
     var detailEpisodes by mutableStateOf<List<XtreamEpisode>>(emptyList())
@@ -917,7 +927,14 @@ class XtreamViewModel @Inject constructor(
     private var detailJob: Job? = null
     private var stillsJob: Job? = null
 
-    fun openDetail(item: XtreamItem) {
+    fun openDetail(item: XtreamItem, present: Boolean = true) {
+        if (!present && detailPresented) return
+        // A carousel preview of this title is already loading: OK only opens the window.
+        if (detail?.id == item.id && detail?.providerId == item.providerId) {
+            detailPresented = present
+            return
+        }
+        detailPresented = present
         val vod = com.enigmacast.data.xtream.IptvVod
         detailEpisodeHint = null
         detail = item
@@ -1003,6 +1020,7 @@ class XtreamViewModel @Inject constructor(
     }
 
     fun closeDetail() {
+        detailPresented = false
         detailEpisodeHint = null
         detailJob?.cancel()
         stillsJob?.cancel()
@@ -1011,6 +1029,11 @@ class XtreamViewModel @Inject constructor(
         detailEpisodes = emptyList()
         detailSeasonCovers = emptyMap()
         detailStills = emptyMap()
+    }
+
+    /** Carousel moved back to the grid: drop a preview that was never shown as a window. */
+    fun dismissPreview() {
+        if (!detailPresented) closeDetail()
     }
 
     /**

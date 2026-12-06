@@ -278,28 +278,7 @@ fun FilmInfoDialog(
                         vod?.below?.let { it() }
                     }
                 }
-                val similarModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel<SimilarViewModel>()
-                LaunchedEffect(movie.id, movie.isSeries) { similarModel.prepare(movie.isSeries, movie.id) }
-                val similarFocus = remember { FocusRequester() }
-                val castFocus = remember { FocusRequester() }
-                val similarTitles = similarModel.titles
-                val hasCast = movie.cast.isNotEmpty() || movie.directors.isNotEmpty()
-                if (similarTitles.isNotEmpty()) {
-                    val nav = com.enigmacast.ui.person.LocalTitleNavigation.current
-                    SimilarRow(
-                        similarTitles,
-                        similarFocus,
-                        down = if (hasCast) castFocus else FocusRequester.Cancel,
-                    ) { title ->
-                        if (onOpenSimilar != null) onOpenSimilar(title) else {
-                            similarModel.openOnTorrent(title)
-                            nav?.onTorrent?.invoke()
-                        }
-                    }
-                }
-                if (hasCast) {
-                    CastRow(movie.cast, movie.directors, firstFocus = castFocus)
-                }
+                FilmBrowseExtras(film, onOpenSimilar)
             }
             if (showPlot) {
                 PlotDialog(film.displayTitle, plot, onClose = { showPlot = false })
@@ -352,7 +331,7 @@ data class VodDetail(
  * under them as icons, so a long title never wraps the row. Back still closes the page.
  */
 @Composable
-private fun VodActions(
+internal fun VodActions(
     vod: VodDetail,
     plot: String,
     isSeries: Boolean,
@@ -360,6 +339,8 @@ private fun VodActions(
     watchFocus: FocusRequester,
     onPlot: () -> Unit,
     onFocused: () -> Unit,
+    /** Where Down leaves the icon row (or Play, when that row is absent). */
+    belowFocus: FocusRequester? = null,
 ) {
     val below = remember { FocusRequester() }
     val playShown = (vod.resumeLabel != null && vod.onResume != null) || vod.onPlay != null
@@ -379,13 +360,14 @@ private fun VodActions(
         vod.onFavorite != null -> "library"
         else -> null
     }
-    val down = if (lead != null) below else null
+    val down = if (lead != null) below else belowFocus
     fun slot(id: String): Modifier = Modifier
         .then(if (id == lead) Modifier.focusRequester(below) else Modifier)
         .then(if (!playShown && id == lead) Modifier.focusRequester(watchFocus) else Modifier)
         .focusProperties {
             if (id == lead) left = FocusRequester.Cancel
             if (id == tail) right = FocusRequester.Cancel
+            if (belowFocus != null) this.down = belowFocus
         }
     Column(Modifier.fillMaxWidth().padding(top = 4.dp).onFocusChanged { if (it.hasFocus) onFocused() }) {
         Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -559,12 +541,59 @@ internal fun PlotDialog(title: String, plot: String, onClose: () -> Unit) {
     }
 }
 
+/**
+ * Similar titles, then the cast. [firstFocus] lands on whichever row is actually there.
+ * [up] is where Up from that first card goes (the poster row on the carousel).
+ */
+@Composable
+internal fun FilmBrowseExtras(
+    film: HomeFilm,
+    onOpenSimilar: ((com.enigmacast.domain.torrent.TmdbTitle) -> Unit)? = null,
+    firstFocus: FocusRequester? = null,
+    up: FocusRequester? = null,
+    onReady: (Boolean) -> Unit = {},
+) {
+    val movie = film.movie
+    val similarModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel<SimilarViewModel>()
+    LaunchedEffect(movie.id, movie.isSeries) { similarModel.prepare(movie.isSeries, movie.id) }
+    val similarTitles = similarModel.titles
+    val hasCast = movie.cast.isNotEmpty() || movie.directors.isNotEmpty()
+    val ready = similarTitles.isNotEmpty() || hasCast
+    LaunchedEffect(ready) { onReady(ready) }
+    if (!ready) return
+    val lead = firstFocus ?: remember { FocusRequester() }
+    val castFocus = remember { FocusRequester() }
+    if (similarTitles.isNotEmpty()) {
+        val nav = com.enigmacast.ui.person.LocalTitleNavigation.current
+        SimilarRow(
+            similarTitles,
+            lead,
+            down = if (hasCast) castFocus else FocusRequester.Cancel,
+            up = up,
+        ) { title ->
+            if (onOpenSimilar != null) onOpenSimilar(title) else {
+                similarModel.openOnTorrent(title)
+                nav?.onTorrent?.invoke()
+            }
+        }
+    }
+    if (hasCast) {
+        CastRow(
+            movie.cast,
+            movie.directors,
+            firstFocus = if (similarTitles.isEmpty()) lead else castFocus,
+            up = if (similarTitles.isEmpty()) up else null,
+        )
+    }
+}
+
 /** Similar titles above the cast. Down from the last poster continues to the cast. */
 @Composable
 private fun SimilarRow(
     titles: List<com.enigmacast.domain.torrent.TmdbTitle>,
     firstFocus: FocusRequester,
     down: FocusRequester,
+    up: FocusRequester? = null,
     onOpen: (com.enigmacast.domain.torrent.TmdbTitle) -> Unit,
 ) {
     val focus = remember(titles) { List(titles.size) { FocusRequester() } }
@@ -577,6 +606,7 @@ private fun SimilarRow(
                     Modifier.focusRequester(if (index == 0) firstFocus else focus[index]).focusProperties {
                         if (index == 0) left = FocusRequester.Cancel
                         if (index == titles.lastIndex) right = FocusRequester.Cancel
+                        if (index == 0 && up != null) this.up = up
                         this.down = down
                     },
                 ) { onOpen(title) }
@@ -636,6 +666,7 @@ private fun CastRow(
     directors: List<String> = emptyList(),
     firstFocus: FocusRequester? = null,
     down: FocusRequester = FocusRequester.Cancel,
+    up: FocusRequester? = null,
 ) {
     // The directors lead the row as cards of their own: OK opens their page (what they directed).
     val directorLabel = stringResource(R.string.home_director)
@@ -655,6 +686,7 @@ private fun CastRow(
                     Modifier.focusRequester(focus[index]).focusProperties {
                         if (index == 0) left = FocusRequester.Cancel
                         if (index == cast.lastIndex) right = FocusRequester.Cancel
+                        if (index == 0 && up != null) this.up = up
                         this.down = down
                     },
                 ) { actorIndex = index }

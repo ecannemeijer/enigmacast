@@ -1,6 +1,15 @@
 package com.enigmacast.ui.torrent
 
+import com.enigmacast.domain.model.BrowseLayout
 import com.enigmacast.ui.components.EpisodeProgressOverlay
+import com.enigmacast.ui.home.CarouselHeadline
+import com.enigmacast.ui.home.FilmBrowseExtras
+import com.enigmacast.ui.home.PlotDialog
+import com.enigmacast.ui.home.PosterCard
+import com.enigmacast.ui.home.TitleCarousel
+import com.enigmacast.ui.home.VodActions
+import com.enigmacast.ui.home.VodDetail
+import com.enigmacast.ui.home.filmInfoPlot
 import com.enigmacast.ui.theme.skinCanvas
 import com.enigmacast.ui.theme.skinPane
 import com.enigmacast.ui.theme.focusRequesterIf
@@ -24,6 +33,7 @@ import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.itemsIndexed
@@ -38,6 +48,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.ExperimentalComposeUiApi
@@ -98,6 +109,7 @@ import com.enigmacast.ui.theme.TvTextField
 import com.enigmacast.ui.theme.requestWhenReady
 import com.enigmacast.ui.theme.skinShape
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 /**
  * Torrent: TMDB popular / search as a poster grid (Movies / Series tabs), streams from the
@@ -130,7 +142,7 @@ fun TorrentScreen(
             else -> TorrentBrowser(model, onBack, null)
         }
         // The info page stays under the streams dialog; it closes when playback starts.
-        model.info?.let { i -> if (model.playing == null && model.overlay !is TorrentOverlay.Loading) TorrentInfoPage(i, model) }
+        model.info?.let { i -> if (model.infoPresented && model.playing == null && model.overlay !is TorrentOverlay.Loading) TorrentInfoPage(i, model) }
         when (val o = model.overlay) {
             is TorrentOverlay.Streams -> StreamsDialog(o, model)
             is TorrentOverlay.ResumeSource -> TvChoiceDialog(
@@ -249,6 +261,7 @@ private fun TorrentBrowser(model: TorrentViewModel, onBack: () -> Unit, dash: To
     val restoreFocus = remember { FocusRequester() }
     // Back from the info page or the player: focus on the card that was opened, else the tabs.
     LaunchedEffect(Unit) {
+        if (model.browseLayout == com.enigmacast.domain.model.BrowseLayout.CAROUSEL) return@LaunchedEffect
         val index = model.focusKey?.let { k -> model.items.indexOfFirst { it.key == k } } ?: -1
         when {
             index >= 0 && (dash == null || dash.enter == 0) -> { grid.scrollToItem(index); restoreFocus.requestWhenReady() }
@@ -257,12 +270,12 @@ private fun TorrentBrowser(model: TorrentViewModel, onBack: () -> Unit, dash: To
     }
     // OK on the menu item: into the page (the opened card when there is one, else the tabs).
     if (dash != null) LaunchedEffect(dash.enter) {
-        if (dash.enter == 0) return@LaunchedEffect
+        if (dash.enter == 0 || model.browseLayout == com.enigmacast.domain.model.BrowseLayout.CAROUSEL) return@LaunchedEffect
         val index = model.focusKey?.let { k -> model.items.indexOfFirst { it.key == k } } ?: -1
         if (index >= 0) { grid.scrollToItem(index); restoreFocus.requestWhenReady() } else moviesFocus.requestWhenReady()
     }
     LaunchedEffect(model.restoreToken) {
-        if (model.restoreToken == 0) return@LaunchedEffect
+        if (model.restoreToken == 0 || model.browseLayout == com.enigmacast.domain.model.BrowseLayout.CAROUSEL) return@LaunchedEffect
         val index = model.focusKey?.let { k -> model.items.indexOfFirst { it.key == k } } ?: -1
         if (index >= 0) { grid.scrollToItem(index); restoreFocus.requestWhenReady() }
         // Opened from Library or Home (not a card of this list): the tabs.
@@ -377,7 +390,9 @@ private fun TorrentBrowser(model: TorrentViewModel, onBack: () -> Unit, dash: To
         // cards of one height (PosterCard's fixed line slots), and a bring-into-view that only scrolls when a poster is
         // off screen. TV's default pulls the focused poster to the middle, so every move
         // shifted the grid and then settled back (the bounce).
-        androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+        if (model.browseLayout == com.enigmacast.domain.model.BrowseLayout.CAROUSEL) {
+            TorrentCarousel(model, leftOut, dash?.enter ?: 0, Modifier.weight(1f).fillMaxWidth())
+        } else androidx.compose.foundation.layout.BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
             val columns = com.enigmacast.ui.xtream.VodPanelNav.columns(maxWidth.value, TorrentCards.CARD_WIDTH_DP, GRID_GAP_DP)
             val items = model.items
             val lastRowStart = (items.size - 1).coerceAtLeast(0) / columns * columns
@@ -542,6 +557,164 @@ private fun DialogFrame(onDismiss: () -> Unit, content: @Composable androidx.com
 }
 
 /**
+ * Carousel browse for Torrents. A film keeps its actions here and OK moves to Play.
+ * A series shows the plot only: OK opens [TorrentInfoPage]. Library, Home and similar titles do too.
+ */
+@Composable
+private fun TorrentCarousel(
+    model: TorrentViewModel,
+    leftOut: FocusRequester,
+    enter: Int,
+    modifier: Modifier = Modifier,
+) {
+    val history by model.history.collectAsStateWithLifecycle()
+    val items = model.items
+    val scope = rememberCoroutineScope()
+    val row = rememberLazyListState()
+    val playFocus = remember { FocusRequester() }
+    val extrasFocus = remember { FocusRequester() }
+    val posterFocus = remember(model.kind, model.genre, model.sort, model.query) { HashMap<String, FocusRequester>() }
+    fun posterReq(key: String) = posterFocus.getOrPut(key) { FocusRequester() }
+    var index by remember(model.kind, model.listToken) { mutableIntStateOf(0) }
+    var extrasReady by remember { mutableStateOf(false) }
+    var showPlot by remember { mutableStateOf(false) }
+    val shownIndex = if (items.isEmpty()) -1 else index.coerceIn(0, items.lastIndex)
+    val selected = items.getOrNull(shownIndex)
+    DisposableEffect(Unit) { onDispose { model.dismissPreview() } }
+    LaunchedEffect(enter, model.listToken, items.isNotEmpty()) {
+        if (items.isEmpty()) return@LaunchedEffect
+        val saved = model.focusKey?.let { key -> items.indexOfFirst { it.key == key } } ?: -1
+        val target = if (saved >= 0 && model.listToken == 0) saved else shownIndex.coerceAtLeast(0)
+        val at = target.coerceIn(0, items.lastIndex)
+        index = at
+        row.scrollToItem(at)
+        posterReq(items[at].key).requestWhenReady(24)
+    }
+    LaunchedEffect(model.restoreToken, items.size) {
+        if (model.restoreToken == 0 || items.isEmpty()) return@LaunchedEffect
+        val saved = model.focusKey?.let { key -> items.indexOfFirst { it.key == key } } ?: -1
+        if (saved < 0) return@LaunchedEffect
+        index = saved
+        row.scrollToItem(saved)
+        posterReq(items[saved].key).requestWhenReady(24)
+    }
+    LaunchedEffect(selected?.key, model.infoPresented) {
+        if (model.infoPresented) return@LaunchedEffect
+        val title = selected ?: return@LaunchedEffect
+        delay(280)
+        if (model.infoPresented) return@LaunchedEffect
+        model.openTitle(title, present = false)
+    }
+    if (selected == null) {
+        if (model.loading) EnigmaLoadingIndicator(Modifier.padding(8.dp))
+    } else {
+    val preview = model.info?.takeIf { it.title.key == selected.key }
+    val cardFilm = remember(selected) { TorrentCards.film(selected) }
+    val film = preview?.film ?: cardFilm
+    val isSeries = selected.kind == TorrentKind.TV
+    val currentPoster = posterReq(selected.key)
+    val plot = filmInfoPlot(isSeries, film.movie.overview, film.event.description)
+    val kind = stringResource(if (isSeries) R.string.torrent_series else R.string.torrent_movies)
+    val watch = remember(selected, history) { model.filmWatch(selected, history) }
+    val rowTitle = when {
+        model.query.isNotBlank() -> model.query.trim()
+        model.nowInCinema && model.kind == TorrentKind.MOVIE -> stringResource(R.string.torrent_now_cinema)
+        model.genre != null -> model.genre?.name.orEmpty()
+        else -> stringResource(sortLabel(model.sort))
+    }
+    fun step(delta: Int) {
+        val next = (index + delta).coerceIn(0, items.lastIndex)
+        if (next == index) return
+        index = next
+        model.onFocusedIndex(next)
+        scope.launch {
+            row.scrollToItem(next)
+            posterReq(items[next].key).requestWhenReady()
+        }
+    }
+    TitleCarousel(
+        film = film,
+        rowTitle = rowTitle,
+        listState = row,
+        onPrevious = if (shownIndex > 0) ({ step(-1) }) else null,
+        onNext = if (shownIndex < items.lastIndex) ({ step(1) }) else null,
+        playFocus = playFocus,
+        posterFocus = currentPoster,
+        arrowUp = if (isSeries) FocusRequester.Default else playFocus,
+        modifier = modifier,
+        hero = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CarouselHeadline(film, kind, plot)
+                if (preview?.loading == true) EnigmaLoadingIndicator()
+                if (watch != null && !isSeries) com.enigmacast.ui.components.VodWatchLine(watch)
+            }
+        },
+        actions = {
+            if (!isSeries) VodActions(
+                    vod = VodDetail(
+                        onPlay = {
+                            if (model.info?.title?.key != selected.key) model.openTitle(selected, present = false)
+                            model.playInfo()
+                        },
+                        favorite = remember(selected.key, model.favoriteVersion) { model.isFavorite(selected) },
+                        onFavorite = { model.toggleFavorite(selected) },
+                        watch = watch,
+                        onChooseStream = if (model.autoSelectEnabled && !isSeries) model::chooseStreamManually else null,
+                        chooseStreamLabel = stringResource(R.string.smart_choose_stream),
+                    ),
+                    plot = plot,
+                    isSeries = isSeries,
+                    rawId = selected.id,
+                    watchFocus = playFocus,
+                    onPlot = { showPlot = true },
+                    onFocused = {},
+                    belowFocus = currentPoster,
+                )
+        },
+        extras = {
+            FilmBrowseExtras(
+                film = film,
+                onOpenSimilar = model::openSimilar,
+                firstFocus = extrasFocus,
+                up = currentPoster,
+                onReady = { extrasReady = it },
+            )
+        },
+    ) {
+        itemsIndexed(items, key = { _, title -> title.key }) { i, title ->
+            PosterCard(
+                film = remember(title) { TorrentCards.film(title) },
+                modifier = Modifier
+                    .focusRequester(posterReq(title.key))
+                    .focusProperties {
+                        if (i == 0) left = leftOut
+                        if (i == items.lastIndex) right = FocusRequester.Cancel
+                        if (title.kind != TorrentKind.TV) up = playFocus
+                        down = if (extrasReady) extrasFocus else FocusRequester.Cancel
+                    },
+                onFocus = {
+                    index = i
+                    model.onFocusedIndex(i)
+                },
+                onClick = {
+                    if (title.kind == TorrentKind.TV) model.openTitle(title)
+                    else scope.launch { playFocus.requestWhenReady() }
+                },
+                focusBorder = EnigmaColors.Accent,
+                cardWidthDp = com.enigmacast.ui.home.CarouselPosterWidthDp,
+                showRating = false,
+                overlay = {
+                    val seen = remember(title, history) { model.filmWatch(title, history) }
+                    EpisodeProgressOverlay(seen)
+                },
+            )
+        }
+    }
+    if (showPlot) PlotDialog(film.displayTitle, plot, onClose = { showPlot = false })
+    }
+}
+
+/**
  * The info page of a card: the app's film/series page (backdrop, poster, rating, runtime,
  * genres, overview, cast). Focus starts on Play; only Play (or an episode) asks the scraper
  * for streams. Series show their seasons and episodes below, as on the IPTV series page.
@@ -582,7 +755,14 @@ private fun TorrentInfoPage(i: TorrentInfo, model: TorrentViewModel) {
 
 /** Seasons as chips, then the season's episodes as a row; OK on an episode searches its streams. */
 @Composable
-private fun TorrentEpisodes(i: TorrentInfo, model: TorrentViewModel) {
+private fun TorrentEpisodes(
+    i: TorrentInfo,
+    model: TorrentViewModel,
+    seasonFocus: FocusRequester? = null,
+    episodeFocus: FocusRequester? = null,
+    upFocus: FocusRequester? = null,
+    downFocus: FocusRequester? = null,
+) {
     if (i.seasons.isEmpty()) {
         if (i.loading) EnigmaLoadingIndicator() else Text(stringResource(R.string.iptv_no_episodes), color = EnigmaColors.Muted, fontSize = 13.sp)
         return
@@ -593,10 +773,14 @@ private fun TorrentEpisodes(i: TorrentInfo, model: TorrentViewModel) {
                 CompactListRow(
                     onClick = { model.chooseSeason(s.number) },
                     selected = s.number == i.season,
-                    modifier = Modifier.focusProperties {
-                        if (index == 0) left = FocusRequester.Cancel
-                        if (index == i.seasons.lastIndex) right = FocusRequester.Cancel
-                    },
+                    modifier = Modifier
+                        .then(if (index == 0 && seasonFocus != null) Modifier.focusRequester(seasonFocus) else Modifier)
+                        .focusProperties {
+                            if (index == 0) left = FocusRequester.Cancel
+                            if (index == i.seasons.lastIndex) right = FocusRequester.Cancel
+                            if (index == 0 && upFocus != null) up = upFocus
+                            if (index == 0 && episodeFocus != null) down = episodeFocus
+                        },
                 ) { Text(stringResource(R.string.iptv_season, s.number), fontSize = 13.sp) }
             }
         }
@@ -609,10 +793,14 @@ private fun TorrentEpisodes(i: TorrentInfo, model: TorrentViewModel) {
                     TorrentEpisodeCard(
                         e,
                         model.historyOf(i.title.id, i.season, e.number, history),
-                        Modifier.focusProperties {
-                            if (index == 0) left = FocusRequester.Cancel
-                            if (index == i.episodes.lastIndex) right = FocusRequester.Cancel
-                        },
+                        Modifier
+                            .then(if (index == 0 && episodeFocus != null) Modifier.focusRequester(episodeFocus) else Modifier)
+                            .focusProperties {
+                                if (index == 0) left = FocusRequester.Cancel
+                                if (index == i.episodes.lastIndex) right = FocusRequester.Cancel
+                                if (index == 0 && seasonFocus != null) up = seasonFocus
+                                if (downFocus != null) down = downFocus
+                            },
                     ) { model.chooseEpisode(e) }
                 }
             }

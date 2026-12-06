@@ -271,6 +271,13 @@ enum class StartupLive { OFF, SATELLITE, IPTV }
 @Serializable
 enum class TvFallback { OFF, SAT_TO_IPTV, IPTV_TO_SAT, BOTH }
 
+/**
+ * Settings › Appearance: poster grid, or a carousel whose hero is the open title.
+ * Missing in older settings, so the grid stays.
+ */
+@Serializable
+enum class BrowseLayout { GRID, CAROUSEL }
+
 /** The last live IPTV channel of one playlist (source = the account key). */
 @Serializable
 data class LastIptvChannel(
@@ -384,6 +391,8 @@ data class AppSettings(
     val torrentSelection: com.enigmacast.domain.torrent.smart.TorrentSelectionSettings = com.enigmacast.domain.torrent.smart.TorrentSelectionSettings(),
     /** Settings › Cinema Mode. Missing in older settings, so it stays off. */
     val cinema: CinemaSettings = CinemaSettings(),
+    /** Settings › Appearance. Missing in older settings, so IPTV and Torrents keep the poster grid. */
+    val browseLayout: BrowseLayout = BrowseLayout.GRID,
 ) {
     fun activeReceiver(): ReceiverConfig? {
         return receivers.firstOrNull { it.id == activeReceiverId } ?: receivers.firstOrNull()

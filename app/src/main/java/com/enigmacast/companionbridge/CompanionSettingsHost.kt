@@ -5,6 +5,7 @@ import com.enigmacast.R
 import com.enigmacast.data.security.SettingsLock
 import com.enigmacast.data.settings.SettingsRepository
 import com.enigmacast.domain.model.AppSettings
+import com.enigmacast.domain.model.BrowseLayout
 import com.enigmacast.domain.model.MotionQuality
 import com.enigmacast.domain.model.OsdSkinId
 import com.enigmacast.domain.model.RecordingTarget
@@ -126,6 +127,14 @@ class CompanionSettingsHost @Inject constructor(
                 ),
             ),
             bool("navigationSounds", R.string.navigation_sounds, R.string.navigation_sounds_desc, display, settings.navigationSounds),
+            choice(
+                "browseLayout", R.string.browse_layout, R.string.browse_layout_desc, display,
+                settings.browseLayout.name,
+                listOf(
+                    Option(BrowseLayout.GRID.name, context.getString(R.string.browse_layout_grid)),
+                    Option(BrowseLayout.CAROUSEL.name, context.getString(R.string.browse_layout_carousel)),
+                ),
+            ),
             number(
                 "osd.transparency", R.string.osd_transparency, R.string.osd_transparency_desc, display,
                 settings.osd.transparencyPercent, 0.0, 100.0, 1.0,
@@ -317,6 +326,12 @@ class CompanionSettingsHost @Inject constructor(
                 )
             },
             "navigationSounds" to { s, v -> s.copy(navigationSounds = v.bool(s.navigationSounds)) },
+            "browseLayout" to { s, v ->
+                s.copy(
+                    browseLayout = runCatching { BrowseLayout.valueOf(v.string(s.browseLayout.name)) }
+                        .getOrDefault(s.browseLayout),
+                )
+            },
             "osd.transparency" to { s, v ->
                 s.copy(osd = s.osd.copy(transparencyPercent = v.int(s.osd.transparencyPercent).coerceIn(0, 100)))
             },

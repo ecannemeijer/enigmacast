@@ -37,12 +37,14 @@ import androidx.compose.foundation.lazy.grid.rememberLazyGridState
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
@@ -77,20 +79,30 @@ import com.enigmacast.domain.xtream.EpisodeArtwork
 import com.enigmacast.domain.xtream.XtreamItem
 import com.enigmacast.domain.xtream.XtreamSection
 import com.enigmacast.ui.components.EnigmaLoadingIndicator
+import com.enigmacast.domain.model.BrowseLayout
 import com.enigmacast.ui.home.Backdrop
+import com.enigmacast.ui.home.CarouselHeadline
+import com.enigmacast.ui.home.FilmBrowseExtras
 import com.enigmacast.ui.home.FilmInfoDialog
+import com.enigmacast.ui.home.PlotDialog
+import com.enigmacast.ui.home.CarouselPosterWidthDp
+import com.enigmacast.ui.home.TitleCarousel
+import com.enigmacast.ui.home.VodActions
 import com.enigmacast.ui.animation.PosterFocus
 import com.enigmacast.ui.animation.posterFocus
 import com.enigmacast.ui.animation.posterFocusGlow
 import com.enigmacast.ui.home.PosterCard
 import com.enigmacast.ui.home.VodDetail
 import com.enigmacast.ui.home.VodFocusedEpisode
+import com.enigmacast.ui.home.filmInfoPlot
 import com.enigmacast.ui.components.EnigmaGlassButton
 import com.enigmacast.ui.theme.CompactListRow
 import com.enigmacast.ui.theme.EnigmaColors
 import com.enigmacast.ui.theme.EnigmaType
 import com.enigmacast.ui.theme.requestWhenReady
 import com.enigmacast.ui.theme.skinShape
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.flow.distinctUntilChanged
 
 private val CATEGORIES_WIDTH = 240.dp
@@ -123,8 +135,9 @@ internal fun XtreamVodPage(
     var focusedIndex by remember(model.category) { mutableStateOf<Int?>(null) }
     // The first chunk of a category, then the rest appended; each card cleans up its title when drawn.
     val cards = model.cards
+    val carousel = model.browseLayout == BrowseLayout.CAROUSEL
     Box(Modifier.fillMaxSize().skinCanvas()) {
-        Box(Modifier.padding(start = 260.dp)) { Backdrop(focused) }
+        if (!carousel) Box(Modifier.padding(start = 260.dp)) { Backdrop(focused) }
         // After a category is chosen the column slides away. It stays laid out at zero width so Left
         // from the first poster can focus it and it slides back open.
         val categoriesWidth by androidx.compose.animation.core.animateDpAsState(
@@ -133,7 +146,13 @@ internal fun XtreamVodPage(
             label = "vodCategories",
         )
         androidx.compose.foundation.layout.BoxWithConstraints(
-            Modifier.fillMaxSize().padding(horizontal = EnigmaColors.SafeHorizontal / 2, vertical = EnigmaColors.SafeVertical),
+            Modifier.fillMaxSize().padding(
+                start = EnigmaColors.SafeHorizontal / 2,
+                end = EnigmaColors.SafeHorizontal / 2,
+                top = EnigmaColors.SafeVertical,
+                // Carousel posters sit on the bottom edge; the safe margin left a dark band under them.
+                bottom = if (carousel) 0.dp else EnigmaColors.SafeVertical,
+            ),
         ) {
         val gridWidth = maxWidth - if (VodPanelNav.categoriesShown(gridActive)) CATEGORIES_WIDTH + 16.dp else 0.dp
         val columns = VodPanelNav.columns(gridWidth.value, CARD_DP, GAP_DP)
@@ -186,6 +205,17 @@ internal fun XtreamVodPage(
             if (categoriesWidth > 0.dp) Spacer(Modifier.width(16.dp * (categoriesWidth / CATEGORIES_WIDTH).coerceIn(0f, 1f)))
             // The poster grid.
             Column(Modifier.weight(1f).fillMaxHeight().trapVertical()) {
+                if (carousel) {
+                    VodCarousel(
+                        model = model,
+                        gridActive = gridActive,
+                        categoryFocus = categoryFocus,
+                        gridFocus = gridFocus,
+                        onGridFocused = onGridFocused,
+                        onPlayed = onPlayed,
+                        onFocusedIndex = { focusedIndex = it },
+                    )
+                } else {
                 VodHeader(model.category?.name.orEmpty(), model.loading, VodPanelNav.position(focusedIndex.takeIf { gridActive }, cards.size))
                 if (model.error) Text(stringResource(R.string.xtream_load_error), color = EnigmaColors.Danger, fontSize = 13.sp)
                 if (!model.loading && model.category != null && cards.isEmpty()) {
@@ -278,9 +308,176 @@ internal fun XtreamVodPage(
                     }
                 }
                 }
+                }
             }
         }
         }
+    }
+}
+
+/**
+ * Carousel browse. A film keeps its plot and actions here, and OK moves to Play.
+ * A series shows the plot only: OK opens [IptvInfoDialog]. Search and My items do too.
+ */
+@Composable
+private fun VodCarousel(
+    model: XtreamViewModel,
+    gridActive: Boolean,
+    categoryFocus: FocusRequester,
+    gridFocus: FocusRequester,
+    onGridFocused: () -> Unit,
+    onPlayed: () -> Unit,
+    onFocusedIndex: (Int) -> Unit,
+) {
+    val art by model.artwork.collectAsStateWithLifecycle()
+    val history by model.history.collectAsStateWithLifecycle()
+    val cards = model.cards
+    val scope = rememberCoroutineScope()
+    val row = rememberLazyListState()
+    val playFocus = remember { FocusRequester() }
+    val extrasFocus = remember { FocusRequester() }
+    val posterFocus = remember(model.category) { HashMap<String, FocusRequester>() }
+    fun posterReq(key: String) = posterFocus.getOrPut(key) { FocusRequester() }
+    var index by remember(model.category) { mutableIntStateOf(model.gridAnchor.coerceAtLeast(0)) }
+    var pin by remember(model.category) { mutableIntStateOf(-1) }
+    var extrasReady by remember { mutableStateOf(false) }
+    var showPlot by remember { mutableStateOf(false) }
+    val shownIndex = if (cards.isEmpty()) -1 else index.coerceIn(0, cards.lastIndex)
+    val card = cards.getOrNull(shownIndex)
+    DisposableEffect(Unit) { onDispose { model.dismissPreview() } }
+    LaunchedEffect(gridActive, model.category?.id, model.category?.providerId, cards.isNotEmpty()) {
+        if (!gridActive || cards.isEmpty()) return@LaunchedEffect
+        val target = model.gridAnchor.coerceIn(0, cards.lastIndex)
+        index = target
+        pin = target
+        row.scrollToItem(target)
+        gridFocus.requestWhenReady(24)
+    }
+    LaunchedEffect(card?.item?.id, card?.item?.providerId, model.detailPresented) {
+        if (model.detailPresented) return@LaunchedEffect
+        val item = card?.item ?: return@LaunchedEffect
+        delay(280)
+        if (model.detailPresented) return@LaunchedEffect
+        model.openDetail(item, present = false)
+    }
+    LaunchedEffect(row, cards) {
+        snapshotFlow { row.layoutInfo.visibleItemsInfo.map { it.index } }
+            .distinctUntilChanged()
+            .collect { visible -> model.requestArtwork(visible.mapNotNull { cards.getOrNull(it)?.item }) }
+    }
+    if (card == null) {
+        Column(Modifier.padding(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (model.loading || model.category == null) EnigmaLoadingIndicator()
+            if (model.error) Text(stringResource(R.string.xtream_load_error), color = EnigmaColors.Danger, fontSize = 13.sp)
+            if (!model.loading && model.category != null) Text(stringResource(R.string.iptv_vod_empty), color = EnigmaColors.Muted, fontSize = 14.sp)
+        }
+    } else {
+    val item = card.item
+    val movieArt = art[IptvVod.key(item)]
+    val cardFilm = remember(card.base, movieArt) { if (movieArt == null) card.base else IptvVod.film(item, movieArt) }
+    val loaded = model.detail?.id == item.id && model.detail?.providerId == item.providerId
+    val film = if (loaded) model.detailFilm ?: cardFilm else cardFilm
+    val isSeries = item.section == XtreamSection.SERIES
+    val currentPoster = posterReq(card.key)
+    val plot = filmInfoPlot(isSeries, film.movie.overview, film.event.description)
+    val kind = stringResource(if (isSeries) R.string.xtream_series else R.string.xtream_movies)
+    val watch = remember(item, model.resumeVersion, history) {
+        if (isSeries) null else model.filmWatch(item, history)
+    }
+    fun step(delta: Int) {
+        val next = (index + delta).coerceIn(0, cards.lastIndex)
+        if (next == index) return
+        index = next
+        onFocusedIndex(next)
+        model.rememberGridAnchor(next)
+        scope.launch {
+            row.scrollToItem(next)
+            posterReq(cards[next].key).requestWhenReady()
+        }
+    }
+    TitleCarousel(
+        film = film,
+        rowTitle = model.category?.name?.ifBlank { kind } ?: kind,
+        listState = row,
+        onPrevious = if (shownIndex > 0) ({ step(-1) }) else null,
+        onNext = if (shownIndex < cards.lastIndex) ({ step(1) }) else null,
+        playFocus = playFocus,
+        posterFocus = currentPoster,
+        arrowUp = if (isSeries) FocusRequester.Default else playFocus,
+        onRowFocused = onGridFocused,
+        hero = {
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                CarouselHeadline(film, kind, plot)
+                if (loaded && model.detailLoading) EnigmaLoadingIndicator()
+                if (watch != null) com.enigmacast.ui.components.VodWatchLine(watch)
+            }
+        },
+        actions = {
+            if (!isSeries) VodActions(
+                    vod = VodDetail(
+                        onPlay = if (isSeries) ({ model.playSeries(item, onPlayed) }) else ({ model.closeDetail(); model.requestFilm(item, onPlayed) }),
+                        below = null,
+                        favorite = remember(item, model.favoriteVersion) { model.isFavorite(item) },
+                        onFavorite = { model.toggleFavorite(item) },
+                        watch = watch,
+                        onDownload = if (isSeries) null else ({ model.enqueueDownload(item) }),
+                        downloadLabel = if (isSeries) null else remember(item, model.downloadVersion) { model.downloadLabel(item) },
+                    ),
+                    plot = plot,
+                    isSeries = isSeries,
+                    rawId = film.movie.id,
+                    watchFocus = playFocus,
+                    onPlot = { showPlot = true },
+                    onFocused = {},
+                    belowFocus = currentPoster,
+                )
+        },
+        extras = {
+            FilmBrowseExtras(
+                film = film,
+                firstFocus = extrasFocus,
+                up = currentPoster,
+                onReady = { extrasReady = it },
+            )
+        },
+    ) {
+        itemsIndexed(cards, key = { _, c -> c.key }) { i, c ->
+            val posterItem = c.item
+            val posterMovie = art[IptvVod.key(posterItem)]
+            val posterFilm = remember(c.base, posterMovie) { if (posterMovie == null) c.base else IptvVod.film(posterItem, posterMovie) }
+            PosterCard(
+                film = posterFilm,
+                modifier = Modifier
+                    .focusRequester(posterReq(c.key))
+                    .then(if (i == pin) Modifier.focusRequester(gridFocus) else Modifier)
+                    .focusProperties {
+                        if (i == 0) left = categoryFocus
+                        if (i == cards.lastIndex) right = FocusRequester.Cancel
+                        if (!isSeries) up = playFocus
+                        down = if (extrasReady) extrasFocus else FocusRequester.Cancel
+                    },
+                onFocus = {
+                    index = i
+                    onFocusedIndex(i)
+                    model.rememberGridAnchor(i)
+                },
+                onClick = {
+                    if (posterItem.section == XtreamSection.SERIES) model.openDetail(posterItem)
+                    else scope.launch { playFocus.requestWhenReady() }
+                },
+                focusBorder = EnigmaColors.Accent,
+                cardWidthDp = CarouselPosterWidthDp,
+                showRating = false,
+                overlay = {
+                    val seen = remember(posterItem, model.resumeVersion, history) {
+                        if (posterItem.section == XtreamSection.MOVIES) model.filmWatch(posterItem, history) else null
+                    }
+                    if (seen != null) EpisodeProgressOverlay(seen)
+                },
+            )
+        }
+    }
+    if (showPlot) PlotDialog(film.displayTitle, plot, onClose = { showPlot = false })
     }
 }
 
@@ -308,7 +505,7 @@ internal fun IptvLibraryPage(
         model.requestSection(section)
         model.prepareLibrary()
         stayOnCategories = false
-        if (model.detail != null) return@LaunchedEffect
+        if (model.detailPresented) return@LaunchedEffect
         if (model.vodFromDashboard && model.cards.isNotEmpty()) {
             gridActive = true
             gridFocus.requestWhenReady(24)
@@ -318,7 +515,7 @@ internal fun IptvLibraryPage(
     LaunchedEffect(sectionEnter) {
         if (sectionEnter == 0) return@LaunchedEffect
         stayOnCategories = false
-        if (model.detail != null) return@LaunchedEffect
+        if (model.detailPresented) return@LaunchedEffect
         if (model.cards.isNotEmpty() && model.section == section) {
             gridActive = true
             gridFocus.requestWhenReady(24)
@@ -326,7 +523,7 @@ internal fun IptvLibraryPage(
     }
     // Posters of the category the page loaded (the first one, until another is chosen).
     LaunchedEffect(model.itemsReady) {
-        if (stayOnCategories || model.detail != null || model.itemsReady == 0) return@LaunchedEffect
+        if (stayOnCategories || model.detailPresented || model.itemsReady == 0) return@LaunchedEffect
         if (model.section != section || model.category == null) return@LaunchedEffect
         gridActive = true
         if (model.cards.isNotEmpty()) gridFocus.requestWhenReady(24)
@@ -399,6 +596,7 @@ internal fun IptvLibraryPage(
 @Composable
 internal fun IptvInfoDialog(model: XtreamViewModel, onClose: () -> Unit = model::closeDetail, onPlayed: () -> Unit) {
     val item = model.detail ?: return
+    if (!model.detailPresented) return
     val film = model.detailFilm ?: return
     val isSeries = item.section == XtreamSection.SERIES
     val history by model.history.collectAsState()
@@ -450,7 +648,17 @@ internal fun IptvInfoDialog(model: XtreamViewModel, onClose: () -> Unit = model:
 
 /** Seasons as chips, then that season's episodes as a row; OK plays (resuming where left). */
 @Composable
-private fun Episodes(model: XtreamViewModel, show: XtreamItem, film: com.enigmacast.domain.films.HomeFilm, onPlayed: () -> Unit, onEpisodeFocused: (XtreamEpisode) -> Unit) {
+private fun Episodes(
+    model: XtreamViewModel,
+    show: XtreamItem,
+    film: com.enigmacast.domain.films.HomeFilm,
+    onPlayed: () -> Unit,
+    onEpisodeFocused: (XtreamEpisode) -> Unit,
+    seasonFocus: FocusRequester? = null,
+    episodeFocus: FocusRequester? = null,
+    upFocus: FocusRequester? = null,
+    downFocus: FocusRequester? = null,
+) {
     val episodes = model.detailEpisodes
     val downloadVersion = model.downloadVersion
     val seasonCovers = model.detailSeasonCovers
@@ -465,17 +673,21 @@ private fun Episodes(model: XtreamViewModel, show: XtreamItem, film: com.enigmac
     LaunchedEffect(season, film.movie.id) { model.requestSeasonStills(season) }
     val seriesBackdrop = TmdbJson.image(film.movie.backdropPath, "w780")
     val seriesCover = TmdbJson.image(film.movie.posterPath, "w342")
-    Column(Modifier.fillMaxHeight().fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+    Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.fillMaxWidth()) {
             LazyRow(Modifier.weight(1f), horizontalArrangement = Arrangement.spacedBy(8.dp), contentPadding = PosterFocus.ContentPadding) {
                 itemsIndexed(seasons) { index, s ->
                     CompactListRow(
                         onClick = { season = s },
                         selected = s == season,
-                        modifier = Modifier.focusProperties {
-                            if (index == 0) left = FocusRequester.Cancel
-                            if (index == seasons.lastIndex) right = FocusRequester.Cancel
-                        },
+                        modifier = Modifier
+                            .then(if (index == 0 && seasonFocus != null) Modifier.focusRequester(seasonFocus) else Modifier)
+                            .focusProperties {
+                                if (index == 0) left = FocusRequester.Cancel
+                                if (index == seasons.lastIndex) right = FocusRequester.Cancel
+                                if (index == 0 && upFocus != null) up = upFocus
+                                if (index == 0 && episodeFocus != null) down = episodeFocus
+                            },
                     ) { Text(stringResource(R.string.iptv_season, s), fontSize = 13.sp) }
                 }
             }
@@ -493,10 +705,14 @@ private fun Episodes(model: XtreamViewModel, show: XtreamItem, film: com.enigmac
                     e,
                     model.resumeOf(e, show) > 0 && seen?.watched != true,
                     seen,
-                    Modifier.focusProperties {
-                        if (index == 0) left = FocusRequester.Cancel
-                        if (index == list.lastIndex) right = FocusRequester.Cancel
-                    },
+                    Modifier
+                        .then(if (index == 0 && episodeFocus != null) Modifier.focusRequester(episodeFocus) else Modifier)
+                        .focusProperties {
+                            if (index == 0) left = FocusRequester.Cancel
+                            if (index == list.lastIndex) right = FocusRequester.Cancel
+                            if (index == 0 && seasonFocus != null) up = seasonFocus
+                            if (downFocus != null) down = downFocus
+                        },
                     artwork = EpisodeArtwork.candidates(e.cover, seasonCovers[e.season], seriesBackdrop, seriesCover, stills[season to e.episode]),
                     seriesName = film.displayTitle,
                     downloadLabel = model.downloadLabel(e, show),

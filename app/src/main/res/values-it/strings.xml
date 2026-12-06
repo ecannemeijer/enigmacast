@@ -653,6 +653,12 @@
     <string name="fast_mode_auto">Automatica</string>
     <string name="fast_mode_on">Attiva</string>
     <string name="fast_mode_off">Disattiva</string>
+    <string name="browse_layout">Film e serie</string>
+    <string name="browse_layout_desc">Griglia di locandine, o un carosello con titolo, trama e azioni sulla stessa pagina.</string>
+    <string name="browse_layout_grid">Griglia</string>
+    <string name="browse_layout_carousel">Carosello</string>
+    <string name="browse_previous">Precedente</string>
+    <string name="browse_next">Successivo</string>
     <string name="home_continue">Continua a guardare</string>
     <string name="home_no_programme">Nessuna informazione sul programma</string>
     <string name="mini_player_fullscreen">OK: schermo intero</string>

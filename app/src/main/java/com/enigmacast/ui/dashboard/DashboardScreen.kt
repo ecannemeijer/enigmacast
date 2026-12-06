@@ -1770,7 +1770,7 @@ private fun SettingsHub(
                     )
                     SettingPage.Appearance -> {
                         LanguageSettingsPanel(focusLanguage, onLanguageFocused, onChooseLanguage, pageContentFocus)
-                        GeneralSettingsPanel(settings.navigationSounds, settings.motionQuality, settings.fastMode, viewModel, remember { FocusRequester() })
+                        GeneralSettingsPanel(settings.navigationSounds, settings.motionQuality, settings.fastMode, settings.browseLayout, viewModel, remember { FocusRequester() })
                         OsdSettingsPanel(
                             settings.osd.format,
                             settings.osd.fastPolling,
@@ -2176,6 +2176,7 @@ private fun GeneralSettingsPanel(
     navigationSounds: Boolean,
     motionQuality: com.enigmacast.domain.model.MotionQuality,
     fastMode: com.enigmacast.domain.model.FastMode,
+    browseLayout: com.enigmacast.domain.model.BrowseLayout,
     viewModel: SettingsViewModel,
     contentFocus: FocusRequester,
 ) {
@@ -2210,6 +2211,17 @@ private fun GeneralSettingsPanel(
             ),
             selectedIndex = modes.indexOf(fastMode),
             onSelect = { index -> viewModel.setFastMode(modes[index]) },
+        )
+        val layouts = com.enigmacast.domain.model.BrowseLayout.entries
+        ChoiceRow(
+            title = stringResource(R.string.browse_layout),
+            description = stringResource(R.string.browse_layout_desc),
+            options = listOf(
+                stringResource(R.string.browse_layout_grid),
+                stringResource(R.string.browse_layout_carousel),
+            ),
+            selectedIndex = layouts.indexOf(browseLayout).coerceAtLeast(0),
+            onSelect = { index -> viewModel.setBrowseLayout(layouts[index]) },
         )
         val context = androidx.compose.ui.platform.LocalContext.current
         var statsOn by remember { mutableStateOf(com.enigmacast.data.telemetry.Telemetry.isEnabled(context)) }
