@@ -207,6 +207,22 @@ fun SearchPanel(
             fontWeight = EnigmaType.Strong,
             modifier = Modifier.padding(bottom = 8.dp),
         )
+        val history by viewModel.searchHistory.collectAsStateWithLifecycle()
+        if (history.isNotEmpty()) {
+            Column(Modifier.padding(bottom = 8.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(stringResource(R.string.search_recent), color = EnigmaColors.Muted, fontSize = 12.sp)
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    history.forEach { entry ->
+                        androidx.tv.material3.Button(
+                            onClick = { viewModel.pickHistory(entry) },
+                            contentPadding = PaddingValues(horizontal = 12.dp, vertical = 4.dp),
+                        ) {
+                            Text(entry, fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                    }
+                }
+            }
+        }
         Row(
             modifier = Modifier.fillMaxWidth().padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,

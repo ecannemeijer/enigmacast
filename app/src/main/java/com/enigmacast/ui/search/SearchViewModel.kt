@@ -19,6 +19,8 @@ import dagger.hilt.android.lifecycle.HiltViewModel
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.async
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.map
+import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import javax.inject.Inject
 
@@ -37,6 +39,9 @@ class SearchViewModel @Inject constructor(
     private val scraper: com.enigmacast.data.torrent.ScraperRepository,
     private val torrentLibrary: com.enigmacast.data.torrent.TorrentLibrary,
 ) : ViewModel() {
+    val searchHistory = settingsRepository.settings
+        .map { it.searchHistory }
+        .stateIn(viewModelScope, kotlinx.coroutines.flow.SharingStarted.Eagerly, emptyList())
     /** Torrents row: TMDB films and series for the query, only while the Torrent page is available. */
     var torrents by mutableStateOf<List<com.enigmacast.domain.torrent.TmdbTitle>>(emptyList())
         private set
@@ -185,7 +190,15 @@ class SearchViewModel @Inject constructor(
             val found = programmeSearch.search(value, recordings.items.value, System.currentTimeMillis() / 1000)
             results = found
             searching = false
+            val text = SearchQuery.parse(value, System.currentTimeMillis() / 1000).text.ifBlank { value }.trim()
+            if (text.length >= 2) {
+                settingsRepository.update { it.copy(searchHistory = com.enigmacast.domain.search.SearchHistory.push(it.searchHistory, text)) }
+            }
         }
+    }
+
+    fun pickHistory(entry: String) {
+        onQuery(entry, immediate = true)
     }
 
     private suspend fun findPeople(name: String): List<com.enigmacast.domain.films.TmdbCastMember> = try {
