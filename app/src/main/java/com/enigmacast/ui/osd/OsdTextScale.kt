@@ -19,7 +19,11 @@ fun rememberOsdTextStep(): Int {
     return OsdTextSize.sanitize(settings.osdTextStep)
 }
 
-/** Enlarges `sp` text inside [content]. Layout in `dp` stays the same. */
+/**
+ * Enlarges text inside [content]. This Compose version turns `sp` into pixels from
+ * [Density.density] and ignores a custom font scale, so the large step raises density.
+ * Settings screens are outside this provider, so their type size stays as it is.
+ */
 @Composable
 fun OsdTextScale(step: Int, content: @Composable () -> Unit) {
     val factor = OsdTextSize.factor(step)
@@ -29,7 +33,7 @@ fun OsdTextScale(step: Int, content: @Composable () -> Unit) {
     }
     val density = LocalDensity.current
     CompositionLocalProvider(
-        LocalDensity provides Density(density.density, density.fontScale * factor),
+        LocalDensity provides Density(density.density * factor, density.fontScale),
         content = content,
     )
 }
@@ -47,7 +51,7 @@ fun BoxScope.OsdTextScale(step: Int, content: @Composable BoxScope.() -> Unit) {
     }
     val density = LocalDensity.current
     val scope = this
-    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * factor)) {
+    CompositionLocalProvider(LocalDensity provides Density(density.density * factor, density.fontScale)) {
         scope.content()
     }
 }
@@ -61,7 +65,7 @@ fun OsdScaledBox(step: Int, modifier: Modifier = Modifier, content: @Composable 
         return
     }
     val density = LocalDensity.current
-    CompositionLocalProvider(LocalDensity provides Density(density.density, density.fontScale * factor)) {
+    CompositionLocalProvider(LocalDensity provides Density(density.density * factor, density.fontScale)) {
         Box(modifier, content = content)
     }
 }
