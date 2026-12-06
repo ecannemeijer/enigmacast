@@ -36,7 +36,7 @@ class ReminderSchedulerTest {
         Reminder(ref, "Channel $ref", 1, "Show $ref", beginSec, "rx", created)
 
     private fun TestScope.scheduler(storage: FakeStorage): Pair<ReminderScheduler, MutableList<Reminder>> {
-        val scheduler = ReminderScheduler(storage, backgroundScope) { startMs + testScheduler.currentTime }
+        val scheduler = ReminderScheduler(storage, backgroundScope, { startMs + testScheduler.currentTime })
         val switched = mutableListOf<Reminder>()
         backgroundScope.launch { scheduler.switches.collect { switched += it } }
         runCurrent()

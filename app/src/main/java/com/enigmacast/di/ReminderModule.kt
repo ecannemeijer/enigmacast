@@ -2,6 +2,7 @@ package com.enigmacast.di
 
 import android.content.Context
 import com.enigmacast.data.reminder.DataStoreReminderStorage
+import com.enigmacast.data.settings.SettingsRepository
 import com.enigmacast.domain.reminder.ReminderStorage
 import com.enigmacast.live.ReminderScheduler
 import dagger.Module
@@ -23,6 +24,11 @@ object ReminderModule {
 
     @Provides
     @Singleton
-    fun reminderScheduler(storage: ReminderStorage): ReminderScheduler =
-        ReminderScheduler(storage, CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate), System::currentTimeMillis)
+    fun reminderScheduler(storage: ReminderStorage, settingsRepository: SettingsRepository): ReminderScheduler =
+        ReminderScheduler(
+            storage,
+            CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate),
+            System::currentTimeMillis,
+            settingsRepository,
+        )
 }

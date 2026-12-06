@@ -4,8 +4,11 @@ import com.enigmacast.domain.epg.GuideEvent
 import com.enigmacast.domain.reminder.Reminder
 import com.enigmacast.domain.reminder.ReminderKind
 import com.enigmacast.domain.reminder.ReminderNotice
+import com.enigmacast.domain.reminder.QuietHours
 import com.enigmacast.domain.reminder.ReminderPlanner
 import com.enigmacast.domain.reminder.ReminderStorage
+import com.enigmacast.domain.model.AppSettings
+import com.enigmacast.data.settings.SettingsRepository
 import com.enigmacast.util.EnigmaLog
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -30,7 +33,9 @@ class ReminderScheduler(
     private val storage: ReminderStorage,
     private val scope: CoroutineScope,
     private val clockMs: () -> Long,
+    settingsRepository: SettingsRepository? = null,
 ) {
+    private var settings: AppSettings = AppSettings()
     private val _reminders = MutableStateFlow<List<Reminder>>(emptyList())
     val reminders: StateFlow<List<Reminder>> = _reminders.asStateFlow()
 
@@ -51,6 +56,9 @@ class ReminderScheduler(
 
     init {
         scope.launch { load() }
+        if (settingsRepository != null) {
+            scope.launch { settingsRepository.settings.collect { settings = it } }
+        }
     }
 
     fun isScheduled(key: String): Boolean = key in _scheduledKeys.value
@@ -172,6 +180,19 @@ class ReminderScheduler(
 
     private fun fire(reminder: Reminder) {
         _notice.value = null
+        val now = nowSec()
+        if (reminder.kind == ReminderKind.AUTO_SWITCH &&
+            QuietHours.blocks(
+                QuietHours.minutesOfDay(now),
+                settings.autoSwitchQuietStartMinutes,
+                settings.autoSwitchQuietEndMinutes,
+            )
+        ) {
+            EnigmaLog.service("autoswitch skipped: quiet hours")
+            publish(ReminderPlanner.remove(_reminders.value, reminder.key))
+            wake()
+            return
+        }
         publish(ReminderPlanner.afterSwitch(_reminders.value, reminder))
         EnigmaLog.service("autoswitch switching")
         _switches.tryEmit(reminder)
