@@ -39,7 +39,18 @@ class MyItemsViewModel @Inject constructor(
     private val torrents: com.enigmacast.data.torrent.TorrentLibrary,
     private val scraper: com.enigmacast.data.torrent.ScraperRepository,
     private val downloads: com.enigmacast.data.download.VodDownloadManager,
+    private val watchDiary: com.enigmacast.live.WatchDiaryBook,
 ) : ViewModel() {
+    var watchDiarySummary by mutableStateOf<com.enigmacast.domain.diary.WatchDiarySummary?>(null)
+        private set
+
+    init {
+        viewModelScope.launch {
+            kotlinx.coroutines.flow.combine(settingsSource.settings, watchDiary.days) { settings, _ ->
+                if (!settings.watchDiaryEnabled) null else watchDiary.summary()
+            }.collect { watchDiarySummary = it }
+        }
+    }
     val vodDownloads = downloads.items
     /** Playlist accounts that are configured now; Library hides (keeps) entries of others. */
     private val activeSources = kotlinx.coroutines.flow.MutableStateFlow<Set<String>>(emptySet())

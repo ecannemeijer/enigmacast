@@ -62,6 +62,7 @@ import com.enigmacast.domain.recording.RecordingPlace
 import com.enigmacast.domain.recording.RecordingStatus
 import com.enigmacast.ui.theme.CompactListRow
 import com.enigmacast.ui.theme.EnigmaColors
+import com.enigmacast.ui.theme.EnigmaType
 import com.enigmacast.ui.theme.LocalEdgeLeft
 import com.enigmacast.ui.theme.PanelHeader
 import com.enigmacast.ui.theme.TvChoiceDialog
@@ -180,6 +181,34 @@ fun MyItemsPanel(
             .trapVertical(),
     ) {
         PanelHeader(stringResource(R.string.nav_my_items))
+        viewModel.watchDiarySummary?.let { summary ->
+            Column(
+                Modifier
+                    .fillMaxWidth()
+                    .padding(bottom = 10.dp)
+                    .background(EnigmaColors.Selected, skinShape(10.dp))
+                    .border(1.dp, EnigmaColors.CardBorder, skinShape(10.dp))
+                    .padding(14.dp),
+            ) {
+                Text(stringResource(R.string.watch_diary_title), color = EnigmaColors.Cyan, fontSize = 14.sp, fontWeight = EnigmaType.Strong)
+                val hours = summary.weekSeconds / 3600.0
+                Text(
+                    stringResource(R.string.watch_diary_week_hours, String.format(java.util.Locale.getDefault(), "%.1f", hours)),
+                    color = EnigmaColors.Text,
+                    fontSize = 13.sp,
+                    modifier = Modifier.padding(top = 4.dp),
+                )
+                summary.topChannels.forEach { ch ->
+                    Text(
+                        stringResource(R.string.watch_diary_top, ch.name, ch.seconds / 60),
+                        color = EnigmaColors.Muted,
+                        fontSize = 12.sp,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
+        }
         val notice = viewModel.notice.asString()
         if (notice.isNotBlank()) {
             Text(notice, color = EnigmaColors.Muted, fontSize = 13.sp, modifier = Modifier.padding(bottom = 8.dp))

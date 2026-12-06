@@ -110,6 +110,7 @@ class OwnTunerSession @Inject constructor(
     private val listEvents: com.enigmacast.sync.ChannelListEvents,
     private val profiles: com.enigmacast.data.profile.ProfileStore,
     private val owner: com.enigmacast.playback.PlaybackOwner,
+    private val channelLabel: com.enigmacast.playback.PlaybackChannelLabel,
     private val reachability: com.enigmacast.data.network.ReceiverReachability,
     private val guideCache: com.enigmacast.domain.sync.GuideCacheReader,
 ) {
@@ -516,6 +517,7 @@ class OwnTunerSession @Inject constructor(
                 // Another row can share this stream. Remember it, or the next step stays here.
                 EnigmaLog.service("same stream, next row: ${channel.name}")
                 _state.update { it.copy(channel = channel, zapCount = it.zapCount + 1) }
+                updateChannelLabel(channel)
             } else {
                 EnigmaLog.service("same channel, stream kept: ${channel.name}")
             }
@@ -760,6 +762,7 @@ class OwnTunerSession @Inject constructor(
                 zapCount = it.zapCount + 1,
             )
         }
+        updateChannelLabel(channel)
         val releasedAt = System.nanoTime()
         val ticket = playback.stopForZap()
         streaming = false
@@ -979,6 +982,10 @@ class OwnTunerSession @Inject constructor(
                 .forEach(addresses::add)
         }
         addresses
+    }
+
+    private fun updateChannelLabel(channel: BouquetEntry) {
+        channelLabel.set(com.enigmacast.domain.tuner.NowEvents.key(channel.reference), channel.name)
     }
 
     companion object {
