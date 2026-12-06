@@ -6,7 +6,8 @@ Bijgewerkt: 2026-12-06.
 
 - Actieve branch: `feature/enigmacast-autonomous-innovation`
 - Aangemaakt vanaf: `feature/carousel` (`d4a9c8a`)
-- Laatste feature-commit: `b85774c` — audiotaal per serie, alleen op dit toestel
+- Laatste commit op deze branch: `28f206f` — documentatie ideeën 5, 18, 19, 21 en 22
+- `b85774c` — audiotaal per serie, alleen op dit toestel
 - `5215c41` — gisteren om deze tijd op de gids, via de bestaande catch-up
 - `d88fe55` — leeftijd van de laatste playlistverversing en de fout van die lading
 - `f368f1d` — dubbelprogramma uit Verder kijken onder dezelfde klok
