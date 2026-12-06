@@ -1560,6 +1560,14 @@ private fun IptvOsd(
     val recordingItems by model.recordingItems.collectAsStateWithLifecycle()
     val recording = item != null && recordingItems.any { it.isIptv() && it.status == com.enigmacast.domain.recording.RecordingStatus.RECORDING && it.iptvStreamId == item.id }
     Column(modifier, horizontalAlignment = Alignment.CenterHorizontally) {
+        if (model.liveConnectionNearLimit() && item?.section == XtreamSection.LIVE) {
+            androidx.tv.material3.Text(
+                stringResource(R.string.iptv_connection_osd_warning),
+                color = com.enigmacast.ui.theme.EnigmaColors.Accent,
+                fontSize = 13.sp,
+                modifier = Modifier.padding(bottom = 6.dp),
+            )
+        }
         if (showChannelBanner) {
             com.enigmacast.ui.remote.ChannelBanner(
                 channel = entry,

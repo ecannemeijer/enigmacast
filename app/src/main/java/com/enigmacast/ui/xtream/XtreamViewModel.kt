@@ -107,6 +107,8 @@ class XtreamViewModel @Inject constructor(
     private val boostStore: com.enigmacast.data.player.AudioBoostStore,
     private val reminders: com.enigmacast.live.ReminderScheduler,
     private val recordings: com.enigmacast.live.RecordingBook,
+    private val iptvAccounts: com.enigmacast.data.xtream.IptvAccountStore,
+    private val channelLabel: com.enigmacast.playback.PlaybackChannelLabel,
     private val downloads: com.enigmacast.data.download.VodDownloadManager,
 ) : ViewModel() {
     private val _detection = MutableStateFlow<XtreamDetection?>(null)
@@ -725,6 +727,19 @@ class XtreamViewModel @Inject constructor(
     val recordingItems = recordings.items
     var iptvRecordAsk by mutableStateOf<com.enigmacast.domain.recording.IptvRecordAsk?>(null)
         private set
+
+    /** OSD hint when the provider account is almost at its connection limit (not the record dialog). */
+    fun liveConnectionNearLimit(): Boolean {
+        val item = playing?.item ?: return false
+        if (item.section != XtreamSection.LIVE) return false
+        val info = if (item.providerId.isNotBlank()) iptvAccounts.info.value[item.providerId] else null
+        val recording = recordings.items.value.count {
+            it.isIptv() && it.status == com.enigmacast.domain.recording.RecordingStatus.RECORDING &&
+                (item.providerId.isBlank() || it.iptvProviderId == item.providerId)
+        }
+        val used = com.enigmacast.domain.recording.IptvConnectionLimit.used(info?.activeCons, 1, recording)
+        return com.enigmacast.domain.recording.IptvConnectionLimit.nearLimit(info?.maxConnections, used)
+    }
 
     fun isRecordingStream(streamId: String): Boolean = recordings.isRecordingStream(streamId)
 
@@ -2731,6 +2746,9 @@ class XtreamViewModel @Inject constructor(
         mediaUrl = url
         mediaLive = live
         playerState = com.enigmacast.domain.model.PlayerState(filePlayback = !live)
+        if (live && !archive && what.item != null) {
+            channelLabel.set(what.item.id, what.item.name)
+        }
         val liveChannel = live && !archive
         livePreferenceApplied = false
         val nextSeries = if (live) null else seriesKeyOf(what)

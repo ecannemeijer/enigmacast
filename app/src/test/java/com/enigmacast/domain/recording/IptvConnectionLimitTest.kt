@@ -22,4 +22,11 @@ class IptvConnectionLimitTest {
         assertEquals(2, IptvConnectionLimit.used(activeCons = null, watching = 1, recording = 1))
         assertEquals(0, IptvConnectionLimit.used(activeCons = null, watching = 0, recording = 0))
     }
+
+    @Test
+    fun nearLimitWhenOneSlotLeft() {
+        assertTrue(IptvConnectionLimit.nearLimit(3, 2))
+        assertFalse(IptvConnectionLimit.nearLimit(3, 1))
+        assertFalse(IptvConnectionLimit.nearLimit(null, 2))
+    }
 }

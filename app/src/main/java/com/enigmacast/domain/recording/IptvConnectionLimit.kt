@@ -18,4 +18,11 @@ object IptvConnectionLimit {
         if (maxConnections == null || maxConnections <= 0) return false
         return used + extra > maxConnections
     }
+
+    /** True when the account is one connection from the provider limit (OSD hint only). */
+    fun nearLimit(maxConnections: Int?, used: Int): Boolean {
+        if (maxConnections == null || maxConnections <= 1) return false
+        if (used < 0) return false
+        return used >= maxConnections - 1
+    }
 }
