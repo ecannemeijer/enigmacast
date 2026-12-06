@@ -416,6 +416,11 @@ data class AppSettings(
      * See [com.enigmacast.domain.osd.OsdTextSize].
      */
     val osdTextStep: Int = 0,
+    /**
+     * Settings › Playback: swipe the right side of the picture to change volume.
+     * Off by default. Ignored on a television, so the remote is unchanged.
+     */
+    val touchVolumeEnabled: Boolean = false,
 ) {
     fun activeReceiver(): ReceiverConfig? {
         return receivers.firstOrNull { it.id == activeReceiverId } ?: receivers.firstOrNull()

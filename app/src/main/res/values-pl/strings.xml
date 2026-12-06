@@ -2293,4 +2293,6 @@
     <string name="osd_text_normal">Normalny</string>
     <string name="osd_text_large">Duży</string>
     <string name="osd_text_preview">Kanał 1 · Wiadomości</string>
+    <string name="touch_volume">Głośność dotykiem</string>
+    <string name="touch_volume_desc">Na telefonie przesuń w górę lub w dół przy prawej krawędzi obrazu, aby zmienić głośność. Pilot telewizora pozostaje bez zmian.</string>
 </resources>

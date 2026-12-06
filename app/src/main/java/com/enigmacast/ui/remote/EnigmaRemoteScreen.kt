@@ -10,6 +10,7 @@ import android.graphics.RectF
 import android.view.Gravity
 import android.view.SurfaceView
 import com.enigmacast.ui.activity.reportFullscreenVideo
+import com.enigmacast.ui.player.phoneVolumeSwipe
 import android.view.TextureView
 import android.view.View
 import android.view.ViewGroup.LayoutParams.MATCH_PARENT
@@ -157,7 +158,7 @@ fun EnigmaRemoteScreen(
     val pipList by viewModel.pip.listOpen.collectAsStateWithLifecycle()
     val pipNames by viewModel.pip.names.collectAsStateWithLifecycle()
     val big = if (pipOn && pipSwap) viewModel.pip.player() else player
-    Box(modifier = Modifier.fillMaxSize().background(Color.Black)) {
+    Box(modifier = Modifier.fillMaxSize().background(Color.Black).phoneVolumeSwipe()) {
         PipAudio(player, viewModel.pip)
         EnigmaVideoPlayer(
             player = big,

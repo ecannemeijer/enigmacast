@@ -2295,4 +2295,6 @@
     <string name="osd_text_normal">Normale</string>
     <string name="osd_text_large">Grande</string>
     <string name="osd_text_preview">Canale 1 · Telegiornale</string>
+    <string name="touch_volume">Volume touch</string>
+    <string name="touch_volume_desc">Su un telefono, scorri in alto o in basso sul bordo destro dell\'immagine per cambiare il volume. Il telecomando della TV resta com\'è.</string>
 </resources>

@@ -1989,7 +1989,14 @@ private fun PlaybackSettingsPanel(
     }
     VideoDecoderCard(viewModel)
     StreamTypeCard()
+    val touchVolume = viewModel.settings.collectAsStateWithLifecycle().value.touchVolumeEnabled
     SettingsCard(stringResource(R.string.sound)) {
+        ToggleRow(
+            title = stringResource(R.string.touch_volume),
+            description = stringResource(R.string.touch_volume_desc),
+            checked = touchVolume,
+            onCheckedChange = viewModel::setTouchVolumeEnabled,
+        )
         ChoiceRow(
             title = stringResource(R.string.audio_output),
             description = if (hdmiPassthrough) {

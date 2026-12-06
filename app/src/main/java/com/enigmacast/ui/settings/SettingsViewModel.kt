@@ -136,6 +136,7 @@ class SettingsViewModel @Inject constructor(
     fun setAutoSwitchQuietEnd(minutes: Int) = update { it.copy(autoSwitchQuietEndMinutes = minutes.coerceAtLeast(0)) }
     fun setBrowseLayout(layout: com.enigmacast.domain.model.BrowseLayout) = update { it.copy(browseLayout = layout) }
     fun setOsdInfoFields(fields: OsdInfoFields) = update { it.copy(osdInfo = fields) }
+    fun setTouchVolumeEnabled(enabled: Boolean) = update { it.copy(touchVolumeEnabled = enabled) }
     fun setOsdTextStep(step: Int) = update {
         it.copy(osdTextStep = com.enigmacast.domain.osd.OsdTextSize.sanitize(step))
     }

@@ -81,6 +81,7 @@ import com.enigmacast.ui.theme.focusListRow
 import com.enigmacast.ui.theme.focusRequesterIf
 import com.enigmacast.ui.theme.requestWhenReady
 import com.enigmacast.ui.player.NextUpCard
+import com.enigmacast.ui.player.phoneVolumeSwipe
 import com.enigmacast.ui.theme.wrapListEnds
 import com.enigmacast.ui.theme.skinShape
 import java.time.Instant
@@ -454,6 +455,7 @@ fun XtreamScreen(
         Modifier
             .fillMaxSize()
             .background(androidx.compose.ui.graphics.Color.Black)
+            .phoneVolumeSwipe()
             .focusRequester(rootFocus)
             .onPreviewKeyEvent { e ->
                 val code = e.nativeKeyEvent.keyCode

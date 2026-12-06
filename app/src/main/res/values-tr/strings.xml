@@ -2293,4 +2293,6 @@
     <string name="osd_text_normal">Normal</string>
     <string name="osd_text_large">Büyük</string>
     <string name="osd_text_preview">Kanal 1 · Akşam haberleri</string>
+    <string name="touch_volume">Dokunmatik ses</string>
+    <string name="touch_volume_desc">Telefonda sesi değiştirmek için görüntünün sağ kenarında yukarı veya aşağı kaydırın. TV kumandası aynı kalır.</string>
 </resources>

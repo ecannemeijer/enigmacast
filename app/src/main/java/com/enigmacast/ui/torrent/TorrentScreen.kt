@@ -10,6 +10,7 @@ import com.enigmacast.ui.home.TitleCarousel
 import com.enigmacast.ui.home.VodActions
 import com.enigmacast.ui.home.VodDetail
 import com.enigmacast.ui.home.filmInfoPlot
+import com.enigmacast.ui.player.phoneVolumeSwipe
 import com.enigmacast.ui.theme.skinCanvas
 import com.enigmacast.ui.theme.skinPane
 import com.enigmacast.ui.theme.focusRequesterIf
@@ -1053,7 +1054,7 @@ private fun TorrentPlayer(model: TorrentViewModel) {
         }
     }
     Box(
-        Modifier.fillMaxSize().background(Color.Black).focusRequester(root)
+        Modifier.fillMaxSize().background(Color.Black).phoneVolumeSwipe().focusRequester(root)
             .onPreviewKeyEvent { e ->
                 if (e.type != KeyEventType.KeyDown || model.resumeAsk != null) return@onPreviewKeyEvent false
                 val code = e.nativeKeyEvent.keyCode

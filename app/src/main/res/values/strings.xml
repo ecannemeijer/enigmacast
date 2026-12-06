@@ -2294,4 +2294,6 @@
     <string name="osd_text_normal">Normal</string>
     <string name="osd_text_large">Large</string>
     <string name="osd_text_preview">Channel 1 · Evening news</string>
+    <string name="touch_volume">Touch volume</string>
+    <string name="touch_volume_desc">On a phone, swipe up or down along the right side of the picture to change the volume. The TV remote is left as it is.</string>
 </resources>
