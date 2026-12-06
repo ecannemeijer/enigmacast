@@ -6,7 +6,8 @@ Bijgewerkt: 2026-12-06.
 
 - Actieve branch: `feature/enigmacast-autonomous-innovation`
 - Aangemaakt vanaf: `feature/carousel` (`d4a9c8a`)
-- Laatste commit op deze branch: `0df50d7` — instellingen en teksten voor dagboek en slaapvolume
+- Laatste commit op deze branch: `c0462e5` — documentatie ideeën 6–12
+- `0df50d7` — instellingen en teksten voor dagboek en slaapvolume
 - `d3608eb` — poster-rand op film-hero
 - `6573c7d` — volume fade slaaptimer
 - `dba783a` — IPTV OSD verbindingslimiet
@@ -28,12 +29,13 @@ Bijgewerkt: 2026-12-06.
 
 ## Openstaand
 
-- Geen screenshot of emulator-run van de poster-rand (idee 12); kleur-logica is via unit test gedekt.
+- Poster-rand (idee 12): debug-APK geïnstalleerd op `Television_1080p` (emulator-5554), app start (`MainActivity`). Geen film-hero met poster in deze emulator-setup, dus de rand visueel niet gecontroleerd; kleur-logica via unit test.
 - Geen lint-rapport naast de unit tests.
 
 ## Bekende problemen
 
 - Geen nieuwe buildfout. Bestaande compilerwaarschuwingen ongemoeid gelaten.
+- Git-onderwerp van `5ae4237` noemt stille uren maar de commit bevat zoekgeschiedenis; `a401887` noemt de poster maar bevat stille uren. Inhoud in HEAD klopt; alleen de onderwerpen wisselen.
 
 ## Eerstvolgende taak
 
