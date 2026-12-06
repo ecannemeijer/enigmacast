@@ -6,7 +6,8 @@ Bijgewerkt: 2026-12-06.
 
 - Actieve branch: `feature/enigmacast-autonomous-innovation`
 - Aangemaakt vanaf: `feature/carousel` (`d4a9c8a`)
-- Laatste commit op deze branch: `f70150a` — documentatie ideeën 13–17
+- Laatste commit op deze branch: `7b0fcb3` — voortgang na ideeën 13–17
+- `f70150a` — documentatie ideeën 13–17
 - `80f3876` — grote OSD-tekst wordt op deze Compose-versie echt groter
 - `79241c6` — vaak om deze tijd, alleen uit het lokale dagboek
 - `0554848` — bytes van deze kijkbeurt in streaminfo
