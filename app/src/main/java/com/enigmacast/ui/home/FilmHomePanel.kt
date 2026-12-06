@@ -230,6 +230,7 @@ fun FilmHomePanel(
             picon = { model.picon(it) },
             cachedPicon = model::cachedPicon,
             channel = model.channelOf(film),
+            windDownDeadlineSec = model.fitDeadlineSec,
         )
     }
     model.recordAsk?.let { ask ->

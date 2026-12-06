@@ -760,6 +760,7 @@
     <string name="home_wind_down">Ora di chiusura</string>
     <string name="home_wind_down_desc">Film ed episodi che finiscono prima di quest\'ora hanno una riga propria, più un doppio programma che ci sta. Disattivato lascia la Home invariata.</string>
     <string name="home_wind_down_off">Disattivato</string>
+    <string name="home_ends_after">Finisce dopo %1$s e non compare nella riga dell\'ora di chiusura.</string>
     <string name="presence_setting">Stai ancora guardando</string>
     <string name="presence_setting_desc">Dopo questo tempo senza tasti durante la riproduzione, EnigmaCast chiede se qualcuno sta ancora guardando. Sto guardando lascia tutto in esecuzione. Chiudi ferma la riproduzione e esce dall\'app. Disattivato non chiede nulla, e la modalità hotel non chiede mai.</string>
     <string name="presence_title">Stai ancora guardando?</string>

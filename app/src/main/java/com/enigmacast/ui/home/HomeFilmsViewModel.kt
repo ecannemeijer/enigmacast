@@ -174,12 +174,14 @@ class HomeFilmsViewModel @Inject constructor(
         // so two of the same show can be one sitting.
         val source = if (series) films else shown
         val today = source.filter { it.event.endEpochSec > nowSec && it.event.beginEpochSec < end }
-        val plan = EveningFit.plan(today, nowSec, EveningFit.deadlineSec(nowMs, zone, windDown))
+        val deadline = EveningFit.deadlineSec(nowMs, zone, windDown)
+        val plan = EveningFit.plan(today, nowSec, deadline)
         hero = top
         rows = EveningFit.place(list, plan?.fits.orEmpty())
         fitSpare = plan?.spareMin ?: emptyMap()
         doubleBill = plan?.doubleBill
-        fitDeadlineSec = plan?.deadlineSec ?: 0L
+        // Kept even when nothing fits, so the info page can say a film runs past the clock.
+        fitDeadlineSec = deadline ?: 0L
         state = when {
             noBouquets -> State.NoBouquets
             rows.isNotEmpty() -> State.Ready(films)

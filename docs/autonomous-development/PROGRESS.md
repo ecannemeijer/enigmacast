@@ -6,8 +6,10 @@ Bijgewerkt: 2026-12-06.
 
 - Actieve branch: `feature/enigmacast-autonomous-innovation`
 - Aangemaakt vanaf: `feature/carousel` (`d4a9c8a`)
-- Laatste commit op deze branch: `b95d4b1` — Still watching
-- Daarvoor: `a0703da` — wind-downrij op Home
+- Laatste commit op deze branch: filminfo-regel volgt in de commit na `68413b1`
+- `b95d4b1` — Still watching
+- `a0703da` — wind-downrij op Home
+- `68413b1` — documentatie
 - Remote: niet gepusht. `feature/carousel` is niet gewijzigd.
 - Ongemoeid gelaten (untracked, niet van deze branch): `_iptv_shots/`, `_website_work/`, `ec_bak2.py`, `tatus`. Die bestanden horen niet in de app-commits. `_website_work` en `ec_bak2.py` bevatten deploy-scripts.
 
@@ -22,8 +24,7 @@ Bijgewerkt: 2026-12-06.
 
 ## Huidige werkzaamheden
 
-- Documentatie in deze map vastleggen.
-- Daarna, als de sessie het toelaat: filminfo-regel wanneer een titel na de afbouwtijd eindigt.
+- Filminfo-regel op Home als een titel na de afbouwtijd eindigt. Unit test voor `endsAfter` zit bij EveningFit.
 
 ## Openstaand
 
@@ -38,4 +39,4 @@ Bijgewerkt: 2026-12-06.
 
 ## Eerstvolgende taak
 
-Na de commit van Still watching: op de filminfo een regel tonen wanneer de gekozen afbouwtijd vóór het einde van die film of aflevering valt, met dezelfde `EveningFit`-regels. Alleen als de instelling aan staat.
+Slaaptimer als tweede klok voor dezelfde wind-downrij: de vroegste van afbouwtijd en timer, geen tweede rij. Alleen als de timer loopt.

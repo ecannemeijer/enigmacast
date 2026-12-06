@@ -8,7 +8,7 @@ Een idee is alleen opgenomen als een vergelijkbare functie niet al af was. Snelh
 | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
 | 1 | Wind-downrij plus één dubbelprogramma op Home | 9 | 8 | 8 | 9 | 9 | 9 | 8 | 9 | 8 | Gebouwd |
 | 2 | Still watching na lange stilte, sluiten via de bestaande exit | 8 | 6 | 8 | 8 | 9 | 7 | 7 | 8 | 8 | Gebouwd |
-| 3 | Op de filminfo: deze titel eindigt ná de afbouwtijd | 8 | 7 | 9 | 9 | 10 | 8 | 9 | 9 | 9 | Volgende |
+| 3 | Op de filminfo: deze titel eindigt ná de afbouwtijd | 8 | 7 | 9 | 9 | 10 | 8 | 9 | 9 | 9 | Gebouwd |
 | 4 | Slaaptimer als klok: rij "klaar vóór de timer" zonder aparte instelling | 7 | 7 | 8 | 8 | 9 | 7 | 7 | 8 | 8 | Open |
 | 5 | Leeftijdsgrens per profiel op TMDB-keuring, met de bestaande PIN | 8 | 5 | 7 | 6 | 9 | 6 | 5 | 6 | 6 | Open |
 | 6 | Conflict tussen twee herinneringen of opnames op dezelfde tuner | 8 | 5 | 8 | 7 | 9 | 6 | 6 | 7 | 7 | Open |

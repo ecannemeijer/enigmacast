@@ -762,6 +762,7 @@
     <string name="home_wind_down">Kapanış saati</string>
     <string name="home_wind_down_desc">Bu saatten önce biten filmler ve bölümler kendi satırını alır; sığan bir ikili program da gösterilir. Kapalıyken Ana sayfa değişmez.</string>
     <string name="home_wind_down_off">Kapalı</string>
+    <string name="home_ends_after">%1$s sonrası biter, bu yüzden kapanış satırında yok.</string>
     <string name="presence_setting">Hâlâ izliyor musun</string>
     <string name="presence_setting_desc">Oynatma sırasında bu kadar süre tuş gelmezse EnigmaCast birinin hâlâ izleyip izlemediğini sorar. İzliyorum her şeyi sürdürür. Kapatmak oynatmayı durdurur ve uygulamadan çıkar. Kapalıyken sormaz ve otel modu hiç sormaz.</string>
     <string name="presence_title">Hâlâ izliyor musun?</string>

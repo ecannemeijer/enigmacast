@@ -9,8 +9,8 @@ Volgorde: hoge gebruikswaarde, laag risico, geen tweede bouw van iets dat al wer
 
 ## Direct daarna
 
-3. Filminfo-regel als de titel niet vóór de afbouwtijd eindigt. Zelfde `EveningFit`-berekening. Alleen zichtbaar als de instelling aan staat. Geen nieuw scherm.
-4. Slaaptimer als tweede klok voor diezelfde rij (idee 4), pas als 3 goed voelt. Niet allebei tegelijk een tweede rij geven: één rij, de vroegste van de twee klokken.
+3. Filminfo-regel als de titel niet vóór de afbouwtijd eindigt. Gebouwd op Home. IPTV en torrents ongemoeid.
+4. Slaaptimer als tweede klok voor diezelfde rij (idee 4). Niet een tweede rij: de vroegste van de twee klokken.
 
 ## Daarna, als er tijd is
 

@@ -762,6 +762,7 @@
     <string name="home_wind_down">Godzina wyciszenia</string>
     <string name="home_wind_down_desc">Filmy i odcinki, które kończą się przed tą godziną, dostają własny rząd oraz jeden podwójny seans, który się mieści. Wyłączone zostawia stronę główną bez zmian.</string>
     <string name="home_wind_down_off">Wyłączone</string>
+    <string name="home_ends_after">Kończy się po %1$s, więc nie ma go w rzędzie wyciszenia.</string>
     <string name="presence_setting">Nadal oglądasz</string>
     <string name="presence_setting_desc">Po tym czasie bez klawisza podczas odtwarzania EnigmaCast pyta, czy ktoś jeszcze ogląda. Oglądam zostawia odtwarzanie. Zamknij zatrzymuje odtwarzanie i zamyka aplikację. Wyłączone nie pyta, a tryb hotelowy nie pyta nigdy.</string>
     <string name="presence_title">Nadal oglądasz?</string>

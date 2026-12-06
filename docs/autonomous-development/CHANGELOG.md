@@ -12,6 +12,8 @@ Staat de klok aan (21:00 tot 01:00), dan krijgen Films en Series een rij met pro
 
 De rij verschijnt alleen in de 12 uur vóór de klok. Na de klok, en de ochtend erna, blijft Home zoals het was.
 
+Op de filminfo van Home staat een regel als die titel ná de klok eindigt. Exact op de klok telt nog als op tijd. IPTV- en torrentpagina's krijgen die regel niet.
+
 ### Still watching (`b95d4b1`)
 
 Settings › Playback › Still watching. Uit is de standaard.

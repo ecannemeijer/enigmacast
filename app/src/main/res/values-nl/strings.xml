@@ -759,6 +759,7 @@
     <string name="home_wind_down">Afbouwtijd</string>
     <string name="home_wind_down_desc">Films en afleveringen die vóór dit tijdstip eindigen krijgen een eigen rij, plus één dubbelprogramma dat past. Uit laat de startpagina ongewijzigd.</string>
     <string name="home_wind_down_off">Uit</string>
+    <string name="home_ends_after">Eindigt na %1$s en staat daarom niet op de afbouwrij.</string>
     <string name="presence_setting">Nog aan het kijken</string>
     <string name="presence_setting_desc">Na deze tijd zonder toets tijdens afspelen vraagt EnigmaCast of er nog iemand kijkt. Nog aan het kijken laat alles doorlopen. Sluiten stopt het afspelen en verlaat de app. Uit vraagt niets, en hotelmodus vraagt nooit.</string>
     <string name="presence_title">Nog aan het kijken?</string>

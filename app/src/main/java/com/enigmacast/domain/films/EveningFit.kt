@@ -39,6 +39,10 @@ object EveningFit {
 
     fun sanitize(minutes: Int): Int = if (minutes in CHOICES) minutes else OFF
 
+    /** True when the programme is still going at the wind-down clock. Equal to the clock still fits. */
+    fun endsAfter(endEpochSec: Long, deadlineSec: Long?): Boolean =
+        deadlineSec != null && endEpochSec > deadlineSec
+
     /** "21:30", or "" when off. Digits only, so it does not need a translation. */
     fun clockLabel(stored: Int): String {
         val minutes = sanitize(stored)

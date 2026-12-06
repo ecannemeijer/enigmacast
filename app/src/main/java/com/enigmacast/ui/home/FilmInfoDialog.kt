@@ -74,6 +74,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.enigmacast.R
 import com.enigmacast.data.tmdb.TmdbJson
+import com.enigmacast.domain.films.EveningFit
 import com.enigmacast.domain.films.HomeFilm
 import com.enigmacast.domain.films.TmdbCastMember
 import com.enigmacast.domain.model.BouquetEntry
@@ -112,6 +113,8 @@ fun FilmInfoDialog(
      * The Torrent page itself replaces this info page, so Back returns to the title it came from.
      */
     onOpenSimilar: ((com.enigmacast.domain.torrent.TmdbTitle) -> Unit)? = null,
+    /** Home wind-down clock, or 0 when that row is off. VOD pages leave this at 0. */
+    windDownDeadlineSec: Long = 0L,
 ) {
     Dialog(onDismissRequest = onClose, properties = DialogProperties(usePlatformDefaultWidth = false, decorFitsSystemWindows = false)) {
       androidx.compose.runtime.CompositionLocalProvider(com.enigmacast.ui.person.LocalTrailOrigin provides trail) {
@@ -240,6 +243,13 @@ fun FilmInfoDialog(
                                 Text(stringResource(R.string.home_director), color = EnigmaColors.Subtle, fontSize = 13.sp)
                                 Text(movie.directors.joinToString(", "), color = EnigmaColors.Text, fontSize = 13.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
                             }
+                        }
+                        if (vod == null && EveningFit.endsAfter(film.event.endEpochSec, windDownDeadlineSec.takeIf { it > 0L })) {
+                            Text(
+                                stringResource(R.string.home_ends_after, FilmFormat.time(windDownDeadlineSec)),
+                                color = EnigmaColors.Accent,
+                                fontSize = 14.sp,
+                            )
                         }
                         if (vod == null) Row(horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
                             Picon(channel, picon, cachedPicon, Modifier.size(width = 44.dp, height = 26.dp), fallbackSize = 9.sp)

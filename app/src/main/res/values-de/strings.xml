@@ -758,6 +758,7 @@
     <string name="home_wind_down">Ausklang</string>
     <string name="home_wind_down_desc">Filme und Folgen, die vor dieser Uhrzeit enden, bekommen eine eigene Zeile, plus ein Doppelprogramm das passt. Aus lässt die Startseite unverändert.</string>
     <string name="home_wind_down_off">Aus</string>
+    <string name="home_ends_after">Endet nach %1$s und steht darum nicht in der Ausklang-Zeile.</string>
     <string name="presence_setting">Schaust du noch</string>
     <string name="presence_setting_desc">Nach dieser Zeit ohne Taste während der Wiedergabe fragt EnigmaCast, ob noch jemand schaut. Weiterschauen lässt alles laufen. Schließen beendet die Wiedergabe und verlässt die App. Aus fragt nicht, und der Hotelmodus fragt nie.</string>
     <string name="presence_title">Schaust du noch?</string>

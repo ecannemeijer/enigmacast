@@ -760,6 +760,7 @@
     <string name="home_wind_down">Heure de fin</string>
     <string name="home_wind_down_desc">Les films et épisodes qui se terminent avant cette heure ont leur propre rangée, plus un double programme qui tient. Désactivé laisse l\'accueil inchangé.</string>
     <string name="home_wind_down_off">Désactivé</string>
+    <string name="home_ends_after">Se termine après %1$s, donc absent de la rangée heure de fin.</string>
     <string name="presence_setting">Toujours là</string>
     <string name="presence_setting_desc">Après ce délai sans touche pendant la lecture, EnigmaCast demande si quelqu\'un regarde encore. Je regarde laisse tout continuer. Fermer arrête la lecture et quitte l\'application. Désactivé ne demande rien, et le mode hôtel ne demande jamais.</string>
     <string name="presence_title">Toujours là ?</string>

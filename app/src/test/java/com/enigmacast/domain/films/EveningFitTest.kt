@@ -66,6 +66,14 @@ class EveningFitTest {
     }
 
     @Test
+    fun endingOnTheClockFitsAndOneSecondLaterDoesNot() {
+        val deadline = nowSec + 2 * 3600
+        assertEquals(false, EveningFit.endsAfter(deadline, deadline))
+        assertEquals(true, EveningFit.endsAfter(deadline + 1, deadline))
+        assertEquals(false, EveningFit.endsAfter(deadline + 1, null))
+    }
+
+    @Test
     fun aProgrammeThatEndsOnTheDeadlineStillFits() {
         val deadline = nowSec + 2 * 3600
         val exact = film(1, 7.0, 500, begin = nowSec, minutes = 120)

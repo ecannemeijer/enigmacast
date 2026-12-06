@@ -762,6 +762,7 @@
     <string name="home_wind_down">Wind-down</string>
     <string name="home_wind_down_desc">Films and episodes that end before this time get their own Home row, plus one double bill that fits. Off leaves Home unchanged.</string>
     <string name="home_wind_down_off">Off</string>
+    <string name="home_ends_after">Ends after %1$s, so it is not on the wind-down row.</string>
     <string name="presence_setting">Still watching</string>
     <string name="presence_setting_desc">After this long without a key during playback, EnigmaCast asks if anyone is still there. Still watching keeps playing. Close stops playback and leaves the app. Off asks nothing, and hotel mode never asks.</string>
     <string name="presence_title">Still watching?</string>
