@@ -52,6 +52,24 @@ internal object TrackMenus {
         return TrackMenu(audio, subtitles, subtitlesOn && subtitles.any { it.selected })
     }
 
+    /** Supported audio tracks, described for [com.enigmacast.domain.player.SeriesAudio]. */
+    fun audioTracks(tracks: Tracks): List<com.enigmacast.domain.player.SeriesAudio.Track> {
+        val out = mutableListOf<com.enigmacast.domain.player.SeriesAudio.Track>()
+        tracks.groups.forEachIndexed { groupIndex, group ->
+            if (group.type != C.TRACK_TYPE_AUDIO) return@forEachIndexed
+            for (track in 0 until group.length) {
+                if (!group.isTrackSupported(track)) continue
+                val format = group.getTrackFormat(track)
+                out += com.enigmacast.domain.player.SeriesAudio.Track(
+                    "$groupIndex:$track",
+                    format.language.orEmpty(),
+                    format.label.orEmpty(),
+                )
+            }
+        }
+        return out
+    }
+
     /** The supported text tracks, described for [com.enigmacast.domain.player.LiveSubtitles]; [skip] leaves some out. */
     fun textTracks(tracks: Tracks, skip: (Format) -> Boolean = { false }): List<com.enigmacast.domain.player.LiveSubtitles.Track> {
         val out = mutableListOf<com.enigmacast.domain.player.LiveSubtitles.Track>()

@@ -381,6 +381,11 @@ data class AppSettings(
     /** Subtitle choice per series (IPTV/torrent episodes), see [com.enigmacast.domain.player.SeriesSubtitles]; per profile and synced. */
     val seriesSubtitles: Map<String, com.enigmacast.domain.player.LiveSubtitles> = emptyMap(),
     /**
+     * Audio language per series, on this device only. Not copied into a profile and not synced.
+     * Empty leaves playback as it was. See [com.enigmacast.domain.player.SeriesAudio].
+     */
+    val seriesAudio: Map<String, String> = emptyMap(),
+    /**
      * When a channel has no guide of its own, fill it from iptv-epg.org. On by default;
      * a real receiver or provider guide is never replaced.
      */

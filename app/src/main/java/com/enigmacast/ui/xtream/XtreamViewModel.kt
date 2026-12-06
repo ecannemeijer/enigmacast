@@ -508,6 +508,11 @@ class XtreamViewModel @Inject constructor(
     private fun liveChannelPlays() = mediaLive && !catchup
     /** The profile's subtitle choice per series (synced with its settings). */
     private var seriesSubtitleMap = emptyMap<String, com.enigmacast.domain.player.LiveSubtitles>()
+    /** Audio language per series on this device. Empty until the viewer picks a track. */
+    private var seriesAudioMap = emptyMap<String, String>()
+    private var seriesAudioLanguage: String? = null
+    private var seriesAudioKey: String? = null
+    private var seriesAudioApplied = false
     /** The playing episode's series, and its remembered choice (null: none yet, Settings › Playback rules). */
     private var seriesKey: String? = null
     private var seriesPref: com.enigmacast.domain.player.LiveSubtitles? = null
@@ -1658,6 +1663,12 @@ class XtreamViewModel @Inject constructor(
         }
         viewModelScope.launch {
             settingsRepository.settings
+                .map { it.seriesAudio }
+                .distinctUntilChanged()
+                .collect { map -> seriesAudioMap = map }
+        }
+        viewModelScope.launch {
+            settingsRepository.settings
                 .map { it.liveSubtitles }
                 .distinctUntilChanged()
                 .collect { choice ->
@@ -2571,6 +2582,7 @@ class XtreamViewModel @Inject constructor(
                     }
 
                     override fun onTracksChanged(t: Tracks) {
+                        applySeriesAudio(p)
                         val pending = pendingEmbeddedId
                         pendingEmbeddedId = null
                         if (pending != null) {
@@ -2796,6 +2808,14 @@ class XtreamViewModel @Inject constructor(
         seriesKey = nextSeries
         seriesPrefKey = nextSeries
         seriesPrefApplied = false
+        val audioStored = nextSeries?.let { seriesAudioMap[it] }?.takeIf { it.isNotBlank() }
+        seriesAudioLanguage = when {
+            nextSeries == null -> null
+            seriesAudioKey == nextSeries && !seriesAudioLanguage.isNullOrBlank() -> seriesAudioLanguage
+            else -> audioStored
+        }
+        seriesAudioKey = nextSeries
+        seriesAudioApplied = false
         subtitlesHidden = if (liveChannel && liveChoiceMade()) liveSubtitles.mode == com.enigmacast.domain.player.LiveSubtitles.Mode.OFF
         else seriesPref?.let { it.mode == com.enigmacast.domain.player.LiveSubtitles.Mode.OFF } ?: !playbackSubtitles
         lastDurationMs = 0L
@@ -2806,6 +2826,7 @@ class XtreamViewModel @Inject constructor(
                 .clearOverridesOfType(C.TRACK_TYPE_TEXT)
                 // The series' remembered language is the player's first pick for the next episode.
                 .setPreferredTextLanguages(*(listOfNotNull(seriesPref?.takeIf { it.mode == com.enigmacast.domain.player.LiveSubtitles.Mode.ON }?.language?.takeIf { it.isNotBlank() }) + preferredText).distinct().toTypedArray())
+                .apply { seriesAudioLanguage?.let { setPreferredAudioLanguage(it) } }
                 .build()
         } else if (liveChannel) player().let { pl ->
             // The remembered live language is the player's first pick, so mostly no switch is needed.
@@ -2857,6 +2878,42 @@ class XtreamViewModel @Inject constructor(
         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
             .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, track))
             .build()
+        rememberSeriesAudio(p, id)
+    }
+
+    /** An episode: the language just picked, for later episodes of this series on this device. */
+    private fun rememberSeriesAudio(p: ExoPlayer, id: String) {
+        val key = seriesKey ?: return
+        val described = com.enigmacast.playback.TrackMenus.audioTracks(p.currentTracks).firstOrNull { it.id == id } ?: return
+        val language = com.enigmacast.domain.player.SeriesAudio.languageOf(described)
+        if (language.isBlank()) return
+        seriesAudioLanguage = language
+        seriesAudioKey = key
+        seriesAudioApplied = true
+        seriesAudioMap = com.enigmacast.domain.player.SeriesAudio.remember(seriesAudioMap, key, language)
+        viewModelScope.launch {
+            settingsRepository.update { it.copy(seriesAudio = com.enigmacast.domain.player.SeriesAudio.remember(it.seriesAudio, key, language)) }
+        }
+    }
+
+    /** The series' audio track when one was saved. False leaves the player's own choice. */
+    private fun applySeriesAudio(p: ExoPlayer): Boolean {
+        val language = seriesAudioLanguage ?: return false
+        if (seriesAudioApplied || liveChannelPlays()) return false
+        val tracks = com.enigmacast.playback.TrackMenus.audioTracks(p.currentTracks)
+        if (tracks.isEmpty()) return false
+        val pick = com.enigmacast.domain.player.SeriesAudio.pick(language, tracks) ?: run {
+            seriesAudioApplied = true
+            return false
+        }
+        seriesAudioApplied = true
+        val found = com.enigmacast.playback.TrackMenus.find(p.currentTracks, pick.id, C.TRACK_TYPE_AUDIO) ?: return false
+        if (found.first.isTrackSelected(found.second)) return true
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguage(language)
+            .setOverrideForType(androidx.media3.common.TrackSelectionOverride(found.first.mediaTrackGroup, found.second))
+            .build()
+        return true
     }
 
     fun chooseSubtitles(id: String?) = chooseSubtitles(id, remember = true)

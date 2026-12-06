@@ -987,6 +987,10 @@ class TorrentViewModel @Inject constructor(
     /** The series [seriesPref] belongs to, so the next episode keeps it before settings are written. */
     private var seriesPrefKey: String? = null
     private var seriesPrefApplied = false
+    /** Audio language for this series on this device. Null until the viewer picks a track. */
+    private var seriesAudioLanguage: String? = null
+    private var seriesAudioKey: String? = null
+    private var seriesAudioApplied = false
 
     private fun play(url: String, title: String) {
         // The info page closes once playback starts; Back from the player lands on the grid card.
@@ -1027,14 +1031,23 @@ class TorrentViewModel @Inject constructor(
                     sel.audioPrimary.resolve(streamOriginalLanguage),
                     sel.audioSecondary.resolve(streamOriginalLanguage),
                 )
+                val key = seriesKey
+                val audioRemembered = key?.let { settingsRepository.current().seriesAudio[it] }?.takeIf { it.isNotBlank() }
+                seriesAudioLanguage = when {
+                    key == null -> null
+                    seriesAudioKey == key && !seriesAudioLanguage.isNullOrBlank() -> seriesAudioLanguage
+                    else -> audioRemembered
+                }
+                seriesAudioKey = key
+                seriesAudioApplied = false
+                val audioOrder = listOfNotNull(seriesAudioLanguage).plus(audioTags).distinct()
                 trackSelectionParameters = trackSelectionParameters.buildUpon()
                     .setTrackTypeDisabled(C.TRACK_TYPE_TEXT, false)
                     .clearOverridesOfType(C.TRACK_TYPE_TEXT)
                     .setPreferredTextLanguages(*preferred.toTypedArray())
                     .setSelectUndeterminedTextLanguage(true)
-                    .apply { if (audioTags.isNotEmpty()) setPreferredAudioLanguages(*audioTags) }
+                    .apply { if (audioOrder.isNotEmpty()) setPreferredAudioLanguages(*audioOrder.toTypedArray()) }
                     .build()
-                val key = seriesKey
                 val remember = key != null && (!sel.autoSelect || sel.rememberSubtitles)
                 val stored = key?.takeIf { remember }?.let { settingsRepository.current().seriesSubtitles[it] }
                 // The choice made on the previous episode is kept when the settings write is still on its way.
@@ -1241,6 +1254,41 @@ class TorrentViewModel @Inject constructor(
         val (group, track) = TrackMenus.find(p.currentTracks, id, C.TRACK_TYPE_AUDIO) ?: return
         p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
             .setOverrideForType(androidx.media3.common.TrackSelectionOverride(group.mediaTrackGroup, track)).build()
+        rememberSeriesAudio(p, id)
+    }
+
+    /** An episode: the language just picked, for later episodes of this series on this device. */
+    private fun rememberSeriesAudio(p: ExoPlayer, id: String) {
+        val key = seriesKey ?: return
+        val described = TrackMenus.audioTracks(p.currentTracks).firstOrNull { it.id == id } ?: return
+        val language = com.enigmacast.domain.player.SeriesAudio.languageOf(described)
+        if (language.isBlank()) return
+        seriesAudioLanguage = language
+        seriesAudioKey = key
+        seriesAudioApplied = true
+        viewModelScope.launch {
+            settingsRepository.update { it.copy(seriesAudio = com.enigmacast.domain.player.SeriesAudio.remember(it.seriesAudio, key, language)) }
+        }
+    }
+
+    /** The series' audio track when one was saved. False leaves the usual automatic pick. */
+    private fun applySeriesAudio(p: ExoPlayer): Boolean {
+        val language = seriesAudioLanguage ?: return false
+        if (seriesAudioApplied) return false
+        val tracks = TrackMenus.audioTracks(p.currentTracks)
+        if (tracks.isEmpty()) return false
+        val pick = com.enigmacast.domain.player.SeriesAudio.pick(language, tracks) ?: run {
+            seriesAudioApplied = true
+            return false
+        }
+        seriesAudioApplied = true
+        val found = TrackMenus.find(p.currentTracks, pick.id, C.TRACK_TYPE_AUDIO) ?: return false
+        if (found.first.isTrackSelected(found.second)) return true
+        p.trackSelectionParameters = p.trackSelectionParameters.buildUpon()
+            .setPreferredAudioLanguage(language)
+            .setOverrideForType(androidx.media3.common.TrackSelectionOverride(found.first.mediaTrackGroup, found.second))
+            .build()
+        return true
     }
     /** Off, an embedded track, or a SubSource file (downloaded, then shown beside the video). */
     fun chooseSubtitles(id: String?) = chooseSubtitles(id, remember = true)
@@ -2166,6 +2214,7 @@ class TorrentViewModel @Inject constructor(
         val entries = p.currentTracks.groups.filter { it.type == C.TRACK_TYPE_AUDIO && it.isSupported }
             .flatMap { g -> (0 until g.length).filter { g.isTrackSupported(it) }.map { g to it } }
         if (entries.isEmpty()) return null
+        if (applySeriesAudio(p)) return null
         val languages = entries.map { (g, i) -> g.getTrackFormat(i).language }
         val verdict = com.enigmacast.domain.torrent.smart.AudioLanguageCheck.verify(languages, s, streamOriginalLanguage)
         EnigmaLog.smart("smart: audio tracks ${languages.joinToString { it ?: "und" }} -> ${verdict.match}${if (verdict.match.fallback) " (language fallback)" else ""}")
