@@ -1,5 +1,6 @@
 package com.enigmacast.domain.films
 
+import com.enigmacast.domain.resume.ResumePolicy
 import java.time.Instant
 import java.time.ZoneId
 
@@ -176,4 +177,98 @@ object EveningFit {
         val doubleBill: DoubleBill?,
         val deadlineSec: Long,
     )
+
+    /**
+     * One unfinished film or episode from Continue watching.
+     * [remainingSec] is what is left to play, not the full runtime.
+     * [seriesKey] is set for episodes so two of one series can share a sitting.
+     */
+    data class VodRemainder(
+        val key: String,
+        val title: String,
+        val remainingSec: Long,
+        val seriesKey: String? = null,
+    )
+
+    /** Two Continue watching titles played back to back before the same clock as the guide double bill. */
+    data class VodBill(
+        val firstTitle: String,
+        val secondTitle: String,
+        val spareMin: Int,
+    )
+
+    /**
+     * A resume row that still belongs in Continue watching, as a [VodRemainder].
+     * Watched titles and rows without a length are left out. Null when it should not be offered.
+     */
+    fun remainder(
+        key: String,
+        kind: String,
+        title: String,
+        seriesTitle: String?,
+        seriesId: String?,
+        season: Int,
+        episode: Int,
+        positionMs: Long,
+        durationMs: Long,
+    ): VodRemainder? {
+        if (kind != "m" && kind != "e") return null
+        if (durationMs <= 0 || ResumePolicy.watched(positionMs, durationMs)) return null
+        val remaining = (durationMs - positionMs) / 1000
+        if (remaining <= 0) return null
+        val label = if (kind == "e") {
+            val show = seriesTitle?.takeIf { it.isNotBlank() } ?: title
+            if (show.isBlank()) return null
+            if (season > 0) "$show S$season" + "E$episode" else show
+        } else {
+            title.takeIf { it.isNotBlank() } ?: return null
+        }
+        val series = if (kind == "e") seriesId?.takeIf { it.isNotBlank() } else null
+        return VodRemainder(key, label, remaining, series)
+    }
+
+    /**
+     * Two unfinished titles whose remaining time fits before [deadlineSec].
+     * The tighter pair wins. The list order is newest first, and that order breaks a tie.
+     * Two episodes of one series are allowed. Null when the clock is off or no pair fits.
+     */
+    fun vodBill(items: List<VodRemainder>, nowSec: Long, deadlineSec: Long?): VodBill? {
+        if (deadlineSec == null) return null
+        val window = deadlineSec - nowSec
+        if (window <= 0) return null
+        val open = items.filter { it.remainingSec in 1..window && it.title.isNotBlank() }
+            .distinctBy { it.key }
+            .take(16)
+        if (open.size < 2) return null
+        var best: VodBill? = null
+        var bestRank = Double.NEGATIVE_INFINITY
+        for (i in open.indices) {
+            for (j in open.indices) {
+                if (i == j) continue
+                val first = open[i]
+                val second = open[j]
+                val sum = first.remainingSec + second.remainingSec
+                if (sum > window) continue
+                val spare = window - sum
+                val rank = -spare.toDouble() * 1_000 - (i + j)
+                if (rank > bestRank) {
+                    bestRank = rank
+                    best = VodBill(first.title, second.title, (spare / 60).toInt())
+                }
+            }
+        }
+        return best
+    }
+
+    /**
+     * Where the Continue watching line sits: on the wind-down row when that row exists,
+     * otherwise under Tonight, otherwise under Now. -1 when there is no row to use.
+     */
+    fun vodCaptionAt(kinds: List<RowKind>): Int {
+        val fits = kinds.indexOf(RowKind.FITS)
+        if (fits >= 0) return fits
+        val tonight = kinds.indexOf(RowKind.TONIGHT)
+        if (tonight >= 0) return tonight
+        return kinds.indexOf(RowKind.NOW)
+    }
 }

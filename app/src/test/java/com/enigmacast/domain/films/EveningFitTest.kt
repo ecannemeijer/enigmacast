@@ -155,4 +155,56 @@ class EveningFitTest {
         assertEquals(listOf(RowKind.NOW, RowKind.TONIGHT, RowKind.FITS, RowKind.TOP_RATED), placed.map { it.kind })
         assertEquals(listOf(2), placed[2].films.map { it.movie.id })
     }
+
+    @Test
+    fun continueWatchingNeedsTwoTitlesInsideTheClock() {
+        val deadline = nowSec + 90 * 60
+        val one = EveningFit.VodRemainder("a", "Dune", 40 * 60)
+        assertNull(EveningFit.vodBill(listOf(one), nowSec, deadline))
+        assertNull(EveningFit.vodBill(listOf(one, EveningFit.VodRemainder("b", "Alien", 80 * 60)), nowSec, deadline))
+        assertNull(EveningFit.vodBill(listOf(one, EveningFit.VodRemainder("b", "Alien", 20 * 60)), nowSec, null))
+        val bill = EveningFit.vodBill(
+            listOf(one, EveningFit.VodRemainder("b", "Alien", 30 * 60)),
+            nowSec,
+            deadline,
+        )
+        assertEquals("Dune", bill?.firstTitle)
+        assertEquals("Alien", bill?.secondTitle)
+        assertEquals(20, bill?.spareMin)
+    }
+
+    @Test
+    fun theTighterContinueWatchingPairWinsAndTwoEpisodesAreAllowed() {
+        val deadline = nowSec + 100 * 60
+        val loose = listOf(
+            EveningFit.VodRemainder("a", "Short", 10 * 60),
+            EveningFit.VodRemainder("b", "Also short", 10 * 60),
+            EveningFit.VodRemainder("c", "Pilot", 45 * 60, seriesKey = "show"),
+            EveningFit.VodRemainder("d", "Next", 50 * 60, seriesKey = "show"),
+        )
+        val bill = EveningFit.vodBill(loose, nowSec, deadline)
+        assertEquals("Pilot", bill?.firstTitle)
+        assertEquals("Next", bill?.secondTitle)
+        assertEquals(5, bill?.spareMin)
+    }
+
+    @Test
+    fun aWatchedResumeIsNotAContinueWatchingTitle() {
+        assertNull(
+            EveningFit.remainder("k", "m", "Done", null, null, 0, 0, positionMs = 95 * 60_000, durationMs = 100 * 60_000),
+        )
+        val left = EveningFit.remainder("k", "e", "Ep", "Show", "s1", 1, 2, positionMs = 10 * 60_000, durationMs = 40 * 60_000)
+        assertEquals("Show S1E2", left?.title)
+        assertEquals(30 * 60, left?.remainingSec?.toInt())
+        assertEquals("s1", left?.seriesKey)
+        assertNull(EveningFit.remainder("k", "s", "Fav", null, null, 0, 0, 1, 1))
+    }
+
+    @Test
+    fun theContinueWatchingLineUsesTheWindDownRowWhenItExists() {
+        assertEquals(2, EveningFit.vodCaptionAt(listOf(RowKind.NOW, RowKind.TONIGHT, RowKind.FITS)))
+        assertEquals(1, EveningFit.vodCaptionAt(listOf(RowKind.NOW, RowKind.TONIGHT)))
+        assertEquals(0, EveningFit.vodCaptionAt(listOf(RowKind.NOW)))
+        assertEquals(-1, EveningFit.vodCaptionAt(listOf(RowKind.TOP_RATED)))
+    }
 }

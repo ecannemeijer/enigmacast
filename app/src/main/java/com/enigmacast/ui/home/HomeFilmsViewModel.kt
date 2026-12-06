@@ -50,6 +50,8 @@ class HomeFilmsViewModel @Inject constructor(
     private val recordings: RecordingBook,
     private val picons: PiconRepository,
     private val sleepTimer: com.enigmacast.playback.AppSleepTimer,
+    private val library: com.enigmacast.data.xtream.IptvLibrary,
+    private val playlist: com.enigmacast.data.xtream.IptvPlaylistStore,
     val homeSettings: HomeFilmSettings,
     agePins: com.enigmacast.data.profile.ProfileAgePin,
 ) : ViewModel() {
@@ -77,6 +79,9 @@ class HomeFilmsViewModel @Inject constructor(
     var fitSpare by mutableStateOf<Map<String, Int>>(emptyMap())
         private set
     var doubleBill by mutableStateOf<EveningFit.DoubleBill?>(null)
+        private set
+    /** Two Continue watching titles that finish before the same clock. Null when the clock is off. */
+    var vodBill by mutableStateOf<EveningFit.VodBill?>(null)
         private set
     /** Local epoch second the wind-down row is aiming at, or 0 when the row is hidden. */
     var fitDeadlineSec by mutableStateOf(0L)
@@ -150,10 +155,13 @@ class HomeFilmsViewModel @Inject constructor(
                 .combine(clock) { films, now -> films to now }
                 .combine(windDown) { timed, minutes -> timed to minutes }
                 .combine(sleepTimer.endsAtMs) { timed, endsAt -> timed to endsAt }
-                .combine(progress) { (timed, endsAt), sync ->
-                    val (films, now) = timed.first
-                    val minutes = timed.second
-                    publish(films?.first, films?.second ?: true, now, sync, minutes, endsAt)
+                .combine(progress) { (timed, endsAt), sync -> Triple(timed, endsAt, sync) }
+                .combine(library.resumes) { pack, rows -> pack to rows }
+                .combine(playlist.providers) { (pack, rows), providers ->
+                    val (slot, endsAt, sync) = pack
+                    val (films, now) = slot.first
+                    val minutes = slot.second
+                    publish(films?.first, films?.second ?: true, now, sync, minutes, endsAt, continueItems(rows, providers))
                 }
                 .collect { }
         }
@@ -166,6 +174,7 @@ class HomeFilmsViewModel @Inject constructor(
         sync: SyncProgress?,
         windDown: Int,
         sleepEndsAtMs: Long,
+        continueWatching: List<EveningFit.VodRemainder>,
     ) {
         windDownMinutes = windDown
         if (films == null) {
@@ -195,6 +204,7 @@ class HomeFilmsViewModel @Inject constructor(
         rows = EveningFit.place(list, plan?.fits.orEmpty())
         fitSpare = plan?.spareMin ?: emptyMap()
         doubleBill = plan?.doubleBill
+        vodBill = EveningFit.vodBill(continueWatching, nowSec, sitting?.deadlineSec)
         // Kept even when nothing fits, so the info page can say a film runs past the clock.
         fitDeadlineSec = sitting?.deadlineSec ?: 0L
         sleepLimitsFit = sitting?.limitedBySleep == true
@@ -210,6 +220,7 @@ class HomeFilmsViewModel @Inject constructor(
     private fun clearFit() {
         fitSpare = emptyMap()
         doubleBill = null
+        vodBill = null
         fitDeadlineSec = 0L
         sleepLimitsFit = false
     }
@@ -217,6 +228,29 @@ class HomeFilmsViewModel @Inject constructor(
     /** Try again / Refresh: [force] refreshes everything, otherwise only what is due. */
     fun load(force: Boolean) {
         repository.syncNow(force)
+    }
+
+    /** Continue watching titles that still have time left, limited to the playlists configured now. */
+    private fun continueItems(
+        rows: List<com.enigmacast.data.db.IptvResumeRow>,
+        providers: List<com.enigmacast.data.xtream.IptvProvider>,
+    ): List<EveningFit.VodRemainder> {
+        val keys = providers.filter { it.enabled && it.configured() }.mapNotNull { it.account()?.key }.toSet()
+        val torrent = com.enigmacast.domain.torrent.TorrentLibraryRows.SOURCE
+        return rows.mapNotNull { row ->
+            if (keys.isNotEmpty() && row.source != torrent && row.source !in keys) return@mapNotNull null
+            EveningFit.remainder(
+                key = "${row.source}/${row.kind}/${row.id}",
+                kind = row.kind,
+                title = row.title,
+                seriesTitle = row.seriesTitle,
+                seriesId = row.seriesId,
+                season = row.season,
+                episode = row.episode,
+                positionMs = row.positionMs,
+                durationMs = row.durationMs,
+            )
+        }
     }
 
     /** Watch on Home. A title above the profile age limit waits for the existing profile PIN. */

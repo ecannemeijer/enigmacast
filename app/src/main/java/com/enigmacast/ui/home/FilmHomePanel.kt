@@ -68,6 +68,7 @@ import androidx.tv.material3.Text
 import coil3.compose.AsyncImage
 import com.enigmacast.R
 import com.enigmacast.data.tmdb.TmdbJson
+import com.enigmacast.domain.films.EveningFit
 import com.enigmacast.domain.films.HomeFilm
 import com.enigmacast.domain.films.HomeRow
 import com.enigmacast.domain.films.RowKind
@@ -167,6 +168,7 @@ fun FilmHomePanel(
                                 Spacer(Modifier.size(1.dp).focusRequester(contentFocus).then(left).focusable())
                             }
                         }
+                        val vodAt = EveningFit.vodCaptionAt(model.rows.map { it.kind })
                         model.rows.forEachIndexed { index, row ->
                             Box(sections.section(index + 1).then(chain.section("row-$index"))) {
                                 FilmRow(
@@ -175,6 +177,7 @@ fun FilmHomePanel(
                                     autoKeys = autoKeys,
                                     recordKeys = recordKeys,
                                     firstModifier = left,
+                                    showVod = index == vodAt,
                                     onFocus = { backdropFilm = it },
                                     onOpen = model::openInfo,
                                     model = model,
@@ -404,6 +407,7 @@ private fun FilmRow(
     autoKeys: Set<String>,
     recordKeys: Set<String>,
     firstModifier: Modifier,
+    showVod: Boolean,
     onFocus: (HomeFilm) -> Unit,
     onOpen: (HomeFilm) -> Unit,
     model: HomeFilmsViewModel,
@@ -424,6 +428,17 @@ private fun FilmRow(
         if (bill != null) {
             Text(
                 stringResource(R.string.home_double_bill, bill.first.displayTitle, bill.second.displayTitle, bill.spareMin),
+                color = EnigmaColors.Muted,
+                fontSize = 14.sp,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.padding(end = 32.dp),
+            )
+        }
+        val vod = if (showVod) model.vodBill else null
+        if (vod != null) {
+            Text(
+                stringResource(R.string.home_vod_double_bill, vod.firstTitle, vod.secondTitle, vod.spareMin),
                 color = EnigmaColors.Muted,
                 fontSize = 14.sp,
                 maxLines = 2,
