@@ -10,6 +10,20 @@ class StremioManifestTest {
     private fun err(body: String) = (StremioManifest.parse(body).exceptionOrNull() as ManifestException).error
 
     @Test
+    fun torrentioChoicesMatchThePublicAddresses() {
+        assertEquals(TorrentAddon.NONE, TorrentAddon.of(null))
+        assertEquals(TorrentAddon.NONE, TorrentAddon.of("  "))
+        assertEquals(TorrentAddon.TORRENTIO, TorrentAddon.of("https://torrentio.strem.fun"))
+        assertEquals(TorrentAddon.TORRENTIO, TorrentAddon.of(TorrentAddon.TORRENTIO_MANIFEST))
+        assertEquals(TorrentAddon.LITE, TorrentAddon.of("https://torrentio.strem.fun/lite"))
+        assertEquals(TorrentAddon.LITE, TorrentAddon.of(TorrentAddon.LITE_MANIFEST))
+        assertEquals(TorrentAddon.CUSTOM, TorrentAddon.of("https://addon.example/secret/manifest.json"))
+        assertEquals(TorrentAddon.TORRENTIO_MANIFEST, TorrentAddon.manifest(TorrentAddon.TORRENTIO))
+        assertEquals(TorrentAddon.LITE_MANIFEST, TorrentAddon.manifest(TorrentAddon.LITE))
+        assertNull(TorrentAddon.manifest(TorrentAddon.CUSTOM))
+    }
+
+    @Test
     fun normalizesAddresses() {
         val u = StremioManifest.normalize(" stremio://addon.example/opts=a|b/manifest.json ")!!
         assertEquals("https://addon.example/opts=a|b/manifest.json", u.manifest)

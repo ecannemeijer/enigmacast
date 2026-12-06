@@ -28,6 +28,7 @@ import com.enigmacast.data.torrent.DeviceCodecProbe
 import com.enigmacast.data.torrent.ScraperRepository
 import com.enigmacast.data.torrent.ScraperStatus
 import com.enigmacast.domain.torrent.ManifestError
+import com.enigmacast.domain.torrent.TorrentAddon
 import com.enigmacast.domain.torrent.smart.DeviceCapabilities
 import com.enigmacast.domain.torrent.smart.MaxFileSize
 import com.enigmacast.domain.torrent.smart.MinSeeders
@@ -36,6 +37,7 @@ import com.enigmacast.domain.torrent.smart.PreferredResolution
 import com.enigmacast.domain.torrent.smart.SelectionPriority
 import com.enigmacast.domain.torrent.smart.StreamLanguage
 import com.enigmacast.domain.torrent.smart.TorrentSelectionSettings
+import com.enigmacast.ui.theme.ChoiceRow
 import com.enigmacast.ui.theme.ToggleRow
 import com.enigmacast.ui.theme.TvConfirmDialog
 import com.enigmacast.ui.theme.ValueSetting
@@ -88,15 +90,43 @@ class ScraperSettingsViewModel @Inject constructor(
         private set
     var masked by mutableStateOf(repository.masked())
         private set
+    /** The choice in use. A Torrentio chip loads that address; own address is the one the user saved. */
+    var addon by mutableStateOf(repository.addon())
+        private set
+    /** Own address was chosen before a URL was saved, so the field stays open. */
+    var choosingCustom by mutableStateOf(false)
+        private set
 
     fun onInput(value: String) { input = value }
+
+    fun usePreset(addon: TorrentAddon) {
+        choosingCustom = false
+        viewModelScope.launch {
+            repository.usePreset(addon)
+            refresh()
+        }
+    }
+
+    /** Chooses the saved own address. With none saved yet, only the field opens. */
+    fun chooseCustom() {
+        viewModelScope.launch {
+            if (repository.hasRememberedCustom()) {
+                choosingCustom = false
+                repository.activateCustom()
+            } else {
+                choosingCustom = true
+            }
+            refresh()
+        }
+    }
 
     fun save() {
         val value = input
         viewModelScope.launch {
             repository.save(value)
             input = ""
-            masked = repository.masked()
+            choosingCustom = false
+            refresh()
         }
     }
 
@@ -106,31 +136,69 @@ class ScraperSettingsViewModel @Inject constructor(
         viewModelScope.launch {
             repository.save("")
             input = ""
-            masked = null
+            choosingCustom = false
+            refresh()
         }
+    }
+
+    private fun refresh() {
+        masked = repository.masked()
+        addon = repository.addon()
     }
 }
 
-/** Settings › Torrent: the user's own Stremio addon manifest URL, checked on save. A URL set means Torrent is on. */
+/** Settings › Torrent: Torrentio, Torrentio Lite, or the user's own manifest URL. A URL set means Torrent is on. */
 @Composable
 fun ScraperSettingsPanel(contentFocus: FocusRequester, model: ScraperSettingsViewModel = hiltViewModel()) {
     val status by model.status.collectAsStateWithLifecycle()
+    val showCustom = model.choosingCustom || model.addon == TorrentAddon.CUSTOM || model.addon == TorrentAddon.NONE
+    val selected = when {
+        model.choosingCustom || model.addon == TorrentAddon.CUSTOM -> 2
+        model.addon == TorrentAddon.TORRENTIO -> 0
+        model.addon == TorrentAddon.LITE -> 1
+        else -> -1
+    }
+    val choiceDescription = when (selected) {
+        0 -> stringResource(R.string.scraper_torrentio_desc)
+        1 -> stringResource(R.string.scraper_lite_desc)
+        2 -> stringResource(R.string.scraper_custom_desc)
+        else -> null
+    }
     Column(Modifier.focusRequester(contentFocus).focusGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         SettingsCard(stringResource(R.string.settings_scrapers)) {
             Text(stringResource(R.string.scraper_help), color = EnigmaColors.Muted, fontSize = EnigmaType.SettingsDescription, modifier = Modifier.padding(horizontal = 8.dp))
+            ChoiceRow(
+                title = stringResource(R.string.scraper_source),
+                description = choiceDescription,
+                options = listOf(
+                    stringResource(R.string.scraper_torrentio),
+                    stringResource(R.string.scraper_lite),
+                    stringResource(R.string.scraper_custom),
+                ),
+                selectedIndex = selected,
+                onSelect = { index ->
+                    when (index) {
+                        0 -> model.usePreset(TorrentAddon.TORRENTIO)
+                        1 -> model.usePreset(TorrentAddon.LITE)
+                        else -> model.chooseCustom()
+                    }
+                },
+            )
             Text(
                 stringResource(R.string.scraper_current, model.masked ?: stringResource(R.string.scraper_none)),
                 color = EnigmaColors.Text, fontSize = EnigmaType.SettingsTitle, modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
             )
-            TvTextField(
-                label = stringResource(R.string.scraper_url_label),
-                value = model.input,
-                onValueChange = model::onInput,
-                leftFocus = null,
-                modifier = Modifier.fillMaxWidth(),
-            )
+            if (showCustom) {
+                TvTextField(
+                    label = stringResource(R.string.scraper_url_label),
+                    value = model.input,
+                    onValueChange = model::onInput,
+                    leftFocus = null,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(top = 4.dp)) {
-                CompactButton(stringResource(R.string.scraper_save), onClick = model::save)
+                if (showCustom) CompactButton(stringResource(R.string.scraper_save), onClick = model::save)
                 if (model.masked != null) {
                     CompactButton(stringResource(R.string.scraper_check), onClick = model::recheck)
                     CompactButton(stringResource(R.string.scraper_remove), onClick = model::remove, modifier = Modifier.focusProperties { right = FocusRequester.Cancel })

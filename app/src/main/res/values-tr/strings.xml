@@ -1500,7 +1500,14 @@
     <string name="torrent_notification">Torrent akışı</string>
     <string name="premium_feature_torrent">Torrent</string>
     <string name="settings_scrapers">Torrent</string>
-    <string name="scraper_help">Kendi Stremio eklentinizin manifest URL\'sini yapıştırın (/manifest.json ile biten). URL ayarlandığında Torrent açıktır; biri olmadan kapalıdır. Bu cihazda şifrelenmiş olarak saklanıyor.</string>
+    <string name="scraper_help">Torrentio\'yu seçin veya kendi Stremio eklentinizin manifest adresini yapıştırın (/manifest.json ile biter). Seçilen adres yüklenir ve bu cihazda şifreli saklanır.</string>
+    <string name="scraper_source">Eklenti</string>
+    <string name="scraper_torrentio">Torrentio (standart)</string>
+    <string name="scraper_torrentio_desc">Tüm standart kaynakları içeren normal sürüm.</string>
+    <string name="scraper_lite">Torrentio Lite</string>
+    <string name="scraper_lite_desc">Her video kalitesi (4K, 1080p, 720p) için bir akış gösteren daha hafif sürüm.</string>
+    <string name="scraper_custom">Kendi adresim</string>
+    <string name="scraper_custom_desc">Kendi manifest.json adresinizi girin ve kaynak olarak seçin.</string>
     <string name="scraper_current">Güncel: %1$s</string>
     <string name="scraper_none">hiçbiri</string>
     <string name="scraper_url_label">Eklenti manifest URL\'si</string>

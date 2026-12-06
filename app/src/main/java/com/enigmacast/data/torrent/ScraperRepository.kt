@@ -7,6 +7,7 @@ import com.enigmacast.domain.torrent.ScraperManifest
 import com.enigmacast.domain.torrent.ScraperUrl
 import com.enigmacast.domain.torrent.StremioManifest
 import com.enigmacast.domain.torrent.StremioStreams
+import com.enigmacast.domain.torrent.TorrentAddon
 import com.enigmacast.domain.torrent.TorrentStream
 import com.enigmacast.util.EnigmaLog
 import javax.inject.Inject
@@ -23,7 +24,7 @@ import okhttp3.OkHttpClient
 import okhttp3.Request
 import java.util.concurrent.TimeUnit
 
-/** Torrent is on exactly when the user saved their own addon manifest URL. There is no preset. */
+/** Torrent is on exactly when a manifest URL is saved, whether that is a Torrentio choice or the user's own. */
 enum class ScraperSource {
     NONE, CUSTOM;
 
@@ -53,6 +54,7 @@ class ScraperRepository @Inject constructor(private val secrets: SecretStore) {
     init {
         scope.launch {
             migrateToggle()
+            rememberExistingCustom()
             check()
         }
     }
@@ -70,6 +72,22 @@ class ScraperRepository @Inject constructor(private val secrets: SecretStore) {
 
     private fun custom(): ScraperUrl? = secrets.read(KEY)?.let(StremioManifest::normalize)
 
+    /** Which choice the saved URL is. A URL that is not Torrentio or Torrentio Lite is [TorrentAddon.CUSTOM]. */
+    fun addon(): TorrentAddon = TorrentAddon.of(savedManifest())
+
+    /** True when the user has saved an own address, even while a Torrentio choice is in use. */
+    fun hasRememberedCustom(): Boolean = secrets.read(CUSTOM_KEY)?.let(StremioManifest::normalize) != null
+
+    /**
+     * A URL saved before these choices existed is the user's own address, so choosing
+     * "own address" later can put it back without asking them to paste it again.
+     */
+    private fun rememberExistingCustom() {
+        if (secrets.read(CUSTOM_KEY) != null) return
+        val current = custom()?.manifest ?: return
+        if (TorrentAddon.of(current) == TorrentAddon.CUSTOM) secrets.write(CUSTOM_KEY, current)
+    }
+
     fun source(): ScraperSource = ScraperSource.of(custom() != null)
 
     /** The scraper in use (a custom one is secret: never log it; show [masked]). */
@@ -84,17 +102,38 @@ class ScraperRepository @Inject constructor(private val secrets: SecretStore) {
     /** Bumped when the user saves or removes the manifest URL. Not bumped when sync writes it. */
     val manifestRevision: StateFlow<Int> = _manifestRevision.asStateFlow()
 
-    /** Saves and checks [input]; an empty value removes the scraper. */
-    suspend fun save(input: String): ScraperStatus {
+    /** Loads a Torrentio choice. The user's own address, if they saved one, is kept. */
+    suspend fun usePreset(addon: TorrentAddon): ScraperStatus {
+        val url = TorrentAddon.manifest(addon) ?: return status.value
+        return writeActive(url, rememberAsCustom = false)
+    }
+
+    /** Makes the saved own address the one in use. No change when none was saved. */
+    suspend fun activateCustom(): ScraperStatus {
+        val url = secrets.read(CUSTOM_KEY)?.let(StremioManifest::normalize)?.manifest ?: return status.value
+        return writeActive(url, rememberAsCustom = true)
+    }
+
+    /** Saves and checks [input] as the user's own address; an empty value removes the scraper. */
+    suspend fun save(input: String): ScraperStatus = writeActive(input, rememberAsCustom = input.isNotBlank())
+
+    private suspend fun writeActive(input: String, rememberAsCustom: Boolean): ScraperStatus {
         val before = savedManifest().orEmpty()
         if (input.isBlank()) {
-            // No URL: Torrent is off.
-            withContext(Dispatchers.IO) { secrets.write(KEY, null) }
+            // No URL: Torrent is off. Removing the own address forgets it; removing a Torrentio choice keeps it.
+            val dropCustom = TorrentAddon.of(savedManifest()) == TorrentAddon.CUSTOM
+            withContext(Dispatchers.IO) {
+                secrets.write(KEY, null)
+                if (dropCustom) secrets.write(CUSTOM_KEY, null)
+            }
             if (before.isNotEmpty()) _manifestRevision.value = _manifestRevision.value + 1
             return check()
         }
         val url = StremioManifest.normalize(input) ?: return ScraperStatus.Invalid(ManifestError.URL).also { _status.value = it }
-        withContext(Dispatchers.IO) { secrets.write(KEY, url.manifest) }
+        withContext(Dispatchers.IO) {
+            secrets.write(KEY, url.manifest)
+            if (rememberAsCustom) secrets.write(CUSTOM_KEY, url.manifest)
+        }
         if (before != url.manifest) _manifestRevision.value = _manifestRevision.value + 1
         return check()
     }
@@ -105,7 +144,10 @@ class ScraperRepository @Inject constructor(private val secrets: SecretStore) {
      */
     suspend fun replaceManifestFromSync(manifest: String) {
         val normalized = manifest.trim().takeIf { it.isNotEmpty() }?.let(StremioManifest::normalize)?.manifest
-        withContext(Dispatchers.IO) { secrets.write(KEY, normalized) }
+        withContext(Dispatchers.IO) {
+            secrets.write(KEY, normalized)
+            if (normalized != null && TorrentAddon.of(normalized) == TorrentAddon.CUSTOM) secrets.write(CUSTOM_KEY, normalized)
+        }
         check()
     }
 
@@ -140,6 +182,8 @@ class ScraperRepository @Inject constructor(private val secrets: SecretStore) {
 
     companion object {
         private const val KEY = "torrent_scraper_manifest"
+        /** The user's own address, kept while a Torrentio choice is the one in use. */
+        private const val CUSTOM_KEY = "torrent_scraper_custom"
         /** The removed on/off switch (secret key name kept so it can be cleared). */
         private const val LEGACY_TOGGLE = "torrent_scraper_torrentio"
     }

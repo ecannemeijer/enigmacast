@@ -1500,7 +1500,14 @@
     <string name="torrent_notification">Streaming a torrent</string>
     <string name="premium_feature_torrent">Torrent</string>
     <string name="settings_scrapers">Torrent</string>
-    <string name="scraper_help">Wklej manifest URL własnego Stremio addon (kończący się w / manifest.json). Z ustawieniem URL, Torrent jest włączony; bez niego jest wyłączony. Jest przechowywany na tym urządzeniu.</string>
+    <string name="scraper_help">Wybierz Torrentio albo wklej adres manifestu własnego dodatku Stremio (kończy się na /manifest.json). Wybrany adres jest wczytywany i przechowywany zaszyfrowany na tym urządzeniu.</string>
+    <string name="scraper_source">Dodatek</string>
+    <string name="scraper_torrentio">Torrentio (standard)</string>
+    <string name="scraper_torrentio_desc">Zwykła wersja ze wszystkimi standardowymi źródłami.</string>
+    <string name="scraper_lite">Torrentio Lite</string>
+    <string name="scraper_lite_desc">Lżejsza wersja z jednym strumieniem na jakość (4K, 1080p, 720p).</string>
+    <string name="scraper_custom">Własny adres</string>
+    <string name="scraper_custom_desc">Wpisz adres manifest.json i wybierz go jako źródło.</string>
     <string name="scraper_current">Bieżące: %1$s</string>
     <string name="scraper_none">brak</string>
     <string name="scraper_url_label">Addon manifest URL</string>
