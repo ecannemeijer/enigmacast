@@ -217,7 +217,11 @@ class TorrentViewModel @Inject constructor(
 
     internal val cinemaOwner: PlaybackOwner get() = owner
 
+    /** The app left the screen: a torrent still loading or being prepared is stopped like Back does. */
+    private val backgroundListener: () -> Unit = { stopForBackground() }
+
     init {
+        owner.addBackgroundListener(backgroundListener)
         reload(); loadGenres()
         viewModelScope.launch {
             settingsRepository.settings.collect {
@@ -1795,7 +1799,27 @@ class TorrentViewModel @Inject constructor(
         if (front) owner.foreground = o else if (owner.foreground == o) owner.foreground = null
     }
 
+    /**
+     * The app went to the background. A playing torrent is stopped by [stopPlayback] (its position
+     * saved for the next resume). One that is still loading, looked up or prepared (also under the
+     * Cinema intro) owned no playback yet, so it kept downloading: it is cancelled like Back on the
+     * loading page. Afterwards leftovers in cache/torrents are deleted once the stop is done.
+     */
+    private fun stopForBackground() {
+        if (cinema != null) {
+            EnigmaLog.player("app in background: cinema intro cancelled")
+            cancelCinema()
+        } else if (playing == null &&
+            (overlay is TorrentOverlay.Loading || loadJob?.isActive == true || stepJob?.isActive == true || autoRun != null)
+        ) {
+            EnigmaLog.player("app in background: torrent loading cancelled")
+            cancelLoading()
+        }
+        engine.sweepLeftovers("background")
+    }
+
     override fun onCleared() {
+        owner.removeBackgroundListener(backgroundListener)
         cinema = null
         cinemaRun = null
         cancelAuto()

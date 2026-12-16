@@ -7,6 +7,7 @@ import com.enigmacast.domain.torrent.StreamWindow
 import kotlinx.coroutines.launch
 import com.enigmacast.domain.torrent.TorrentStream
 import com.enigmacast.util.EnigmaLog
+import kotlinx.coroutines.sync.withLock
 import com.frostwire.jlibtorrent.Priority
 import com.frostwire.jlibtorrent.SessionManager
 import com.frostwire.jlibtorrent.SessionParams
@@ -100,6 +101,13 @@ class TorrentEngine @Inject constructor(@ApplicationContext private val context:
     private var windowJob: kotlinx.coroutines.Job? = null
     /** Removing the last torrent and deleting its files (off the caller's thread). */
     @Volatile private var cleanupJob: kotlinx.coroutines.Job? = null
+    /**
+     * open() calls in progress: during the metadata fetch [active] is still null, so the folder
+     * of a torrent that is loading must not be swept as a leftover.
+     */
+    private val opening = java.util.concurrent.atomic.AtomicInteger()
+    /** Held while a new torrent folder is made and while leftovers are swept, so the two never overlap. */
+    private val diskMutex = kotlinx.coroutines.sync.Mutex()
     /** Wakes the window loop at once (a new Range request / seek, a reader waiting for a piece). */
     private val wake = kotlinx.coroutines.channels.Channel<Unit>(kotlinx.coroutines.channels.Channel.CONFLATED)
     /** Notified on every finished (hash-checked) piece; readers wait on it instead of sleeping. */
@@ -213,7 +221,22 @@ class TorrentEngine @Inject constructor(@ApplicationContext private val context:
      * and waits only for the piece there (≈4 MB, plus the header on a resume). Returns the
      * local http address to play; the server blocks on any piece still missing.
      */
-    suspend fun open(stream: TorrentStream, resumeMs: Long = 0, durationMs: Long = 0): String = withContext(Dispatchers.IO) {
+    suspend fun open(stream: TorrentStream, resumeMs: Long = 0, durationMs: Long = 0): String {
+        opening.incrementAndGet()
+        try {
+            // A sweep of leftovers may be deleting folders: let it finish first.
+            diskMutex.lock()
+            try {
+                return openNow(stream, resumeMs, durationMs)
+            } finally {
+                diskMutex.unlock()
+            }
+        } finally {
+            opening.decrementAndGet()
+        }
+    }
+
+    private suspend fun openNow(stream: TorrentStream, resumeMs: Long, durationMs: Long): String = withContext(Dispatchers.IO) {
         stopActive()
         cleanupJob?.join()
         val magnet = StremioStreams.magnet(stream) ?: throw IOException("no info hash")
@@ -534,12 +557,42 @@ class TorrentEngine @Inject constructor(@ApplicationContext private val context:
         cleanupJob = scope.launch {
             previous?.join()
             if (handle != null) runCatching { sm?.remove(handle) }
+            deleteFolder(folder)
+        }
+    }
+
+    /** Deletes [folder]; libtorrent can release its files a moment after remove(), so try again briefly. */
+    private suspend fun deleteFolder(folder: File) {
+        repeat(DELETE_ATTEMPTS) {
             runCatching { folder.deleteRecursively() }
+            if (!folder.exists()) return
+            kotlinx.coroutines.delay(DELETE_RETRY_MS)
+        }
+        runCatching { folder.deleteRecursively() }
+    }
+
+    /**
+     * App start or app in the background: deletes everything left in cache/torrents when no torrent
+     * is running or loading (leftovers of a crash, a force stop, or a file libtorrent still held
+     * when its folder was deleted). Runs on the engine's IO scope.
+     */
+    fun sweepLeftovers(reason: String) {
+        scope.launch {
+            cleanupJob?.join()
+            diskMutex.withLock {
+                if (active != null || opening.get() > 0) return@withLock
+                val leftovers = dir.listFiles() ?: return@withLock
+                if (leftovers.isEmpty()) return@withLock
+                leftovers.forEach { deleteFolder(it) }
+                EnigmaLog.player("torrent cache swept ($reason): ${leftovers.size} leftover(s)")
+            }
         }
     }
 
     companion object {
         const val METADATA_TIMEOUT_S = 60
+        private const val DELETE_ATTEMPTS = 6
+        private const val DELETE_RETRY_MS = 500L
         const val BUFFER_TIMEOUT_MS = 5 * 60_000L
         const val READ_TIMEOUT_MS = 60_000L
         const val WINDOW_TICK_MS = 500L

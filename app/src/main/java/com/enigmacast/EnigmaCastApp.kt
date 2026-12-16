@@ -10,6 +10,7 @@ class EnigmaCastApp : Application() {
     @javax.inject.Inject lateinit var recordingTunerGuard: com.enigmacast.live.RecordingTunerGuard
     @javax.inject.Inject lateinit var userSync: com.enigmacast.data.enigmasync.UserSyncScheduler
     @javax.inject.Inject lateinit var secrets: com.enigmacast.data.security.SecretStore
+    @javax.inject.Inject lateinit var torrentEngine: com.enigmacast.torrent.TorrentEngine
 
     override fun onCreate() {
         if (BuildConfig.DEBUG) {
@@ -30,9 +31,38 @@ class EnigmaCastApp : Application() {
         com.enigmacast.playback.SubtitleStyleStore.init(this)
         recordingTunerGuard.start()
         userSync.start()
+        cleanCaches()
         com.enigmacast.data.telemetry.Telemetry.onAppStart(this)
         if (BuildConfig.DEBUG) {
             Timber.plant(Timber.DebugTree())
         }
+    }
+
+    /**
+     * Storage that used to grow without end, cleaned off Main: torrent files left by a crash or a
+     * force stop, TMDB answers older than a day (capped at 50 MB), SubSource subtitles older than a
+     * week, and the update APK once that version runs.
+     */
+    private fun cleanCaches() {
+        Thread({
+            runCatching { torrentEngine.sweepLeftovers("start") }
+            val cleanup = com.enigmacast.data.cache.StorageCleanup
+            runCatching {
+                cleanup.trim(java.io.File(cacheDir, "tmdb"), cleanup.TMDB_MAX_AGE_MS, cleanup.TMDB_MAX_BYTES)
+            }
+            runCatching {
+                cleanup.trim(java.io.File(cacheDir, "subsource"), cleanup.SUBSOURCE_MAX_AGE_MS, null)
+            }
+            runCatching {
+                cleanup.deleteInstalledUpdate(
+                    java.io.File(cacheDir, "updates"),
+                    BuildConfig.VERSION_CODE.toLong(),
+                    apkVersionCode = { apk ->
+                        @Suppress("DEPRECATION")
+                        packageManager.getPackageArchiveInfo(apk.path, 0)?.longVersionCode
+                    },
+                )
+            }
+        }, "cache-cleanup").start()
     }
 }

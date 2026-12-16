@@ -745,6 +745,8 @@ class AppViewModel @Inject constructor(
         recordings.clearNowPlaying()
         playback.stop()
         playbackOwner.stopCurrent()
+        // A torrent that is still loading or being prepared (also during the Cinema intro) owns no playback yet.
+        playbackOwner.notifyBackground()
     }
 
     /** Back on screen: playback is allowed again and the player screen restarts its channel. */

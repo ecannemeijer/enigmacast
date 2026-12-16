@@ -71,6 +71,22 @@ class PlaybackOwner @Inject constructor() {
         setCurrent(owner)
     }
 
+    private val backgroundListeners = ArrayList<() -> Unit>()
+
+    /** Called on the main thread after [stopCurrent] when the app left the screen. */
+    fun addBackgroundListener(listener: () -> Unit) {
+        if (listener !in backgroundListeners) backgroundListeners += listener
+    }
+
+    fun removeBackgroundListener(listener: () -> Unit) {
+        backgroundListeners.remove(listener)
+    }
+
+    /** The app left the screen: the players that do not own playback yet stop their preparation. */
+    fun notifyBackground() {
+        backgroundListeners.toList().forEach { runCatching { it() } }
+    }
+
     /** The app left the screen: stop whoever is playing so the sound does not continue. */
     fun stopCurrent() {
         val owner = current ?: return
