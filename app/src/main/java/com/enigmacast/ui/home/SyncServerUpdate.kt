@@ -88,6 +88,16 @@ class SyncServerUpdateViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Settings > Sync server opens while paired: check in the background and show the result on the
+     * card. The startup check resets its own result to Idle, so without this the paired card never
+     * said that a newer sync server is available. Never opens the dialog or installs anything.
+     */
+    fun refreshStatus() {
+        if (state.value is State.Checking || state.value is State.Updating) return
+        viewModelScope.launch { runCatching { updater.check() } }
+    }
+
     fun later() {
         updater.postpone(prompt?.latest)
         prompt = null

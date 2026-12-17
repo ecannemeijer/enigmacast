@@ -545,7 +545,10 @@ fun SyncServerCard(
                     stringResource(R.string.sync_server_status),
                     stringResource(R.string.sync_server_connected, model.linkedHost, model.linkedRole),
                 )
-                LaunchedEffect(model.linkedHost) { model.refreshMemory() }
+                LaunchedEffect(model.linkedHost) {
+                    model.refreshMemory()
+                    updates.refreshStatus()
+                }
                 model.memory?.let { memory ->
                     InfoRow(
                         stringResource(R.string.sync_server_memory),
@@ -571,7 +574,8 @@ fun SyncServerCard(
                 val updateState by updates.state.collectAsState()
                 val lastCheck by updates.last.collectAsState()
                 // Hotel mode: guests are never asked, so the owner sees it here behind the PIN.
-                lastCheck?.takeIf { updates.hotelMode && it.verdict == SyncServerVersions.Verdict.OUTDATED }?.let {
+                // Hotel mode keeps its own notice; otherwise the status row below shows the check result.
+                lastCheck?.takeIf { updates.hotelMode && updateState is SyncServerUpdater.State.Idle && it.verdict == SyncServerVersions.Verdict.OUTDATED }?.let {
                     InfoRow(stringResource(R.string.sync_update_title), stringResource(R.string.sync_update_hotel_notice, it.runningText, it.latest ?: "?"))
                 }
                 val linkedUpdating = updateState is SyncServerUpdater.State.Checking || updateState is SyncServerUpdater.State.Updating
