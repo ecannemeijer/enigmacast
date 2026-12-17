@@ -111,6 +111,20 @@ class SyncServerViewModel @Inject constructor(
         viewModelScope.launch { if (busy) step = res }
     }
 
+    /** Free memory of the paired receiver (sync server 0.3.4+), null while unknown or on older servers. */
+    var memory by mutableStateOf<com.enigmacast.domain.sync.SyncServerMemory?>(null)
+        private set
+
+    /** Reads the receiver's free memory from the paired sync server; keeps the row hidden when it cannot. */
+    fun refreshMemory() {
+        viewModelScope.launch {
+            val config = client.config()
+            memory = if (config == null) null else withContext(Dispatchers.IO) {
+                runCatching { client.serverMemory(config) }.getOrNull()
+            }
+        }
+    }
+
     /** The last sync run's outcome (shown as "sync incomplete" while profiles or parts failed). */
     val health = engine.health
 
@@ -531,6 +545,18 @@ fun SyncServerCard(
                     stringResource(R.string.sync_server_status),
                     stringResource(R.string.sync_server_connected, model.linkedHost, model.linkedRole),
                 )
+                LaunchedEffect(model.linkedHost) { model.refreshMemory() }
+                model.memory?.let { memory ->
+                    InfoRow(
+                        stringResource(R.string.sync_server_memory),
+                        stringResource(
+                            R.string.sync_server_memory_value,
+                            com.enigmacast.domain.sync.SyncServerMemory.format(memory.availableBytes),
+                            com.enigmacast.domain.sync.SyncServerMemory.format(memory.totalBytes),
+                            memory.percentFree,
+                        ),
+                    )
+                }
                 val health by model.health.collectAsState()
                 if (health.incomplete) {
                     InfoRow(

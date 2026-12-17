@@ -1110,6 +1110,8 @@
     <string name="sync_server_claim">Yöneticiyi devral</string>
     <string name="sync_server_claimed">Yönetim devralındı. Diğer tüm cihazların bağlantısı kesildi ve yeniden eşleştirilmesi gerekiyor (Yeni bir kodla birlikte). Yeni kurtarma kodunu kaydedin: %1$s. Önceki kod artık çalışmıyor.</string>
     <string name="sync_server_connected">%1$s\'a %2$s olarak bağlandı. Bir profil seçmek onu senkronize eder.</string>
+    <string name="sync_server_memory">Boş bellek</string>
+    <string name="sync_server_memory_value">%1$s / %2$s (%%%3$d)</string>
     <string name="sync_server_last_sync">Son senkronizasyon</string>
     <string name="sync_server_incomplete_profiles">Eksik: %1$d / %2$d profilleri güncellenemedi. Otomatik olarak yeniden deneniyor.</string>
     <string name="sync_server_incomplete">Eksik: Her şey senkronize edilemedi. Otomatik olarak yeniden deneniyor.</string>

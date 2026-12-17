@@ -1646,6 +1646,8 @@
     <string name="sync_server_claim">Admin übernehmen</string>
     <string name="sync_server_claimed">Verwaltung übernommen. Alle anderen Geräte wurden getrennt und müssen neu gekoppelt werden (Companion mit einem neuen Code). Bewahre den neuen Wiederherstellungscode auf: %1$s. Der vorherige Code funktioniert nicht mehr.</string>
     <string name="sync_server_connected">Verbunden mit %1$s als %2$s. Ein Profil wählen synchronisiert es sofort.</string>
+    <string name="sync_server_memory">Freier Speicher</string>
+    <string name="sync_server_memory_value">%1$s von %2$s (%3$d%%)</string>
     <string name="sync_server_last_sync">Letzte Synchronisierung</string>
     <string name="sync_server_incomplete_profiles">Unvollständig: %1$d von %2$d Profilen konnten nicht aktualisiert werden. Wird automatisch erneut versucht.</string>
     <string name="sync_server_incomplete">Unvollständig: Nicht alles konnte synchronisiert werden. Wird automatisch erneut versucht.</string>

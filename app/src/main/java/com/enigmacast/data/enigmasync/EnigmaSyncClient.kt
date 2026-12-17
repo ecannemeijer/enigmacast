@@ -114,6 +114,21 @@ class EnigmaSyncClient @Inject constructor(
         }
     }
 
+    /**
+     * Free and total memory of the receiver from the pinned /api/v1/health. Sync servers before
+     * 0.3.4 do not send `memory`: null. A failure to connect throws.
+     */
+    fun serverMemory(config: SyncServerConfig): com.enigmacast.domain.sync.SyncServerMemory? {
+        val client = pinnedClient(config.host, config.pin)
+        val request = Request.Builder().url("https://${config.host}:8740/api/v1/health").header("Connection", "close").get().build()
+        client.newCall(request).execute().use { response ->
+            if (!response.isSuccessful) error("sync ${response.code}")
+            val memory = runCatching { org.json.JSONObject(response.body.string()).optJSONObject("memory") }.getOrNull() ?: return null
+            fun long(key: String): Long? = if (memory.has(key)) memory.optLong(key, -1L).takeIf { it >= 0 } else null
+            return com.enigmacast.domain.sync.SyncServerMemory.of(long("availableBytes"), long("totalBytes"))
+        }
+    }
+
     /** Pin already stored for this receiver, if this device was installed or claimed before. */
     fun storedPin(host: String): String? {
         val pin = secrets.read(PIN).orEmpty()
