@@ -2314,4 +2314,15 @@
     <string name="touch_volume_desc">Telefonda sesi değiştirmek için görüntünün sağ kenarında yukarı veya aşağı kaydırın. TV kumandası aynı kalır.</string>
     <string name="quick_info_session">Bu izleme: %1$s</string>
     <string name="often_now_title">Genellikle bu saatte</string>
+    <string name="playback_info">Oynatma bilgisi</string>
+    <string name="playback_info_desc">Torrent oynatırken indirme hızı, eşler, arabellek, atlanan kareler ve kod çözücüleri gösterir</string>
+    <string name="diag_download">İndirme</string>
+    <string name="diag_peers">Eşler (seed)</string>
+    <string name="diag_buffer">Arabellek</string>
+    <string name="diag_dropped">Atlanan kareler</string>
+    <string name="diag_video">Video</string>
+    <string name="diag_audio">Ses</string>
+    <string name="diag_display">Ekran</string>
+    <string name="diag_engine">Motor</string>
+    <string name="passthrough_hint">%1$s sesi bu cihaz tarafından çözülüyor. Soundbar veya alıcınız doğrudan çalabilir: %2$s › %3$s › %4$s › HDMI</string>
 </resources>

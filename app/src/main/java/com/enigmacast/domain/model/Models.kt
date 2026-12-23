@@ -113,10 +113,15 @@ data class PlaybackSettings(
     /** Safe video output for devices that garble the picture. Automatic turns it on for known devices. */
     val videoCompatibility: VideoCompatibility = VideoCompatibility.AUTO,
     /**
-     * Automatic frame rate: the TV's refresh rate follows the video (50 Hz for 25/50 fps, 24 Hz for
-     * films, 60 Hz for 30/60 fps) while a player fills the screen. Missing in older settings, so off.
+     * Automatic frame rate as the user chose it: the TV's refresh rate follows the video (50 Hz for
+     * 25/50 fps, 24 Hz for films, 60 Hz for 30/60 fps) while a player fills the screen. Null (missing
+     * in older settings, never chosen) follows [FrameRateDefaults]: Start on a TV, off elsewhere.
+     * Stored under the old key, so a choice saved before keeps applying.
      */
-    val autoFrameRate: AutoFrameRateMode = AutoFrameRateMode.OFF,
+    @SerialName("autoFrameRate")
+    val autoFrameRateChoice: AutoFrameRateMode? = null,
+    /** Torrent playback info panel (download, buffer, dropped frames, decoders). Off by default. */
+    val torrentDiagnostics: Boolean = false,
     /** Blank follows the app language. Otherwise a two-letter trailer language (en, nl, it, de, fr, es). */
     val trailerLanguage: String = "",
     val trailerEnglishFallback: Boolean = true,
@@ -124,7 +129,14 @@ data class PlaybackSettings(
     val trailerAllowTeasers: Boolean = true,
     val trailerAutoPlay: Boolean = true,
     val trailerFullscreen: Boolean = true,
-)
+) {
+    /** The automatic frame rate in effect: the user's choice, else this device's default. */
+    val autoFrameRate: AutoFrameRateMode
+        get() = com.enigmacast.domain.player.FrameRateDefaults.effective(
+            autoFrameRateChoice,
+            com.enigmacast.domain.player.FrameRateDefaults.television,
+        )
+}
 
 /** Off; switch once when fullscreen playback starts; or follow every change (zaps, next episode). */
 @Serializable

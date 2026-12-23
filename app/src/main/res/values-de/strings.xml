@@ -2312,4 +2312,15 @@
     <string name="touch_volume_desc">Auf einem Telefon wischst du am rechten Bildrand nach oben oder unten, um die Lautstärke zu ändern. Die TV-Fernbedienung bleibt unverändert.</string>
     <string name="quick_info_session">Diese Wiedergabe: %1$s</string>
     <string name="often_now_title">Oft um diese Zeit</string>
+    <string name="playback_info">Wiedergabe-Info</string>
+    <string name="playback_info_desc">Zeigt Downloadrate, Peers, Puffer, verworfene Bilder und Decoder bei der Torrent-Wiedergabe</string>
+    <string name="diag_download">Download</string>
+    <string name="diag_peers">Peers (Seeds)</string>
+    <string name="diag_buffer">Puffer</string>
+    <string name="diag_dropped">Verworfene Bilder</string>
+    <string name="diag_video">Video</string>
+    <string name="diag_audio">Audio</string>
+    <string name="diag_display">Anzeige</string>
+    <string name="diag_engine">Engine</string>
+    <string name="passthrough_hint">%1$s-Ton wird von diesem Gerät dekodiert. Deine Soundbar oder dein Receiver kann ihn direkt wiedergeben: %2$s › %3$s › %4$s › HDMI</string>
 </resources>

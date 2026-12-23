@@ -2307,4 +2307,15 @@
     <string name="touch_volume_desc">Op een telefoon veeg je omhoog of omlaag langs de rechterkant van het beeld om het volume te wijzigen. De tv-afstandsbediening blijft zoals die is.</string>
     <string name="quick_info_session">Deze kijkbeurt: %1$s</string>
     <string name="often_now_title">Vaak om deze tijd</string>
+    <string name="playback_info">Afspeelinfo</string>
+    <string name="playback_info_desc">Toont downloadsnelheid, peers, buffer, overgeslagen beelden en decoders tijdens torrent-afspelen</string>
+    <string name="diag_download">Download</string>
+    <string name="diag_peers">Peers (seeds)</string>
+    <string name="diag_buffer">Buffer</string>
+    <string name="diag_dropped">Overgeslagen beelden</string>
+    <string name="diag_video">Video</string>
+    <string name="diag_audio">Audio</string>
+    <string name="diag_display">Scherm</string>
+    <string name="diag_engine">Engine</string>
+    <string name="passthrough_hint">%1$s-geluid wordt door dit apparaat gedecodeerd. Je soundbar of receiver kan het direct afspelen: %2$s › %3$s › %4$s › HDMI</string>
 </resources>

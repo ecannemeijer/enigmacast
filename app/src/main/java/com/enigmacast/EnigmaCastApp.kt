@@ -23,6 +23,8 @@ class EnigmaCastApp : Application() {
         // Hotel mode decides the first screen: its small prefs file is read off Main before it is needed.
         Thread({ runCatching { getSharedPreferences(com.enigmacast.data.hotel.HotelStore.FILE, MODE_PRIVATE).all } }, "hotel-preload").start()
         super.onCreate()
+        // Automatic frame rate defaults to Start on a TV (until the user chooses).
+        com.enigmacast.domain.player.FrameRateDefaults.television = com.enigmacast.playback.DeviceTier.television(this)
         // Media3's DefaultLoadControl warning floods logcat during a stalled start: off in release, throttled in debug.
         com.enigmacast.playback.Media3Logging.install(release = !BuildConfig.DEBUG)
         // Decrypt the stored secrets off Main, before the first screen asks for settings.

@@ -2597,6 +2597,12 @@ private fun VideoDecoderCard(viewModel: SettingsViewModel) {
             selectedIndex = afrModes.indexOf(all.playback.autoFrameRate),
             onSelect = { viewModel.setAutoFrameRate(afrModes[it]) },
         )
+        ToggleRow(
+            title = stringResource(R.string.playback_info),
+            description = stringResource(R.string.playback_info_desc),
+            checked = all.playback.torrentDiagnostics,
+            onCheckedChange = viewModel::setTorrentDiagnostics,
+        )
     }
 }
 

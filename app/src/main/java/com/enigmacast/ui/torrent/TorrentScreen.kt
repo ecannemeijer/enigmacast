@@ -1147,6 +1147,18 @@ private fun TorrentPlayer(model: TorrentViewModel) {
             LaunchedEffect(res) { kotlinx.coroutines.delay(4_000); model.subsNotice = null }
             Text(stringResource(res), color = Color.White, modifier = Modifier.align(Alignment.TopCenter).padding(top = 72.dp).background(Color.Black.copy(alpha = 0.6f)).padding(8.dp))
         }
+        if (model.showDiagnostics) model.diagnostics?.let { d ->
+            PlaybackInfoPanel(d, Modifier.align(Alignment.TopEnd).padding(top = 24.dp, end = 24.dp))
+        }
+        model.passthroughHint?.let { codec ->
+            Text(
+                stringResource(R.string.passthrough_hint, codec, stringResource(R.string.settings), stringResource(R.string.settings_playback), stringResource(R.string.audio_output)),
+                color = Color.White,
+                fontSize = 14.sp,
+                modifier = Modifier.align(Alignment.BottomCenter).padding(bottom = 96.dp, start = 48.dp, end = 48.dp)
+                    .background(Color.Black.copy(alpha = 0.75f)).padding(horizontal = 14.dp, vertical = 10.dp),
+            )
+        }
         model.autoBanner?.let { b ->
             Column(
                 horizontalAlignment = Alignment.CenterHorizontally,

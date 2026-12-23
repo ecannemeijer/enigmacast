@@ -15,8 +15,13 @@ object BufferPolicy {
     enum class Kind {
         /** Enigma2 live/recordings, the picture-in-picture inset: seconds of buffer are enough. */
         LIVE,
-        /** IPTV and Torrent films/series: as much read-ahead as the heap safely allows. */
+        /** IPTV films/series: as much read-ahead as the heap safely allows. */
         VOD,
+        /**
+         * Torrent films/series: a larger share of the heap. A late piece stalls the player, so
+         * seconds in memory matter more than for IPTV. Low-RAM devices fall back to [VOD].
+         */
+        TORRENT,
     }
 
     /** Below this, a player that stopped loading has nothing it can play (Media3's own floor). */
@@ -55,10 +60,18 @@ object BufferPolicy {
         )
     }
 
+    /** Buffer times for torrents (Media3 DefaultLoadControl): keep 30–60 s, start after 5 s, 10 s after a stall. */
+    val TORRENT = LiveDurations(minMs = 30_000, maxMs = 60_000, playbackMs = 5_000, rebufferMs = 10_000)
+
+    /** The byte target of the torrent player: [Kind.VOD]'s on a low-RAM device, else [Kind.TORRENT]'s. */
+    fun torrentTargetBytes(maxHeapBytes: Long, lowRam: Boolean): Int =
+        targetBytes(maxHeapBytes, if (lowRam) Kind.VOD else Kind.TORRENT)
+
     fun targetBytes(maxHeapBytes: Long, kind: Kind): Int {
         val (fraction, min, max) = when (kind) {
             Kind.LIVE -> Triple(0.12, 16L * MB, 64L * MB)
             Kind.VOD -> Triple(0.25, 32L * MB, 160L * MB)
+            Kind.TORRENT -> Triple(0.30, 32L * MB, 192L * MB)
         }
         val heap = maxHeapBytes.takeIf { it > 0 && it != Long.MAX_VALUE } ?: (256L * MB)
         return (heap * fraction).toLong().coerceIn(min, max).toInt()

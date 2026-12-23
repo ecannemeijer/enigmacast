@@ -71,4 +71,26 @@ class BufferPolicyTest {
         val odd = BufferPolicy.LiveDurations(minMs = 1_000, maxMs = 400, playbackMs = 3_000, rebufferMs = 0)
         assertEquals(BufferPolicy.LiveDurations(1_000, 1_000, 1_000, 250), BufferPolicy.live(lowLatency = true, fastStart = false, custom = odd))
     }
+
+    @Test
+    fun torrentBuffersAreLongerThanVod() {
+        val d = BufferPolicy.TORRENT
+        assertEquals(5_000, d.playbackMs)
+        assertEquals(10_000, d.rebufferMs)
+        assertEquals(30_000, d.minMs)
+        assert(d.maxMs >= d.minMs)
+    }
+
+    @Test
+    fun torrentByteCapGrowsOnlyWithMemory() {
+        val mb = 1L shl 20
+        // 2 GB TV, 192 MB heap, low RAM: same as VOD, no larger.
+        assertEquals(BufferPolicy.targetBytes(192 * mb, BufferPolicy.Kind.VOD), BufferPolicy.torrentTargetBytes(192 * mb, lowRam = true))
+        // 256 MB heap: 30 %, more than VOD's.
+        val big = BufferPolicy.torrentTargetBytes(256 * mb, lowRam = false)
+        assert(big > BufferPolicy.targetBytes(256 * mb, BufferPolicy.Kind.VOD))
+        // Never above 192 MB, never more than 30 % of the heap.
+        assertEquals((192 * mb).toInt(), BufferPolicy.torrentTargetBytes(2048 * mb, lowRam = false))
+        assert(BufferPolicy.torrentTargetBytes(128 * mb, lowRam = false) <= (128 * mb * 0.30).toInt())
+    }
 }

@@ -2314,4 +2314,15 @@
     <string name="touch_volume_desc">Na telefonie przesuń w górę lub w dół przy prawej krawędzi obrazu, aby zmienić głośność. Pilot telewizora pozostaje bez zmian.</string>
     <string name="quick_info_session">To oglądanie: %1$s</string>
     <string name="often_now_title">Często o tej porze</string>
+    <string name="playback_info">Informacje o odtwarzaniu</string>
+    <string name="playback_info_desc">Pokazuje prędkość pobierania, peery, bufor, pominięte klatki i dekodery podczas odtwarzania torrentów</string>
+    <string name="diag_download">Pobieranie</string>
+    <string name="diag_peers">Peery (seedy)</string>
+    <string name="diag_buffer">Bufor</string>
+    <string name="diag_dropped">Pominięte klatki</string>
+    <string name="diag_video">Wideo</string>
+    <string name="diag_audio">Dźwięk</string>
+    <string name="diag_display">Ekran</string>
+    <string name="diag_engine">Silnik</string>
+    <string name="passthrough_hint">Dźwięk %1$s jest dekodowany przez to urządzenie. Soundbar lub amplituner może odtworzyć go bezpośrednio: %2$s › %3$s › %4$s › HDMI</string>
 </resources>

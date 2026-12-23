@@ -2316,4 +2316,15 @@
     <string name="touch_volume_desc">Sur un téléphone, glissez vers le haut ou le bas sur le bord droit de l\'image pour changer le volume. La télécommande du téléviseur ne change pas.</string>
     <string name="quick_info_session">Cette lecture : %1$s</string>
     <string name="often_now_title">Souvent à cette heure</string>
+    <string name="playback_info">Infos de lecture</string>
+    <string name="playback_info_desc">Affiche le débit, les pairs, le tampon, les images perdues et les décodeurs pendant la lecture torrent</string>
+    <string name="diag_download">Débit</string>
+    <string name="diag_peers">Pairs (seeds)</string>
+    <string name="diag_buffer">Tampon</string>
+    <string name="diag_dropped">Images perdues</string>
+    <string name="diag_video">Vidéo</string>
+    <string name="diag_audio">Audio</string>
+    <string name="diag_display">Écran</string>
+    <string name="diag_engine">Moteur</string>
+    <string name="passthrough_hint">Le son %1$s est décodé par cet appareil. Votre barre de son ou ampli peut le lire directement : %2$s › %3$s › %4$s › HDMI</string>
 </resources>

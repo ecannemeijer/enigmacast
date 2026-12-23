@@ -393,9 +393,9 @@ class CompanionSettingsHost @Inject constructor(
             "playback.autoFrameRate" to { s, v ->
                 s.copy(
                     playback = s.playback.copy(
-                        autoFrameRate = runCatching {
+                        autoFrameRateChoice = runCatching {
                             AutoFrameRateMode.valueOf(v.string(s.playback.autoFrameRate.name))
-                        }.getOrDefault(s.playback.autoFrameRate),
+                        }.getOrDefault(s.playback.autoFrameRateChoice),
                     ),
                 )
             },

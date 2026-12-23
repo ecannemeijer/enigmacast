@@ -182,6 +182,59 @@ class TorrentViewModel @Inject constructor(
 
     /** HDMI passthrough setting for the torrent player (off: audio decoded to PCM). */
     @Volatile private var hdmiPassthrough = false
+
+    /** Playback info panel over the torrent player (setting, off by default). */
+    var showDiagnostics by mutableStateOf(false)
+        private set
+    var diagnostics by mutableStateOf<com.enigmacast.domain.player.PlaybackDiagnostics?>(null)
+        private set
+
+    /** Codec name ("DTS", "TrueHD", …) for the one-time HDMI passthrough suggestion, null when hidden. */
+    var passthroughHint by mutableStateOf<String?>(null)
+        private set
+    fun dismissPassthroughHint() { passthroughHint = null }
+    private val hintPrefs by lazy { context.getSharedPreferences("torrent_player", Context.MODE_PRIVATE) }
+
+    /** A surround track the TV/box decodes itself while a soundbar or receiver could: suggest passthrough once. */
+    private fun onAudioFormat(mime: String?) {
+        val shown = hintPrefs.getBoolean(HINT_KEY, false)
+        val external = com.enigmacast.playback.ExternalAudio.connected(context, com.enigmacast.domain.player.FrameRateDefaults.television)
+        if (!com.enigmacast.domain.player.PassthroughHint.shouldShow(hdmiPassthrough, mime, external, shown)) return
+        val codec = com.enigmacast.domain.player.PassthroughHint.codecName(mime) ?: return
+        hintPrefs.edit().putBoolean(HINT_KEY, true).apply()
+        EnigmaLog.player("passthrough hint shown for $codec (external audio device)")
+        viewModelScope.launch {
+            passthroughHint = codec
+            delay(12_000)
+            if (passthroughHint == codec) passthroughHint = null
+        }
+    }
+
+    private val diagListener = com.enigmacast.playback.PlaybackDiagnosticsListener { mime ->
+        viewModelScope.launch { onAudioFormat(mime) }
+    }
+
+    private fun updateDiagnostics(p: ExoPlayer) {
+        val stats = engine.progress.value
+        val v = p.videoFormat
+        val a = p.audioFormat
+        diagnostics = com.enigmacast.domain.player.PlaybackDiagnostics(
+            downloadBps = stats.downloadBps,
+            peers = stats.peers,
+            seeds = stats.seeds,
+            playerBufferMs = p.totalBufferedDuration,
+            droppedFrames = diagListener.droppedFrames,
+            videoDecoder = diagListener.videoDecoder,
+            videoMime = v?.sampleMimeType,
+            width = v?.width ?: 0,
+            height = v?.height ?: 0,
+            fps = v?.frameRate?.takeIf { it > 0f } ?: 0f,
+            audioDecoder = diagListener.audioDecoder ?: if (a != null && hdmiPassthrough) "passthrough" else null,
+            audioMime = a?.sampleMimeType,
+            channels = a?.channelCount?.takeIf { it > 0 } ?: 0,
+            engine = engine.profile.name,
+        )
+    }
     /** Settings › Torrent: automatic stream selection and its preferences. */
     @Volatile private var selection = com.enigmacast.domain.torrent.smart.TorrentSelectionSettings()
     @Volatile private var cinemaSettings = com.enigmacast.domain.cinema.CinemaSettings()
@@ -226,6 +279,8 @@ class TorrentViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.settings.collect {
                 hdmiPassthrough = it.playback.hdmiPassthrough
+                showDiagnostics = it.playback.torrentDiagnostics
+                if (!showDiagnostics) diagnostics = null
                 selection = it.torrentSelection.sanitized()
                 cinemaSettings = it.cinema.sanitized()
                 browseLayout = it.browseLayout
@@ -900,12 +955,14 @@ class TorrentViewModel @Inject constructor(
         val softwareAudio = com.enigmacast.playback.SoftwareAudio("torrent")
         ExoPlayer.Builder(context)
             // Read-ahead capped to the heap: Media3's default (~144 MB) does not fit many TV boxes.
-            .setLoadControl(com.enigmacast.playback.PlayerBuffers.vod())
+            .setLoadControl(com.enigmacast.playback.PlayerBuffers.torrent(context))
             .setRenderersFactory(com.enigmacast.ui.xtream.IptvRenderersFactory(context, audioSync, subtitleSync, audio = softwareAudio) { hdmiPassthrough })
             .setTrackSelector(selector)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
             .build().also { p ->
                 p.addAnalyticsListener(sessionCounter)
+                diagListener.reset()
+                p.addAnalyticsListener(diagListener)
                 p.addListener(object : Player.Listener {
                     override fun onPlaybackStateChanged(state: Int) {
                         if (state == Player.STATE_BUFFERING && playerState.playbackState == "READY") {
@@ -1102,6 +1159,11 @@ class TorrentViewModel @Inject constructor(
                     // Only a seekable file: on one without an index this seek would restart it at 0.
                     if (p.isCurrentMediaItemSeekable) p.seekTo(position)
                     else EnigmaLog.subs("torrent starved at ${position}ms but not seekable: no reload seek")
+                }
+                if (showDiagnostics && n % 2 == 1) {
+                    // Panel on: fresh peer/speed numbers every second (otherwise every 5 s).
+                    if (n % 10 != 9) kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) { engine.refreshStats() }
+                    if (player === p) updateDiagnostics(p)
                 }
                 if (++n % 10 == 0) {
                     saveResume()
@@ -2401,6 +2463,7 @@ class TorrentViewModel @Inject constructor(
     }
 
     companion object {
+        private const val HINT_KEY = "passthrough_hint_shown"
         const val SEARCH_DEBOUNCE_MS = 450L
         private const val EXTERNAL_PREFIX = "ext:"
     }

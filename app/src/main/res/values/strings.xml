@@ -2315,4 +2315,15 @@
     <string name="touch_volume_desc">On a phone, swipe up or down along the right side of the picture to change the volume. The TV remote is left as it is.</string>
     <string name="quick_info_session">This viewing: %1$s</string>
     <string name="often_now_title">Often around this time</string>
+    <string name="playback_info">Playback info</string>
+    <string name="playback_info_desc">Shows download speed, peers, buffer, dropped frames and decoders over torrent playback</string>
+    <string name="diag_download">Download</string>
+    <string name="diag_peers">Peers (seeds)</string>
+    <string name="diag_buffer">Buffer</string>
+    <string name="diag_dropped">Dropped frames</string>
+    <string name="diag_video">Video</string>
+    <string name="diag_audio">Audio</string>
+    <string name="diag_display">Display</string>
+    <string name="diag_engine">Engine</string>
+    <string name="passthrough_hint">%1$s sound is decoded by this device. Your soundbar or receiver can play it directly: %2$s › %3$s › %4$s › HDMI</string>
 </resources>

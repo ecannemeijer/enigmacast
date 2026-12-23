@@ -15,6 +15,20 @@ object PlayerBuffers {
         .setPrioritizeTimeOverSizeThresholds(false)
         .build()
 
+    /**
+     * Torrent films and series: 30–60 s of read-ahead, playback after 5 s and 10 s after a stall,
+     * bytes capped to a larger share of the heap (the IPTV share on a low-RAM device).
+     */
+    fun torrent(context: android.content.Context): DefaultLoadControl {
+        val lowRam = DeviceTier.resources(context).lowRam
+        val d = BufferPolicy.TORRENT
+        return DefaultLoadControl.Builder()
+            .setBufferDurationsMs(d.minMs, d.maxMs, d.playbackMs, d.rebufferMs)
+            .setTargetBufferBytes(BufferPolicy.torrentTargetBytes(Runtime.getRuntime().maxMemory(), lowRam))
+            .setPrioritizeTimeOverSizeThresholds(false)
+            .build()
+    }
+
     /** The picture-in-picture inset: a small live stream next to the main player. */
     fun inset(): DefaultLoadControl = DefaultLoadControl.Builder()
         .setTargetBufferBytes(targetBytes(BufferPolicy.Kind.LIVE))

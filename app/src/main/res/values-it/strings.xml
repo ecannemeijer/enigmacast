@@ -2316,4 +2316,15 @@
     <string name="touch_volume_desc">Su un telefono, scorri in alto o in basso sul bordo destro dell\'immagine per cambiare il volume. Il telecomando della TV resta com\'è.</string>
     <string name="quick_info_session">Questa visione: %1$s</string>
     <string name="often_now_title">Spesso a quest\'ora</string>
+    <string name="playback_info">Info riproduzione</string>
+    <string name="playback_info_desc">Mostra velocità di download, peer, buffer, fotogrammi persi e decoder durante la riproduzione torrent</string>
+    <string name="diag_download">Download</string>
+    <string name="diag_peers">Peer (seed)</string>
+    <string name="diag_buffer">Buffer</string>
+    <string name="diag_dropped">Fotogrammi persi</string>
+    <string name="diag_video">Video</string>
+    <string name="diag_audio">Audio</string>
+    <string name="diag_display">Schermo</string>
+    <string name="diag_engine">Motore</string>
+    <string name="passthrough_hint">L\'audio %1$s viene decodificato da questo dispositivo. La soundbar o il ricevitore possono riprodurlo direttamente: %2$s › %3$s › %4$s › HDMI</string>
 </resources>

@@ -138,8 +138,16 @@ class TorrentEngine @Inject constructor(@ApplicationContext private val context:
         }
     }
 
+    /** Engine load for this device: light on TVs and low-memory boxes (see [TorrentProfiles]). */
+    val profile: com.enigmacast.domain.torrent.TorrentProfile by lazy { com.enigmacast.playback.DeviceTier.torrentProfile(context) }
+
     private fun newSession(): SessionManager = SessionManager(false).also { sm ->
-        val params = SessionParams(streamingSettings())
+        val device = com.enigmacast.playback.DeviceTier.resources(context)
+        EnigmaLog.player(
+            "torrent profile ${profile.name} (low RAM ${device.lowRam}, heap class ${device.memoryClassMb} MB, " +
+                "RAM ${device.totalMemBytes shr 20} MB, ${device.cores} cores)",
+        )
+        val params = SessionParams(streamingSettings(profile))
         params.setPosixDiskIO()
         sm.start(params)
         // jlibtorrent enables every alert but the logs: one per 16 KB block and per upload request,
@@ -170,12 +178,15 @@ class TorrentEngine @Inject constructor(@ApplicationContext private val context:
         }
     }
 
-    /** Settings for streaming one file: many peers fast, all of them on the same few pieces, no rate limits. */
-    private fun streamingSettings(): SettingsPack {
+    /**
+     * Settings for streaming one file: many peers fast, all of them on the same few pieces, no rate
+     * limits. How many peers and threads comes from [profile] (lighter on TV chips).
+     */
+    private fun streamingSettings(profile: com.enigmacast.domain.torrent.TorrentProfile): SettingsPack {
         fun int(t: com.frostwire.jlibtorrent.swig.settings_pack.int_types) = t.swigValue()
         fun bool(t: com.frostwire.jlibtorrent.swig.settings_pack.bool_types) = t.swigValue()
         return SettingsPack()
-            .connectionsLimit(200)
+            .connectionsLimit(profile.connections)
             .activeDownloads(4)
             .activeSeeds(1)
             .downloadRateLimit(0)
@@ -196,22 +207,22 @@ class TorrentEngine @Inject constructor(@ApplicationContext private val context:
             // Keep the peers we have.
             .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.peer_turnover), 0)
             .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.max_failcount), 5)
-            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.alert_queue_size), 10_000)
+            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.alert_queue_size), profile.alertQueue)
             // Outstanding requests per peer cover this many seconds of its rate; deep queues for fast peers.
-            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.request_queue_time), 4)
-            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.max_out_request_queue), 1500)
-            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.max_allowed_in_request_queue), 2000)
+            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.request_queue_time), profile.requestQueueTime)
+            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.max_out_request_queue), profile.maxOutRequestQueue)
+            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.max_allowed_in_request_queue), profile.maxInRequestQueue)
             // Connect quickly to many candidates; drop slow pieces/peers sooner.
-            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.connection_speed), 100)
-            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.torrent_connect_boost), 40)
+            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.connection_speed), profile.connectionSpeed)
+            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.torrent_connect_boost), profile.connectBoost)
             .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.peer_connect_timeout), 5)
             .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.request_timeout), 10)
             .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.piece_timeout), 10)
             // Uploading normally (tit-for-tat) keeps peers unchoking us: enough upload slots for that.
-            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.unchoke_slots_limit), 20)
+            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.unchoke_slots_limit), profile.unchokeSlots)
             // Hash checks and disk writes must keep up with a fast swarm on a TV CPU.
-            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.aio_threads), 8)
-            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.hashing_threads), 2)
+            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.aio_threads), profile.diskThreads)
+            .setInteger(int(com.frostwire.jlibtorrent.swig.settings_pack.int_types.hashing_threads), profile.hashThreads)
             // libtorrent's default knows a single DHT router; with only a magnet that delays the first peers.
             .setString(com.frostwire.jlibtorrent.swig.settings_pack.string_types.dht_bootstrap_nodes.swigValue(), DHT_BOOTSTRAP)
     }
