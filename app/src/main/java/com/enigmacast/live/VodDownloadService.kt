@@ -42,11 +42,16 @@ class VodDownloadService : Service() {
 
     override fun onCreate() {
         super.onCreate()
-        ensureForeground()
+        if (!ensureForeground()) stopSelf()
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
-        ensureForeground()
+        // Not allowed in the foreground now (e.g. started at boot on Android 15+): stop instead of
+        // crashing; the downloads continue the next time EnigmaCast is opened.
+        if (!ensureForeground()) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
         when (intent?.action) {
             ACTION_PAUSE -> intent.getStringExtra(EXTRA_ID)?.let { id ->
                 paused.set(true)
@@ -126,7 +131,7 @@ class VodDownloadService : Service() {
         currentId.set(null)
     }
 
-    private fun ensureForeground(title: String = getString(R.string.iptv_downloads), text: String = getString(R.string.iptv_download_queued)) {
+    private fun ensureForeground(title: String = getString(R.string.iptv_downloads), text: String = getString(R.string.iptv_download_queued)): Boolean {
         val manager = getSystemService(NotificationManager::class.java)
         if (manager.getNotificationChannel(CHANNEL) == null) {
             manager.createNotificationChannel(NotificationChannel(CHANNEL, getString(R.string.iptv_download_channel), NotificationManager.IMPORTANCE_LOW))
@@ -138,11 +143,7 @@ class VodDownloadService : Service() {
             .setOnlyAlertOnce(true)
             .setOngoing(true)
             .build()
-        try {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } catch (_: Throwable) {
-            startForeground(NOTIFICATION_ID, notification)
-        }
+        return startForegroundSafely(notification)
     }
 
     private fun notify(item: VodDownload) {
@@ -163,10 +164,16 @@ class VodDownloadService : Service() {
             .addAction(0, getString(R.string.iptv_download_resume), action(ACTION_RESUME, item.id))
             .addAction(0, getString(R.string.iptv_download_cancel), action(ACTION_CANCEL, item.id))
             .build()
-        try {
-            startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
-        } catch (_: Throwable) {
-            startForeground(NOTIFICATION_ID, notification)
+        startForegroundSafely(notification)
+    }
+
+    /** False when Android does not allow this service in the foreground now (e.g. started at boot on Android 15+). */
+    private fun startForegroundSafely(notification: Notification): Boolean = try {
+        startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_DATA_SYNC)
+        true
+    } catch (e: Throwable) {
+        runCatching { startForeground(NOTIFICATION_ID, notification) }.isSuccess.also { ok ->
+            if (!ok) android.util.Log.w("EnigmaDownload", "download service not allowed in the foreground now: ${e.javaClass.simpleName}")
         }
     }
 
@@ -195,6 +202,18 @@ class VodDownloadService : Service() {
 
         fun start(context: Context) {
             runCatching { context.startForegroundService(Intent(context, VodDownloadService::class.java)) }
+        }
+
+        /** After a reboot: only with unfinished downloads, and never on Android 15+ (see DownloadResume). */
+        suspend fun resumeAfterBoot(context: Context, store: VodDownloadStore) {
+            val pending = runCatching { com.enigmacast.domain.download.DownloadResume.pending(store.allNow()) }.getOrDefault(false)
+            if (com.enigmacast.domain.download.DownloadResume.startOnBoot(android.os.Build.VERSION.SDK_INT, pending)) start(context)
+        }
+
+        /** EnigmaCast opened (in the foreground, so the service may start): continue unfinished downloads. */
+        suspend fun resumeOnAppOpen(context: Context, store: VodDownloadStore) {
+            val pending = runCatching { com.enigmacast.domain.download.DownloadResume.pending(store.allNow()) }.getOrDefault(false)
+            if (com.enigmacast.domain.download.DownloadResume.startOnAppOpen(pending)) start(context)
         }
     }
 }

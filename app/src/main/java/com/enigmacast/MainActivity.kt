@@ -91,6 +91,7 @@ class MainActivity : ComponentActivity() {
     @Inject lateinit var iptvPlaylistSync: com.enigmacast.data.xtream.IptvPlaylistSync
     @Inject lateinit var iptvPlaylistStore: com.enigmacast.data.xtream.IptvPlaylistStore
     @Inject lateinit var resumeTracker: com.enigmacast.live.ResumeTracker
+    @Inject lateinit var vodDownloadStore: com.enigmacast.data.download.VodDownloadStore
     private companion object {
         const val REQUEST_TV_HOME_CHANNEL = 4711
     }
@@ -203,6 +204,8 @@ class MainActivity : ComponentActivity() {
             }
         }
         com.enigmacast.playback.AutoFrameRate.attach(this)
+        // Unfinished IPTV downloads continue here (a start at boot is not allowed on Android 15+).
+        lifecycleScope.launch(kotlinx.coroutines.Dispatchers.IO) { com.enigmacast.live.VodDownloadService.resumeOnAppOpen(applicationContext, vodDownloadStore) }
         lifecycleScope.launch {
             settingsRepository.settings.collect { settings ->
                 com.enigmacast.playback.AutoFrameRate.mode = settings.playback.autoFrameRate
