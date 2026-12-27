@@ -2318,4 +2318,10 @@
     <string name="diag_display">Scherm</string>
     <string name="diag_engine">Engine</string>
     <string name="passthrough_hint">%1$s-geluid wordt door dit apparaat gedecodeerd. Je soundbar of receiver kan het direct afspelen: %2$s › %3$s › %4$s › HDMI</string>
+    <string name="audio_output_auto">Automatisch</string>
+    <string name="audio_output_auto_desc">Stuurt Dolby- en DTS-geluid ongewijzigd via HDMI als de aangesloten soundbar, receiver of tv dat ondersteunt, anders wordt het hier gedecodeerd</string>
+    <string name="tunneled_playback">Getunnelde weergave</string>
+    <string name="tunneled_playback_desc">Laat de tv beeld en geluid in hardware synchroniseren bij films en series. Standaard uit; gaat vanzelf uit als afspelen mislukt</string>
+    <string name="diag_output">Uitvoer</string>
+    <string name="diag_underruns">Audio-onderbrekingen</string>
 </resources>

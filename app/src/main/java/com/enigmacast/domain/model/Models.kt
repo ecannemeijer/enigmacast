@@ -85,7 +85,16 @@ data class PlaybackSettings(
     val fastStart: Boolean = false,
     val hardwareDecoder: Boolean = true,
     val autoReconnect: Boolean = true,
-    val hdmiPassthrough: Boolean = false,
+    /**
+     * The old on/off HDMI passthrough value. On was only stored when the user chose HDMI; off was
+     * the default. Kept for reading old settings; see [audioOutput].
+     */
+    @SerialName("hdmiPassthrough")
+    val hdmiPassthroughLegacy: Boolean? = null,
+    /** Audio output as the user chose it (Automatic / HDMI / decode here). Null: never chosen. */
+    val audioOutputChoice: com.enigmacast.domain.player.AudioOutputMode? = null,
+    /** Tunneled playback for films and series (torrent and IPTV). Off by default. */
+    val tunneledPlayback: Boolean = false,
     /**
      * Show text (DVB / teletext / subtitle) tracks when the stream has them.
      * Off by default: ExoPlayer must not auto-enable teletext or DVB subs until the user turns them on.
@@ -130,6 +139,14 @@ data class PlaybackSettings(
     val trailerAutoPlay: Boolean = true,
     val trailerFullscreen: Boolean = true,
 ) {
+    /** Audio output in effect: the explicit choice, else HDMI if that was chosen before, else Automatic. */
+    val audioOutput: com.enigmacast.domain.player.AudioOutputMode
+        get() = com.enigmacast.domain.player.AudioOutputMode.effective(audioOutputChoice, hdmiPassthroughLegacy)
+
+    /** Whether encoded sound may go out over HDMI (Automatic or HDMI). */
+    val hdmiPassthrough: Boolean
+        get() = audioOutput != com.enigmacast.domain.player.AudioOutputMode.OFF
+
     /** The automatic frame rate in effect: the user's choice, else this device's default. */
     val autoFrameRate: AutoFrameRateMode
         get() = com.enigmacast.domain.player.FrameRateDefaults.effective(

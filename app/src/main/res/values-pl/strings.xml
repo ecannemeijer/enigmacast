@@ -2325,4 +2325,10 @@
     <string name="diag_display">Ekran</string>
     <string name="diag_engine">Silnik</string>
     <string name="passthrough_hint">Dźwięk %1$s jest dekodowany przez to urządzenie. Soundbar lub amplituner może odtworzyć go bezpośrednio: %2$s › %3$s › %4$s › HDMI</string>
+    <string name="audio_output_auto">Automatycznie</string>
+    <string name="audio_output_auto_desc">Wysyła dźwięk Dolby i DTS bez zmian przez HDMI, jeśli podłączony soundbar, amplituner lub telewizor go obsługuje, w przeciwnym razie dekoduje go tutaj</string>
+    <string name="tunneled_playback">Odtwarzanie tunelowane</string>
+    <string name="tunneled_playback_desc">Pozwala telewizorowi sprzętowo synchronizować obraz i dźwięk w filmach i serialach. Domyślnie wyłączone; wyłącza się samo, gdy odtwarzanie się nie powiedzie</string>
+    <string name="diag_output">Wyjście</string>
+    <string name="diag_underruns">Przerwy w dźwięku</string>
 </resources>

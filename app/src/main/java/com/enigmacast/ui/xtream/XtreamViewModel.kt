@@ -356,6 +356,8 @@ class XtreamViewModel @Inject constructor(
 
     /** HDMI passthrough setting for the IPTV players (off: audio decoded to PCM). */
     @Volatile private var hdmiPassthrough = false
+    @Volatile private var audioOutput = com.enigmacast.domain.player.AudioOutputMode.AUTO
+    private val tunnel = com.enigmacast.playback.TunnelFallback("iptv")
     @Volatile private var cinemaSettings = com.enigmacast.domain.cinema.CinemaSettings()
     /** Settings › Appearance. The browse pages read this so a change repaints at once. */
     var browseLayout by mutableStateOf(com.enigmacast.domain.model.BrowseLayout.GRID)
@@ -390,6 +392,9 @@ class XtreamViewModel @Inject constructor(
     init {
         viewModelScope.launch { settingsRepository.settings.collect {
             hdmiPassthrough = it.playback.hdmiPassthrough
+            audioOutput = it.playback.audioOutput
+            tunnel.wanted = it.playback.tunneledPlayback
+            player?.let { p -> tunnel.apply(p) }
             cinemaSettings = it.cinema.sanitized()
             browseLayout = it.browseLayout
         } }
@@ -2537,7 +2542,7 @@ class XtreamViewModel @Inject constructor(
             // Read-ahead capped to the heap (Media3's ~144 MB default does not fit many TV boxes,
             // and the picture-in-picture inset may play next to this player).
             .setLoadControl(com.enigmacast.playback.PlayerBuffers.vod())
-            .setRenderersFactory(IptvRenderersFactory(context, audioSync, subtitleSync, audioBoost, softwareAudio) { hdmiPassthrough })
+            .setRenderersFactory(IptvRenderersFactory(context, audioSync, subtitleSync, audioBoost, softwareAudio, audioOutput = { audioOutput }) { hdmiPassthrough })
             .setTrackSelector(selector)
             .setMediaSourceFactory(
                 DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http))
@@ -2616,6 +2621,8 @@ class XtreamViewModel @Inject constructor(
 
                     override fun onPlayerError(error: PlaybackException) {
                         // The device cannot play this audio: FFmpeg, same position.
+                        // Tunneling failed: retry without it first (not a software-audio problem).
+                        if (tunnel.recover(error, p)) return
                         if (softwareAudio.recover(error, p)) return
                         onIptvPlaybackError(error)
                     }
@@ -2838,6 +2845,8 @@ class XtreamViewModel @Inject constructor(
                 .build()
         }
         EnigmaLog.subs("iptv setMediaItem+prepare (new item) at ${startMs}ms live=$live ${what.item?.section}")
+        tunnel.vod = !live
+        tunnel.apply(player())
         player().apply {
             setMediaItem(mediaItem(url, live), startMs.coerceAtLeast(0L))
             prepare()
@@ -3430,6 +3439,8 @@ internal class IptvRenderersFactory(
     private val boost: com.enigmacast.playback.AudioBoostGain? = null,
     /** Software audio (FFmpeg) once the device's audio path failed; also used for formats no device decoder plays. */
     private val audio: com.enigmacast.playback.SoftwareAudio = com.enigmacast.playback.SoftwareAudio("iptv"),
+    /** The audio output mode; null: follow [passthrough] (on = HDMI, off = decode here). */
+    private val audioOutput: (() -> com.enigmacast.domain.player.AudioOutputMode)? = null,
     /** The HDMI passthrough setting, read when a track's audio output is set up. */
     private val passthrough: () -> Boolean = { false },
 ) : DefaultRenderersFactory(context) {
@@ -3477,9 +3488,18 @@ internal class IptvRenderersFactory(
         enableAudioOutputPlaybackParams: Boolean,
     ): AudioSink {
         // Passthrough off (or the device's audio failed): no encoded audio to HDMI, decoded to PCM instead.
+        // About 1 s of decoded PCM in the AudioTrack: short default buffers underrun under load
+        // (CPU busy with torrent hashing, software audio decoding), which sounds like stutter.
+        val buffers = com.enigmacast.playback.PcmBuffers.provider()
         val output = com.enigmacast.playback.DecodeOnlyAudioOutputProvider(
-            androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider.Builder(context).build(),
-        ) { com.enigmacast.playback.PassthroughPolicy.decodeOnly(passthrough(), audio.forced) }
+            androidx.media3.exoplayer.audio.AudioTrackAudioOutputProvider.Builder(context)
+                .setAudioTrackBufferSizeProvider(buffers)
+                .build(),
+        ) {
+            val mode = audioOutput?.invoke()
+            if (mode != null) com.enigmacast.playback.PassthroughPolicy.decodeOnly(mode, audio.forced)
+            else com.enigmacast.playback.PassthroughPolicy.decodeOnly(passthrough(), audio.forced)
+        }
         val sink = DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)
             .setEnableAudioOutputPlaybackParameters(enableAudioOutputPlaybackParams)

@@ -93,4 +93,23 @@ class BufferPolicyTest {
         assertEquals((192 * mb).toInt(), BufferPolicy.torrentTargetBytes(2048 * mb, lowRam = false))
         assert(BufferPolicy.torrentTargetBytes(128 * mb, lowRam = false) <= (128 * mb * 0.30).toInt())
     }
+
+    @Test
+    fun torrentByteCapGrowsWithBitrateWithinMemoryLimits() {
+        val mb = 1L shl 20
+        val gb = 1L shl 30
+        val base = BufferPolicy.torrentTargetBytes(256 * mb, lowRam = false)
+        // Unknown bitrate: plain cap.
+        assertEquals(base, BufferPolicy.torrentTargetBytes(256 * mb, false, 0, 2 * gb))
+        // Low bitrate: not below the plain cap.
+        assertEquals(base, BufferPolicy.torrentTargetBytes(256 * mb, false, 4_000_000, 2 * gb))
+        // 40 Mbit/s: 60 s is 300 MB, limited to 40 % of a 256 MB heap.
+        assertEquals((256 * mb * 0.40).toInt(), BufferPolicy.torrentTargetBytes(256 * mb, false, 40_000_000, 2 * gb))
+        // 512 MB heap, 80 Mbit/s, plenty free: grows to 40 % of the heap.
+        assertEquals((512 * mb * 0.40).toInt(), BufferPolicy.torrentTargetBytes(512 * mb, false, 80_000_000, 2 * gb))
+        // Little free memory: no growth, but never below the plain cap.
+        assertEquals(BufferPolicy.torrentTargetBytes(512 * mb, false), BufferPolicy.torrentTargetBytes(512 * mb, false, 80_000_000, 400 * mb))
+        // Low-RAM device: VOD cap regardless of bitrate.
+        assertEquals(BufferPolicy.torrentTargetBytes(192 * mb, true), BufferPolicy.torrentTargetBytes(192 * mb, true, 80_000_000, 2 * gb))
+    }
 }

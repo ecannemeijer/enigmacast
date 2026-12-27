@@ -2327,4 +2327,10 @@
     <string name="diag_display">Schermo</string>
     <string name="diag_engine">Motore</string>
     <string name="passthrough_hint">L\'audio %1$s viene decodificato da questo dispositivo. La soundbar o il ricevitore possono riprodurlo direttamente: %2$s › %3$s › %4$s › HDMI</string>
+    <string name="audio_output_auto">Automatico</string>
+    <string name="audio_output_auto_desc">Invia l\'audio Dolby e DTS invariato via HDMI se la soundbar, il ricevitore o il TV collegato lo supporta, altrimenti lo decodifica qui</string>
+    <string name="tunneled_playback">Riproduzione tunneled</string>
+    <string name="tunneled_playback_desc">Lascia che il TV sincronizzi audio e video in hardware per film e serie. Disattivata per impostazione predefinita; si disattiva da sola se la riproduzione fallisce</string>
+    <string name="diag_output">Uscita</string>
+    <string name="diag_underruns">Interruzioni audio</string>
 </resources>

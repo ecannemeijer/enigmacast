@@ -354,7 +354,7 @@ class CompanionSettingsHost @Inject constructor(
                 s.copy(playback = s.playback.copy(autoReconnect = v.bool(s.playback.autoReconnect)))
             },
             "playback.hdmiPassthrough" to { s, v ->
-                s.copy(playback = s.playback.copy(hdmiPassthrough = v.bool(s.playback.hdmiPassthrough)))
+                s.copy(playback = s.playback.copy(audioOutputChoice = if (v.bool(s.playback.hdmiPassthrough)) com.enigmacast.domain.player.AudioOutputMode.ON else com.enigmacast.domain.player.AudioOutputMode.OFF))
             },
             "playback.audioDelayPcmMs" to { s, v ->
                 s.copy(playback = s.playback.copy(audioDelayPcmMs = v.int(s.playback.audioDelayPcmMs).coerceIn(-500, 500)))

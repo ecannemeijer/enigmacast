@@ -22,11 +22,17 @@ object PlayerBuffers {
     fun torrent(context: android.content.Context): DefaultLoadControl {
         val lowRam = DeviceTier.resources(context).lowRam
         val d = BufferPolicy.TORRENT
-        return DefaultLoadControl.Builder()
-            .setBufferDurationsMs(d.minMs, d.maxMs, d.playbackMs, d.rebufferMs)
-            .setTargetBufferBytes(BufferPolicy.torrentTargetBytes(Runtime.getRuntime().maxMemory(), lowRam))
-            .setPrioritizeTimeOverSizeThresholds(false)
-            .build()
+        // Byte cap follows the bitrate (high-bitrate films keep more seconds), within memory limits.
+        return TorrentLoadControl(
+            lowRam = lowRam,
+            availMem = {
+                val am = context.getSystemService(android.content.Context.ACTIVITY_SERVICE) as? android.app.ActivityManager
+                val info = android.app.ActivityManager.MemoryInfo()
+                runCatching { am?.getMemoryInfo(info); info.availMem }.getOrDefault(0L)
+            },
+            baseTargetBytes = BufferPolicy.torrentTargetBytes(Runtime.getRuntime().maxMemory(), lowRam),
+            durations = d,
+        )
     }
 
     /** The picture-in-picture inset: a small live stream next to the main player. */

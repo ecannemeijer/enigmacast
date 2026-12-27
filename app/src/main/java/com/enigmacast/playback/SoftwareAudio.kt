@@ -75,8 +75,15 @@ class SoftwareAudio(private val tag: String) {
 
 /** When encoded audio may go out over HDMI as is (passthrough / offload), and when it must be decoded. */
 object PassthroughPolicy {
-    /** Passthrough setting off, or the device's audio path already failed: decode everything to PCM. */
+    /**
+     * Decode everything to PCM when the audio output is "decode here" (Off), or the device's audio
+     * path already failed. Automatic and HDMI let the sink decide per format (Media3 checks the
+     * HDMI capabilities, also when they change), so a format the soundbar cannot take is decoded.
+     */
     fun decodeOnly(passthroughSetting: Boolean, softwareForced: Boolean): Boolean = !passthroughSetting || softwareForced
+
+    fun decodeOnly(mode: com.enigmacast.domain.player.AudioOutputMode, softwareForced: Boolean): Boolean =
+        mode == com.enigmacast.domain.player.AudioOutputMode.OFF || softwareForced
 
     /** The sink refuses this format as is (anything but PCM) when [decodeOnly]. */
     fun refuses(mime: String?, decodeOnly: Boolean): Boolean = decodeOnly && mime != null && mime != MimeTypes.AUDIO_RAW

@@ -1990,6 +1990,7 @@ private fun PlaybackSettingsPanel(
     VideoDecoderCard(viewModel)
     StreamTypeCard()
     val touchVolume = viewModel.settings.collectAsStateWithLifecycle().value.touchVolumeEnabled
+    val audioOutput = viewModel.settings.collectAsStateWithLifecycle().value.playback.audioOutput
     SettingsCard(stringResource(R.string.sound)) {
         ToggleRow(
             title = stringResource(R.string.touch_volume),
@@ -1999,14 +2000,14 @@ private fun PlaybackSettingsPanel(
         )
         ChoiceRow(
             title = stringResource(R.string.audio_output),
-            description = if (hdmiPassthrough) {
-                stringResource(R.string.audio_output_hdmi_desc)
-            } else {
-                stringResource(R.string.audio_output_stereo_desc)
+            description = when (audioOutput) {
+                com.enigmacast.domain.player.AudioOutputMode.AUTO -> stringResource(R.string.audio_output_auto_desc)
+                com.enigmacast.domain.player.AudioOutputMode.ON -> stringResource(R.string.audio_output_hdmi_desc)
+                com.enigmacast.domain.player.AudioOutputMode.OFF -> stringResource(R.string.audio_output_stereo_desc)
             },
-            options = listOf(stringResource(R.string.stereo), stringResource(R.string.hdmi)),
-            selectedIndex = if (hdmiPassthrough) 1 else 0,
-            onSelect = { viewModel.setHdmiPassthrough(it == 1) },
+            options = listOf(stringResource(R.string.audio_output_auto), stringResource(R.string.hdmi), stringResource(R.string.stereo)),
+            selectedIndex = audioOutput.ordinal,
+            onSelect = { viewModel.setAudioOutput(com.enigmacast.domain.player.AudioOutputMode.entries[it]) },
         )
     }
     AudioSyncCard(
@@ -2602,6 +2603,12 @@ private fun VideoDecoderCard(viewModel: SettingsViewModel) {
             description = stringResource(R.string.playback_info_desc),
             checked = all.playback.torrentDiagnostics,
             onCheckedChange = viewModel::setTorrentDiagnostics,
+        )
+        ToggleRow(
+            title = stringResource(R.string.tunneled_playback),
+            description = stringResource(R.string.tunneled_playback_desc),
+            checked = all.playback.tunneledPlayback,
+            onCheckedChange = viewModel::setTunneledPlayback,
         )
     }
 }

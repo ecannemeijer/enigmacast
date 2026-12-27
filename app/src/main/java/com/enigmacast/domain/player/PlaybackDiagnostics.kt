@@ -22,6 +22,11 @@ data class PlaybackDiagnostics(
     val channels: Int = 0,
     /** Torrent engine profile name ("light" / "strong"). */
     val engine: String = "",
+    val audioUnderruns: Int = 0,
+    /** AudioTrack output, e.g. "PCM 16-bit" or "DTS passthrough". */
+    val audioOutput: String = "",
+    val passthrough: Boolean = false,
+    val tunneled: Boolean = false,
 ) {
     companion object {
         fun speed(bps: Int): String = when {

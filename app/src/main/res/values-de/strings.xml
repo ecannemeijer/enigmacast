@@ -2323,4 +2323,10 @@
     <string name="diag_display">Anzeige</string>
     <string name="diag_engine">Engine</string>
     <string name="passthrough_hint">%1$s-Ton wird von diesem Gerät dekodiert. Deine Soundbar oder dein Receiver kann ihn direkt wiedergeben: %2$s › %3$s › %4$s › HDMI</string>
+    <string name="audio_output_auto">Automatisch</string>
+    <string name="audio_output_auto_desc">Gibt Dolby- und DTS-Ton unverändert über HDMI aus, wenn die angeschlossene Soundbar, der Receiver oder Fernseher ihn unterstützt, sonst wird er hier dekodiert</string>
+    <string name="tunneled_playback">Tunnel-Wiedergabe</string>
+    <string name="tunneled_playback_desc">Lässt den Fernseher Bild und Ton bei Filmen und Serien in Hardware synchronisieren. Standardmäßig aus; schaltet sich bei Wiedergabefehlern selbst ab</string>
+    <string name="diag_output">Ausgabe</string>
+    <string name="diag_underruns">Audio-Aussetzer</string>
 </resources>

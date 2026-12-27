@@ -1445,7 +1445,9 @@ private class LiveRenderersFactory(
         enableFloatOutput: Boolean,
         enableAudioOutputPlaybackParams: Boolean,
     ): AudioSink {
-        val detected = AudioTrackAudioOutputProvider.Builder(context).build()
+        val detected = AudioTrackAudioOutputProvider.Builder(context)
+            .setAudioTrackBufferSizeProvider(com.enigmacast.playback.PcmBuffers.provider())
+            .build()
         val output = if (passthrough) detected else PcmAudioOutputProvider(detected)
         val sink = DefaultAudioSink.Builder(context)
             .setEnableFloatOutput(enableFloatOutput)

@@ -641,7 +641,7 @@ class RemoteDisplayViewModel @Inject constructor(
     fun setPassthrough(enabled: Boolean) {
         if (enabled == settingsSnapshot.playback.hdmiPassthrough) return
         viewModelScope.launch {
-            settingsRepository.update { it.copy(playback = it.playback.copy(hdmiPassthrough = enabled)) }
+            settingsRepository.update { it.copy(playback = it.playback.copy(audioOutputChoice = if (enabled) com.enigmacast.domain.player.AudioOutputMode.ON else com.enigmacast.domain.player.AudioOutputMode.OFF)) }
         }
     }
 

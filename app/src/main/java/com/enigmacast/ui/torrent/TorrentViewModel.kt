@@ -182,6 +182,8 @@ class TorrentViewModel @Inject constructor(
 
     /** HDMI passthrough setting for the torrent player (off: audio decoded to PCM). */
     @Volatile private var hdmiPassthrough = false
+    @Volatile private var audioOutput = com.enigmacast.domain.player.AudioOutputMode.AUTO
+    private val tunnel = com.enigmacast.playback.TunnelFallback("torrent")
 
     /** Playback info panel over the torrent player (setting, off by default). */
     var showDiagnostics by mutableStateOf(false)
@@ -199,7 +201,9 @@ class TorrentViewModel @Inject constructor(
     private fun onAudioFormat(mime: String?) {
         val shown = hintPrefs.getBoolean(HINT_KEY, false)
         val external = com.enigmacast.playback.ExternalAudio.connected(context, com.enigmacast.domain.player.FrameRateDefaults.television)
-        if (!com.enigmacast.domain.player.PassthroughHint.shouldShow(hdmiPassthrough, mime, external, shown)) return
+        // Only when the user chose "decode here": Automatic already passes through what the sink supports.
+        if (audioOutput != com.enigmacast.domain.player.AudioOutputMode.OFF) return
+        if (!com.enigmacast.domain.player.PassthroughHint.shouldShow(false, mime, external, shown)) return
         val codec = com.enigmacast.domain.player.PassthroughHint.codecName(mime) ?: return
         hintPrefs.edit().putBoolean(HINT_KEY, true).apply()
         EnigmaLog.player("passthrough hint shown for $codec (external audio device)")
@@ -229,7 +233,11 @@ class TorrentViewModel @Inject constructor(
             width = v?.width ?: 0,
             height = v?.height ?: 0,
             fps = v?.frameRate?.takeIf { it > 0f } ?: 0f,
-            audioDecoder = diagListener.audioDecoder ?: if (a != null && hdmiPassthrough) "passthrough" else null,
+            audioDecoder = diagListener.audioDecoder ?: if (a != null && diagListener.passthrough) "passthrough" else null,
+            audioUnderruns = diagListener.audioUnderruns,
+            audioOutput = diagListener.outputLabel(),
+            passthrough = diagListener.passthrough,
+            tunneled = diagListener.tunneled,
             audioMime = a?.sampleMimeType,
             channels = a?.channelCount?.takeIf { it > 0 } ?: 0,
             engine = engine.profile.name,
@@ -279,6 +287,9 @@ class TorrentViewModel @Inject constructor(
         viewModelScope.launch {
             settingsRepository.settings.collect {
                 hdmiPassthrough = it.playback.hdmiPassthrough
+                audioOutput = it.playback.audioOutput
+                tunnel.wanted = it.playback.tunneledPlayback
+                player?.let { p -> tunnel.apply(p) }
                 showDiagnostics = it.playback.torrentDiagnostics
                 if (!showDiagnostics) diagnostics = null
                 selection = it.torrentSelection.sanitized()
@@ -956,13 +967,14 @@ class TorrentViewModel @Inject constructor(
         ExoPlayer.Builder(context)
             // Read-ahead capped to the heap: Media3's default (~144 MB) does not fit many TV boxes.
             .setLoadControl(com.enigmacast.playback.PlayerBuffers.torrent(context))
-            .setRenderersFactory(com.enigmacast.ui.xtream.IptvRenderersFactory(context, audioSync, subtitleSync, audio = softwareAudio) { hdmiPassthrough })
+            .setRenderersFactory(com.enigmacast.ui.xtream.IptvRenderersFactory(context, audioSync, subtitleSync, audio = softwareAudio, audioOutput = { audioOutput }) { hdmiPassthrough })
             .setTrackSelector(selector)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
             .build().also { p ->
                 p.addAnalyticsListener(sessionCounter)
                 diagListener.reset()
                 p.addAnalyticsListener(diagListener)
+                tunnel.apply(p)
                 p.addListener(object : Player.Listener {
                     override fun onPlaybackStateChanged(state: Int) {
                         if (state == Player.STATE_BUFFERING && playerState.playbackState == "READY") {
@@ -1020,6 +1032,8 @@ class TorrentViewModel @Inject constructor(
                     }
                     override fun onPlayerError(error: PlaybackException) {
                         // The device cannot play this audio: FFmpeg, same position.
+                        // Tunneling failed: retry without it first (not a software-audio problem).
+                        if (tunnel.recover(error, p)) return
                         if (softwareAudio.recover(error, p)) return
                         EnigmaLog.networkError("torrent playback: ${error.errorCodeName}")
                         // Broken off in the last seconds: the episode ended.

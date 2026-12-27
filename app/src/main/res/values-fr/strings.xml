@@ -2327,4 +2327,10 @@
     <string name="diag_display">Écran</string>
     <string name="diag_engine">Moteur</string>
     <string name="passthrough_hint">Le son %1$s est décodé par cet appareil. Votre barre de son ou ampli peut le lire directement : %2$s › %3$s › %4$s › HDMI</string>
+    <string name="audio_output_auto">Automatique</string>
+    <string name="audio_output_auto_desc">Envoie le son Dolby et DTS tel quel en HDMI si la barre de son, l\'ampli ou le téléviseur connecté le prend en charge, sinon le décode ici</string>
+    <string name="tunneled_playback">Lecture tunnelisée</string>
+    <string name="tunneled_playback_desc">Laisse le téléviseur synchroniser l\'image et le son par le matériel pour les films et séries. Désactivée par défaut ; se désactive seule si la lecture échoue</string>
+    <string name="diag_output">Sortie</string>
+    <string name="diag_underruns">Coupures audio</string>
 </resources>

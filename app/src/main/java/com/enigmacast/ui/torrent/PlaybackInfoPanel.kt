@@ -36,6 +36,8 @@ fun PlaybackInfoPanel(d: PlaybackDiagnostics, modifier: Modifier = Modifier) {
         d.videoDecoder?.let { Line(0, it) }
         Line(R.string.diag_audio, PlaybackDiagnostics.audio(d))
         d.audioDecoder?.let { Line(0, it) }
+        Line(R.string.diag_output, d.audioOutput + (if (d.tunneled) " · tunnel" else ""))
+        Line(R.string.diag_underruns, d.audioUnderruns.toString())
         Line(R.string.diag_display, PlaybackDiagnostics.hz(refresh))
         Line(R.string.diag_engine, d.engine)
     }

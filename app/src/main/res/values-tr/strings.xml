@@ -2325,4 +2325,10 @@
     <string name="diag_display">Ekran</string>
     <string name="diag_engine">Motor</string>
     <string name="passthrough_hint">%1$s sesi bu cihaz tarafından çözülüyor. Soundbar veya alıcınız doğrudan çalabilir: %2$s › %3$s › %4$s › HDMI</string>
+    <string name="audio_output_auto">Otomatik</string>
+    <string name="audio_output_auto_desc">Bağlı soundbar, alıcı veya TV destekliyorsa Dolby ve DTS sesini HDMI üzerinden değiştirmeden gönderir, desteklemiyorsa burada çözer</string>
+    <string name="tunneled_playback">Tünelli oynatma</string>
+    <string name="tunneled_playback_desc">Film ve dizilerde görüntü ile sesi TV\'nin donanımda eşitlemesini sağlar. Varsayılan olarak kapalı; oynatma başarısız olursa kendiliğinden kapanır</string>
+    <string name="diag_output">Çıkış</string>
+    <string name="diag_underruns">Ses kesintileri</string>
 </resources>

@@ -2326,4 +2326,10 @@
     <string name="diag_display">Display</string>
     <string name="diag_engine">Engine</string>
     <string name="passthrough_hint">%1$s sound is decoded by this device. Your soundbar or receiver can play it directly: %2$s › %3$s › %4$s › HDMI</string>
+    <string name="audio_output_auto">Automatic</string>
+    <string name="audio_output_auto_desc">Sends Dolby and DTS sound unchanged over HDMI when the connected soundbar, receiver or TV supports it, otherwise decodes it here</string>
+    <string name="tunneled_playback">Tunneled playback</string>
+    <string name="tunneled_playback_desc">Lets the TV sync audio and video in hardware for films and series. Off by default; switches off by itself if playback fails</string>
+    <string name="diag_output">Output</string>
+    <string name="diag_underruns">Audio underruns</string>
 </resources>

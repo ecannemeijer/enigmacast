@@ -67,6 +67,29 @@ object BufferPolicy {
     fun torrentTargetBytes(maxHeapBytes: Long, lowRam: Boolean): Int =
         targetBytes(maxHeapBytes, if (lowRam) Kind.VOD else Kind.TORRENT)
 
+    /** Seconds of a torrent the player tries to keep in memory when memory allows. */
+    const val TORRENT_AHEAD_SECONDS = 60
+    /** Never more than this share of the Java heap, whatever the bitrate. */
+    const val TORRENT_HEAP_SHARE_MAX = 0.40
+    /** Never more than this share of the memory the system reports as available. */
+    const val TORRENT_AVAIL_SHARE_MAX = 0.25
+
+    /**
+     * The torrent byte cap for a stream of [bitrateBps] (0: unknown, then the plain cap).
+     * At least the plain torrent cap; for high bitrates enough for [TORRENT_AHEAD_SECONDS], but
+     * never above 40 % of the heap (256 MB at most) or a quarter of the available memory.
+     * Low-RAM devices keep the VOD cap.
+     */
+    fun torrentTargetBytes(maxHeapBytes: Long, lowRam: Boolean, bitrateBps: Long, availMemBytes: Long): Int {
+        val base = torrentTargetBytes(maxHeapBytes, lowRam)
+        if (lowRam || bitrateBps <= 0) return base
+        val heap = maxHeapBytes.takeIf { it > 0 && it != Long.MAX_VALUE } ?: (256L * MB)
+        val wanted = bitrateBps / 8 * TORRENT_AHEAD_SECONDS
+        var ceiling = minOf((heap * TORRENT_HEAP_SHARE_MAX).toLong(), 256L * MB)
+        if (availMemBytes > 0) ceiling = minOf(ceiling, (availMemBytes * TORRENT_AVAIL_SHARE_MAX).toLong())
+        return maxOf(base.toLong(), minOf(wanted, ceiling)).coerceAtMost(Int.MAX_VALUE.toLong()).toInt()
+    }
+
     fun targetBytes(maxHeapBytes: Long, kind: Kind): Int {
         val (fraction, min, max) = when (kind) {
             Kind.LIVE -> Triple(0.12, 16L * MB, 64L * MB)
