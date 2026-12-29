@@ -356,6 +356,8 @@ class XtreamViewModel @Inject constructor(
 
     /** HDMI passthrough setting for the IPTV players (off: audio decoded to PCM). */
     @Volatile private var hdmiPassthrough = false
+    @Volatile var backOpensMenu = false
+        private set
     @Volatile private var audioOutput = com.enigmacast.domain.player.AudioOutputMode.AUTO
     private val tunnel = com.enigmacast.playback.TunnelFallback("iptv")
     @Volatile private var cinemaSettings = com.enigmacast.domain.cinema.CinemaSettings()
@@ -392,6 +394,7 @@ class XtreamViewModel @Inject constructor(
     init {
         viewModelScope.launch { settingsRepository.settings.collect {
             hdmiPassthrough = it.playback.hdmiPassthrough
+            backOpensMenu = it.backOpensMenu
             audioOutput = it.playback.audioOutput
             tunnel.wanted = it.playback.tunneledPlayback
             player?.let { p -> tunnel.apply(p) }

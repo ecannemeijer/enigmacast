@@ -234,9 +234,11 @@ fun DashboardScreen(
     val returnItems: MyItemsViewModel = hiltViewModel()
     val xtreamModel: com.enigmacast.ui.xtream.XtreamViewModel = hiltViewModel()
     val iptvReturn = remember { returnItems.returnKey }
+    val menuTarget = remember { LiveMenuOverlay.target }
     var section by remember {
         mutableStateOf(
             when {
+                menuTarget != null -> if (menuTarget == DashSection.Stream) DashSection.Home else menuTarget
                 focusLanguageSetting || returnToSettingsHub -> DashSection.Settings
                 openGuide == GuideOpen.SATELLITE -> DashSection.Guide
                 openGuide == GuideOpen.IPTV -> DashSection.IptvGuide
@@ -256,7 +258,7 @@ fun DashboardScreen(
     // a film or series, My items): keep the menu folded until that focus lands, instead of
     // opening it on the first frame and folding it away again.
     val entryToContent = remember {
-        openGuide != null || iptvReturn != null || returnToMyItemsId != null || focusLanguageSetting ||
+        menuTarget != null || openGuide != null || iptvReturn != null || returnToMyItemsId != null || focusLanguageSetting ||
             xtreamModel.vodFromDashboard
     }
     var entrySettled by remember { mutableStateOf(!entryToContent) }
@@ -288,7 +290,7 @@ fun DashboardScreen(
     val iptvCategoryFocus = remember { FocusRequester() }
     var iptvGuideOpenToken by remember { mutableIntStateOf(0) }
     // Opened with Back from live TV: OK on a programme on air goes straight back to full screen.
-    var guideFromLive by remember { mutableStateOf(openGuide != null) }
+    var guideFromLive by remember { mutableStateOf(openGuide != null || menuTarget == DashSection.Guide) }
     LaunchedEffect(section) { if (section != DashSection.Guide && section != DashSection.IptvGuide) guideFromLive = false }
     val radioFocus = remember { FocusRequester() }
     val radioListFocus = remember { FocusRequester() }
@@ -426,6 +428,7 @@ fun DashboardScreen(
     val awaitProfile = profileModel.pickerOpen && !profileModel.managing
     LaunchedEffect(awaitProfile) {
         if (awaitProfile) return@LaunchedEffect
+        if (menuTarget != null) return@LaunchedEffect
         when {
             returnToSettingsHub -> {
                 settingsMenuFocus.requestWhenReady()
@@ -517,6 +520,18 @@ fun DashboardScreen(
         if (target == DashSection.Guide) guideModel.focusPlayingInGrid()
         openSection(target)
         sectionEnter += 1
+    }
+    // Opened from the left menu over live TV: enter the chosen page, with focus inside it.
+    LaunchedEffect(awaitProfile) {
+        if (awaitProfile) return@LaunchedEffect
+        val fromMenu = menuTarget ?: return@LaunchedEffect
+        if (LiveMenuOverlay.target == null) return@LaunchedEffect
+        val satellite = LiveMenuOverlay.openSatelliteLive
+        LiveMenuOverlay.openSatelliteLive = false
+        LiveMenuOverlay.consumed()
+        if (xtreamModel.returnToMenu) xtreamModel.consumeReturnToMenu()
+        if (fromMenu == DashSection.Stream && satellite) guideModel.openLive(onStream)
+        else enterSection(fromMenu)
     }
     /**
      * D-pad Right anywhere in the menu (any item, the profile chip, Settings, a submenu row):
@@ -1899,6 +1914,15 @@ private fun PlaybackSettingsPanel(
                     },
                 )
             },
+        )
+    }
+    val backSettings = viewModel.settings.collectAsStateWithLifecycle().value
+    SettingsCard(stringResource(R.string.back_opens_menu)) {
+        ToggleRow(
+            title = stringResource(R.string.back_opens_menu),
+            checked = backSettings.backOpensMenu,
+            onCheckedChange = viewModel::setBackOpensMenu,
+            description = stringResource(R.string.back_opens_menu_desc),
         )
     }
     val tvHomeSettings = viewModel.settings.collectAsStateWithLifecycle().value

@@ -2333,4 +2333,6 @@
     <string name="tunneled_playback_desc">Laisse le téléviseur synchroniser l\'image et le son par le matériel pour les films et séries. Désactivée par défaut ; se désactive seule si la lecture échoue</string>
     <string name="diag_output">Sortie</string>
     <string name="diag_underruns">Coupures audio</string>
+    <string name="back_opens_menu">Retour ouvre le menu</string>
+    <string name="back_opens_menu_desc">En TV en direct (satellite et IPTV), Retour ouvre le menu de gauche sur la chaîne en cours au lieu du guide TV</string>
 </resources>

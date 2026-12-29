@@ -2331,4 +2331,6 @@
     <string name="tunneled_playback_desc">Pozwala telewizorowi sprzętowo synchronizować obraz i dźwięk w filmach i serialach. Domyślnie wyłączone; wyłącza się samo, gdy odtwarzanie się nie powiedzie</string>
     <string name="diag_output">Wyjście</string>
     <string name="diag_underruns">Przerwy w dźwięku</string>
+    <string name="back_opens_menu">Wstecz otwiera menu</string>
+    <string name="back_opens_menu_desc">Podczas telewizji na żywo (satelita i IPTV) Wstecz otwiera lewe menu nad odtwarzanym kanałem zamiast przewodnika TV</string>
 </resources>

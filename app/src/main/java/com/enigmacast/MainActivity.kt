@@ -159,6 +159,10 @@ class MainActivity : ComponentActivity() {
         }
         onBackPressedDispatcher.addCallback(this, object : androidx.activity.OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
+                if (com.enigmacast.ui.dashboard.LiveMenuOverlay.isOpen) {
+                    com.enigmacast.ui.dashboard.LiveMenuOverlay.dismiss()
+                    return
+                }
                 if (com.enigmacast.ui.remote.PanelBackGuard.isActive()) {
                     com.enigmacast.ui.remote.PanelBackGuard.consume()
                     return
@@ -509,7 +513,58 @@ class MainActivity : ComponentActivity() {
         return !accepted
     }
 
+    private var liveMenuClosingKey = -1
+
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        val menu = com.enigmacast.ui.dashboard.LiveMenuOverlay
+        // A Back release that closed the menu through the Back dispatcher arrives after the menu
+        // is gone. Swallow it, so the player underneath does not treat it as a second Back.
+        if (event.keyCode == KeyEvent.KEYCODE_BACK && menu.isOpen && event.action == KeyEvent.ACTION_UP) {
+            backHoldJob?.cancel()
+            backHoldJob = null
+        }
+        if (!menu.isOpen && liveMenuClosingKey == KeyEvent.KEYCODE_BACK && event.keyCode == KeyEvent.KEYCODE_BACK) {
+            if (event.action == KeyEvent.ACTION_UP) {
+                liveMenuClosingKey = -1
+                backHoldJob?.cancel()
+                backHoldJob = null
+                return true
+            }
+            if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount > 0) return true
+            liveMenuClosingKey = -1
+        }
+        if (menu.isOpen) {
+            val live = (menu.source == com.enigmacast.ui.dashboard.LiveMenuOverlay.Source.SATELLITE && appViewModel.screen == AppScreen.Remote) ||
+                (menu.source == com.enigmacast.ui.dashboard.LiveMenuOverlay.Source.IPTV && appViewModel.screen == AppScreen.Xtream)
+            if (!live) {
+                menu.clear()
+            } else if (appViewModel.updatePrompt == null && !appViewModel.exitPrompt && !appViewModel.presencePrompt) {
+                if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) appViewModel.notePresence()
+                when (event.keyCode) {
+                    // Back or Right: close the menu and stay on the live picture. Both halves of the
+                    // press are consumed here, so the player underneath never sees them.
+                    KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_DPAD_RIGHT -> {
+                        if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) {
+                            liveMenuClosingKey = event.keyCode
+                        } else if (event.action == KeyEvent.ACTION_UP && liveMenuClosingKey == event.keyCode) {
+                            liveMenuClosingKey = -1
+                            if (!event.isCanceled) menu.dismiss()
+                        }
+                        return true
+                    }
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_DPAD_LEFT,
+                    KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_NUMPAD_ENTER -> {
+                        if (dropRepeat(event)) return true
+                        super.dispatchKeyEvent(event)
+                        return true
+                    }
+                    KeyEvent.KEYCODE_VOLUME_UP, KeyEvent.KEYCODE_VOLUME_DOWN, KeyEvent.KEYCODE_VOLUME_MUTE ->
+                        return super.dispatchKeyEvent(event)
+                    // No zapping or other player actions while the menu is open.
+                    else -> return true
+                }
+            }
+        }
         if (event.action == KeyEvent.ACTION_DOWN && event.repeatCount == 0) appViewModel.notePresence()
         if (event.keyCode == KeyEvent.KEYCODE_BACK) {
             if (event.action == KeyEvent.ACTION_DOWN && com.enigmacast.ui.remote.PanelBackGuard.isActive()) {
@@ -547,8 +602,11 @@ class MainActivity : ComponentActivity() {
                     backHoldJob?.cancel()
                     backHoldOpened = false
                     if (canHoldBackToStream()) {
+                        val holdGeneration = com.enigmacast.ui.dashboard.LiveMenuOverlay.generation
                         backHoldJob = lifecycleScope.launch {
                             delay(BACK_HOLD_MS)
+                            // The Back press already opened the left menu over live TV (IPTV).
+                            if (com.enigmacast.ui.dashboard.LiveMenuOverlay.generation != holdGeneration) return@launch
                             if (canHoldBackToStream()) {
                                 backHoldOpened = true
                                 appViewModel.openStream()
@@ -758,6 +816,23 @@ private fun EnigmaCastAppBody(appViewModel: AppViewModel, onChooseLanguage: (App
         }
         }
         // Hotel mode: the IPTV page opens on live TV (the start or remembered channel).
+        // The left menu over live TV; gone as soon as the screen changes (reminder, profile, ...).
+        val liveMenuSource = com.enigmacast.ui.dashboard.LiveMenuOverlay.source
+        val liveMenuVisible = when (liveMenuSource) {
+            com.enigmacast.ui.dashboard.LiveMenuOverlay.Source.SATELLITE -> appViewModel.screen == AppScreen.Remote
+            com.enigmacast.ui.dashboard.LiveMenuOverlay.Source.IPTV -> appViewModel.screen == AppScreen.Xtream
+            null -> false
+        }
+        LaunchedEffect(appViewModel.screen, liveMenuSource) {
+            val s = com.enigmacast.ui.dashboard.LiveMenuOverlay.source
+            if ((s == com.enigmacast.ui.dashboard.LiveMenuOverlay.Source.SATELLITE && appViewModel.screen != AppScreen.Remote) ||
+                (s == com.enigmacast.ui.dashboard.LiveMenuOverlay.Source.IPTV && appViewModel.screen != AppScreen.Xtream)
+            ) com.enigmacast.ui.dashboard.LiveMenuOverlay.clear()
+        }
+        if (liveMenuVisible && liveMenuSource != null) {
+            com.enigmacast.ui.dashboard.LiveMenuOverlayHost(appViewModel, liveMenuSource)
+        }
+
         val xtreamForHotel: com.enigmacast.ui.xtream.XtreamViewModel = androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel()
         DisposableEffect(xtreamForHotel) {
             appViewModel.onHotelIptvLive = { xtreamForHotel.requestSection(com.enigmacast.domain.xtream.XtreamSection.LIVE) }

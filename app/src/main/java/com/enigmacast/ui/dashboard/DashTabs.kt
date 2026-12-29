@@ -125,6 +125,7 @@ internal fun <T> DashFlyout(
     upTo: FocusRequester,
     downTo: FocusRequester,
     onClose: () -> Unit,
+    rowModifier: (Int) -> Modifier = { Modifier },
     onChoose: (DashFlyoutEntry<T>) -> Unit,
 ) {
     val cursor = com.enigmacast.ui.components.LocalNavCursor.current
@@ -146,6 +147,7 @@ internal fun <T> DashFlyout(
                 rail.visible = true
             },
             modifier = Modifier
+                .then(rowModifier(index))
                 .focusRequester(focus[index])
                 .then(if (index == 0) Modifier.focusRequester(entryFocus) else Modifier)
                 .onFocusChanged { if (!it.isFocused && cursor?.owner == token) cursor.visible = false }

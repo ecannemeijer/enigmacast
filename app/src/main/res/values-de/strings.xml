@@ -2329,4 +2329,6 @@
     <string name="tunneled_playback_desc">Lässt den Fernseher Bild und Ton bei Filmen und Serien in Hardware synchronisieren. Standardmäßig aus; schaltet sich bei Wiedergabefehlern selbst ab</string>
     <string name="diag_output">Ausgabe</string>
     <string name="diag_underruns">Audio-Aussetzer</string>
+    <string name="back_opens_menu">Zurück öffnet Menü</string>
+    <string name="back_opens_menu_desc">Zurück öffnet beim Live-TV (Satellit und IPTV) das linke Menü über dem laufenden Sender statt des TV-Programms</string>
 </resources>

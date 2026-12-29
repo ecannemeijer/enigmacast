@@ -2332,4 +2332,6 @@
     <string name="tunneled_playback_desc">Lets the TV sync audio and video in hardware for films and series. Off by default; switches off by itself if playback fails</string>
     <string name="diag_output">Output</string>
     <string name="diag_underruns">Audio underruns</string>
+    <string name="back_opens_menu">Back opens menu</string>
+    <string name="back_opens_menu_desc">Back on live TV (satellite and IPTV) opens the left menu over the playing channel instead of the TV guide</string>
 </resources>

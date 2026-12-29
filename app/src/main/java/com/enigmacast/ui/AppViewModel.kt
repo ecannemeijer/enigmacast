@@ -441,6 +441,15 @@ class AppViewModel @Inject constructor(
         openGuide = null
     }
 
+    /** A page chosen in the left menu over live TV (LiveMenuOverlay.target says which). */
+    fun showDashboardFromMenu() {
+        decided = true
+        focusPlayingChannel = false
+        returnToMyItemsId = null
+        openGuide = null
+        screen = AppScreen.Dashboard
+    }
+
     /** Hotel mode off: the owner's normal app again, on Home. */
     private fun leaveHotel() {
         hotelWelcome = false

@@ -1654,7 +1654,13 @@ class RemoteDisplayViewModel @Inject constructor(
             else -> when (LiveBack.onPicture(osdVisible = ui.banner, insetPlaying = pip.playing())) {
                 LiveBackStep.HIDE_OSD -> hideBanner()
                 LiveBackStep.STOP_INSET -> pip.stop()
-                LiveBackStep.GUIDE -> if (onLeaveToGuide?.invoke() != true) onLeaveToDashboard?.invoke()
+                LiveBackStep.GUIDE -> {
+                    val menu = com.enigmacast.ui.dashboard.LiveMenuOverlay.open(
+                        com.enigmacast.ui.dashboard.LiveMenuOverlay.Source.SATELLITE,
+                        enabled = settingsSnapshot.backOpensMenu,
+                    )
+                    if (!menu && onLeaveToGuide?.invoke() != true) onLeaveToDashboard?.invoke()
+                }
             }
         }
     }

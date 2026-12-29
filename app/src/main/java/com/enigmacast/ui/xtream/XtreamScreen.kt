@@ -415,7 +415,17 @@ fun XtreamScreen(
             else -> when (com.enigmacast.domain.player.LiveBack.onPicture(osdVisible = bannerShown, insetPlaying = model.pip.playing())) {
                 com.enigmacast.domain.player.LiveBackStep.HIDE_OSD -> { bannerUntil = 0L; details = false; openRequest++ }
                 com.enigmacast.domain.player.LiveBackStep.STOP_INSET -> model.pip.stop()
-                com.enigmacast.domain.player.LiveBackStep.GUIDE -> if (!leaveToGuide()) leaveLive()
+                com.enigmacast.domain.player.LiveBackStep.GUIDE -> {
+                    val menu = model.playingLive && com.enigmacast.ui.dashboard.LiveMenuOverlay.open(
+                        com.enigmacast.ui.dashboard.LiveMenuOverlay.Source.IPTV,
+                        enabled = model.backOpensMenu,
+                        restoreFocus = { openRequest++ },
+                        leavePlayer = {
+                            model.continueInMiniPlayer()
+                        },
+                    )
+                    if (!menu && !leaveToGuide()) leaveLive()
+                }
             }
         }
     }

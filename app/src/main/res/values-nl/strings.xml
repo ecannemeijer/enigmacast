@@ -2324,4 +2324,6 @@
     <string name="tunneled_playback_desc">Laat de tv beeld en geluid in hardware synchroniseren bij films en series. Standaard uit; gaat vanzelf uit als afspelen mislukt</string>
     <string name="diag_output">Uitvoer</string>
     <string name="diag_underruns">Audio-onderbrekingen</string>
+    <string name="back_opens_menu">Terugknop opent menu</string>
+    <string name="back_opens_menu_desc">Terug tijdens live tv (satelliet en IPTV) opent het linkermenu over de zender in plaats van de tv-gids</string>
 </resources>

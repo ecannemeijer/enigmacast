@@ -2331,4 +2331,6 @@
     <string name="tunneled_playback_desc">Film ve dizilerde görüntü ile sesi TV\'nin donanımda eşitlemesini sağlar. Varsayılan olarak kapalı; oynatma başarısız olursa kendiliğinden kapanır</string>
     <string name="diag_output">Çıkış</string>
     <string name="diag_underruns">Ses kesintileri</string>
+    <string name="back_opens_menu">Geri tuşu menüyü açar</string>
+    <string name="back_opens_menu_desc">Canlı TV\'de (uydu ve IPTV) Geri tuşu, TV rehberi yerine oynatılan kanalın üzerinde sol menüyü açar</string>
 </resources>

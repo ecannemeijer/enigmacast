@@ -65,6 +65,7 @@ class SettingsViewModel @Inject constructor(
 
     fun setStreamMode(mode: StreamMode) = update { it.copy(streamMode = mode) }
     fun setStartupLive(mode: StartupLive) = update { it.copy(startupLive = mode) }
+    fun setBackOpensMenu(enabled: Boolean) = update { it.copy(backOpensMenu = enabled) }
     fun setTvHomeChannels(enabled: Boolean) = update { it.copy(tvHomeChannels = enabled) }
     fun setTvHomeFavorites(enabled: Boolean) = update { it.copy(tvHomeFavorites = enabled) }
     fun setTvHomeIptvFavorites(enabled: Boolean) = update { it.copy(tvHomeIptvFavorites = enabled) }

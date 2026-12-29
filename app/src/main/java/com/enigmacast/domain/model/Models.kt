@@ -359,6 +359,8 @@ data class AppSettings(
     val lastLiveSource: LastLiveSource = LastLiveSource.ENIGMA2,
     /** Settings › Playback: open fullscreen live TV on this source when the app starts. */
     val startupLive: StartupLive = StartupLive.OFF,
+    /** Back on the live picture (satellite and IPTV) opens the left menu over the video instead of the TV guide. */
+    val backOpensMenu: Boolean = false,
     /** Android TV home screen: "EnigmaCast – Favorieten" and "– Opnames" rows (never in hotel mode). */
     val tvHomeChannels: Boolean = true,
     /** Per row under [tvHomeChannels]: "Favorieten" (recent channels). */

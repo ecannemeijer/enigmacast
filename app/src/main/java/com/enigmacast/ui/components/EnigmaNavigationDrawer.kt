@@ -10,6 +10,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.fillMaxHeight
@@ -87,6 +89,8 @@ fun EnigmaNavigationDrawer(
     expanded: Boolean,
     modifier: Modifier = Modifier,
     leftEntry: MenuLeftEntry? = null,
+    /** The overlay over live TV scrolls when all rows (with an open submenu) do not fit. */
+    scrollable: Boolean = false,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val spec = LocalMotionSpec.current
@@ -151,6 +155,7 @@ fun EnigmaNavigationDrawer(
                 Modifier
                     .fillMaxHeight()
                     .drawerEdges(leftEntry)
+                    .then(if (scrollable) Modifier.verticalScroll(rememberScrollState()) else Modifier)
                     .padding(horizontal = chrome.horizontalPadding, vertical = chrome.verticalPadding),
                 verticalArrangement = Arrangement.spacedBy(chrome.itemSpacing),
                 content = content,

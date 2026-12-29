@@ -2333,4 +2333,6 @@
     <string name="tunneled_playback_desc">Lascia che il TV sincronizzi audio e video in hardware per film e serie. Disattivata per impostazione predefinita; si disattiva da sola se la riproduzione fallisce</string>
     <string name="diag_output">Uscita</string>
     <string name="diag_underruns">Interruzioni audio</string>
+    <string name="back_opens_menu">Indietro apre il menu</string>
+    <string name="back_opens_menu_desc">Nella TV in diretta (satellite e IPTV), Indietro apre il menu a sinistra sopra il canale invece della guida TV</string>
 </resources>

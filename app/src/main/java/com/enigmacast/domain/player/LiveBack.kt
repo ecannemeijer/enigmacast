@@ -15,4 +15,10 @@ object LiveBack {
         insetPlaying -> LiveBackStep.STOP_INSET
         else -> LiveBackStep.GUIDE
     }
+
+    /**
+     * With the setting on, the step that would open the TV guide shows the left menu over the
+     * playing video instead. Hotel mode keeps its guest menu.
+     */
+    fun opensMenu(enabled: Boolean, hotel: Boolean): Boolean = enabled && !hotel
 }
