@@ -261,7 +261,7 @@ private fun Card(title: String, accent: Color, modifier: Modifier = Modifier, co
 
 @Composable
 private fun KpiRow(stats: WeekStats, p: Float) {
-    Row(Modifier.fillMaxWidth().height(112.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+    Row(Modifier.fillMaxWidth().height(124.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
         Kpi(
             stringResource(R.string.week_stats_this_week),
             durationText((stats.thisWeekSeconds * p).toLong()),
@@ -272,7 +272,7 @@ private fun KpiRow(stats: WeekStats, p: Float) {
         Kpi(stringResource(R.string.week_stats_last_week), durationText((stats.lastWeekSeconds * p).toLong()), WeekPalette.Violet, null, Modifier.weight(1f))
         Kpi(
             stringResource(R.string.week_stats_busiest),
-            stats.busiestDayEpochSec?.let { dayLabel(it, "EEEE") } ?: "–",
+            stats.busiestDayEpochSec?.let { weekdayShort(it) } ?: "–",
             WeekPalette.Pink,
             stats.busiestDayEpochSec?.let { durationText(stats.busiestDaySeconds) },
             Modifier.weight(1f),
@@ -311,8 +311,8 @@ private fun Kpi(label: String, value: String, accent: Color, sub: String?, modif
         verticalArrangement = Arrangement.Center,
     ) {
         Text(label, color = accent, fontSize = 14.sp, fontWeight = EnigmaType.Strong, maxLines = 1)
-        Text(value, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (sub != null) Text(sub, color = Color(0xFFD0D6F0), fontSize = 12.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        Text(value, color = Color.White, fontSize = 26.sp, fontWeight = FontWeight.Bold, maxLines = 1, overflow = TextOverflow.Ellipsis, softWrap = false)
+        if (sub != null) Text(sub, color = Color(0xFFD0D6F0), fontSize = 12.sp, lineHeight = 15.sp, maxLines = 2, overflow = TextOverflow.Ellipsis)
     }
 }
 

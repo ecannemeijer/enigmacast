@@ -179,7 +179,12 @@ fun MyItemsPanel(
             weekWasOpen = true
         } else if (weekWasOpen) {
             weekWasOpen = false
-            weekButtonFocus.requestWhenAttached()
+            // The page underneath may pull the focus to its first card while it recomposes:
+            // ask again over a few frames until the button really has it.
+            repeat(8) {
+                weekButtonFocus.requestWhenAttached()
+                kotlinx.coroutines.delay(80)
+            }
         }
     }
     // The activity handles Back before Compose does: while the weekly page is open, Back closes it.
