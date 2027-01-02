@@ -1,8 +1,8 @@
 {
-  "versionCode": 166,
-  "versionName": "1.0.28",
+  "versionCode": 168,
+  "versionName": "1.0.30",
   "apkUrl": "https://github.com/ecannemeijer/enigmacast/releases/latest/download/enigmacast.apk",
-  "notes": "- Smarter buffering for high-bitrate MKV torrents: EnigmaCast uses the estimated bitrate when the format does not report one, helping to reduce stuttering.\n- Optional encrypted Google Drive sync: sign in by scanning a QR code with your phone. Your data is encrypted on your TV and stored in an EnigmaCast folder in your own Google Drive.\n- Automatic migration: when you first connect Google Drive, EnigmaCast transfers your existing receiver sync data and keeps a backup on the TV.\n- Switch back to receiver sync: choose Switch back to receiver sync in Settings, Sync server. EnigmaCast combines your data without loss, saves a backup, and transfers it to the receiver before disconnecting Google Drive.",
+  "notes": "- New colourful weekly viewing page, opened from the This week on TV button in My Items. It shows your top series with episode counts, top films and top channels, a split of live TV, films and series, and the daily and weekly totals with charts.\n- Google Drive sync is more robust and shows its progress.\n- Sync settings now have one clear choice: sync via your receiver or via Google Drive, with automatic transfer when you switch.\n- Google Drive sync buttons now match the rest of the settings page.",
   "companion": {
     "versionCode": 121,
     "versionName": "1.0.0",
