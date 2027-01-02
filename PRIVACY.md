@@ -6,7 +6,7 @@ EnigmaCast is a TV app for watching television and other media. Your settings an
 
 ## Optional Google Drive sync
 
-Google Drive sync is optional. If you enable it, EnigmaCast requests only the `https://www.googleapis.com/auth/drive.appdata` permission. This gives the app access to its own hidden app folder in your Google Drive. The app cannot see or access any of your other Google Drive files.
+Google Drive sync is optional. If you enable it, EnigmaCast requests only the `https://www.googleapis.com/auth/drive.file` permission (`drive.file`). This gives the app access only to the files it created itself. The app stores your synced data as one encrypted file in an "EnigmaCast" folder that it creates in your Google Drive. The app cannot see or access any of your other Google Drive files.
 
 The synced data includes your profiles, favourites, watch progress and history, settings, and playlists and providers (including the login details needed to use them). Before anything is uploaded, the data is encrypted on your device with end-to-end AES-256-GCM encryption using your own sync key. Your sync key is not uploaded to Google Drive. Keep this key safe: you need it to read your synced data on another device.
 
@@ -29,7 +29,7 @@ EnigmaCast shows no ads. We do not sell your data, and we do not share your Goog
 ## Revoking access and deleting your data
 
 - **Revoke access:** Use **Disconnect** in the Google Drive sync settings of EnigmaCast. This removes the Google tokens from your device and requests that Google revoke access. You can also remove access at any time at [Google Account permissions](https://myaccount.google.com/permissions).
-- **Delete synced data from Google Drive:** Disconnect Google Drive in EnigmaCast first. Then open [Google Drive](https://drive.google.com/) on the web, go to **Settings > Manage apps**, find EnigmaCast, and choose to delete its hidden app data.
+- **Delete synced data from Google Drive:** Disconnect Google Drive in EnigmaCast first. Then open [Google Drive](https://drive.google.com/) on the web and delete the **EnigmaCast** folder in **My Drive**. Empty the trash to delete it permanently.
 - **Delete local data:** Clear EnigmaCast's storage in your TV's Android settings or uninstall the app.
 - **Optional account:** To request deletion of an EnigmaCast account, open a GitHub issue using the link below. Issues are public, so do not post personal information there.
 
@@ -47,8 +47,8 @@ For questions about this policy, visit [EnigmaCast issues on GitHub](https://git
 
 **Ingangsdatum:** 2 januari 2027
 
-EnigmaCast is een tv-app. Synchroniseren met Google Drive is optioneel. De app gebruikt alleen de toestemming `drive.appdata` voor een verborgen app-map in je eigen Google Drive en kan je andere Drive-bestanden niet zien. Je profielen, favorieten, kijkvoortgang, instellingen, afspeellijsten en providers worden vóór het uploaden op je apparaat end-to-end versleuteld met AES-256-GCM en je eigen synchronisatiesleutel. De ontwikkelaar ontvangt of bewaart deze gesynchroniseerde gegevens niet; er zijn geen servers van de ontwikkelaar bij deze synchronisatie betrokken.
+EnigmaCast is een tv-app. Synchroniseren met Google Drive is optioneel. De app gebruikt alleen de toestemming `drive.file` en heeft uitsluitend toegang tot bestanden die de app zelf heeft gemaakt. De app slaat je gegevens op als één versleuteld bestand in een map "EnigmaCast" in je eigen Google Drive en kan je andere Drive-bestanden niet zien. Je profielen, favorieten, kijkvoortgang, instellingen, afspeellijsten en providers worden vóór het uploaden op je apparaat end-to-end versleuteld met AES-256-GCM en je eigen synchronisatiesleutel. De ontwikkelaar ontvangt of bewaart deze gesynchroniseerde gegevens niet; er zijn geen servers van de ontwikkelaar bij deze synchronisatie betrokken.
 
 Optionele synchronisatie met je eigen Enigma2-ontvanger verloopt via je lokale netwerk (of je eigen VPN). Google-inlogtokens worden alleen versleuteld op je apparaat opgeslagen. Als je een optioneel EnigmaCast-account aanmaakt, ontvangt de accountserver (api.velixatv.com) je e-mailadres en wachtwoord, samen met gegevens over je apparaat en de appversie, om je account en abonnement te beheren.
 
-Je kunt de toegang intrekken met **Ontkoppelen** in de app en via [Google-accountmachtigingen](https://myaccount.google.com/permissions). Verwijder de opgeslagen gegevens daarna in Google Drive via **Instellingen > Apps beheren**. EnigmaCast toont geen advertenties en verkoopt geen gegevens. Vragen kun je stellen via [EnigmaCast issues op GitHub](https://github.com/ecannemeijer/enigmacast/issues).
+Je kunt de toegang intrekken met **Ontkoppelen** in de app en via [Google-accountmachtigingen](https://myaccount.google.com/permissions). Verwijder de opgeslagen gegevens daarna in Google Drive door de map **EnigmaCast** in **Mijn Drive** te verwijderen. EnigmaCast toont geen advertenties en verkoopt geen gegevens. Vragen kun je stellen via [EnigmaCast issues op GitHub](https://github.com/ecannemeijer/enigmacast/issues).
