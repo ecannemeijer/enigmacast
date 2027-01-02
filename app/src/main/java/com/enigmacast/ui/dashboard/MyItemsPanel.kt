@@ -211,7 +211,7 @@ fun MyItemsPanel(
                 summarySeconds = summary?.weekSeconds ?: 0L,
                 topName = summary?.topChannels?.firstOrNull()?.name,
                 focusRequester = weekButtonFocus,
-                rowsFocusable = rowsFocusable && !weekOpen,
+                rowsFocusable = !weekOpen,
                 menuFocus = menuFocus,
                 onOpen = { weekOpen = true },
             )
