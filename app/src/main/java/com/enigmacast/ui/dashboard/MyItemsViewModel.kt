@@ -48,9 +48,14 @@ class MyItemsViewModel @Inject constructor(
     var oftenNow by mutableStateOf<List<com.enigmacast.domain.diary.OftenChannel>>(emptyList())
         private set
 
+    /** The diary days behind the weekly page; null while the watch diary is off. */
+    var weekDiaryDays by mutableStateOf<List<com.enigmacast.domain.diary.WatchDiaryDay>?>(null)
+        private set
+
     init {
         viewModelScope.launch {
             kotlinx.coroutines.flow.combine(settingsSource.settings, watchDiary.days) { settings, days ->
+                weekDiaryDays = if (settings.watchDiaryEnabled) days else null
                 if (!settings.watchDiaryEnabled) {
                     null to emptyList()
                 } else {

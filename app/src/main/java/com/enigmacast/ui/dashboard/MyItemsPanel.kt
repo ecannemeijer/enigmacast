@@ -170,7 +170,26 @@ fun MyItemsPanel(
         viewModel.releaseList()
         removal = null
     }
+    val weekDays = viewModel.weekDiaryDays
+    val weekButtonFocus = remember { FocusRequester() }
+    var weekOpen by remember { mutableStateOf(false) }
+    var weekWasOpen by remember { mutableStateOf(false) }
+    LaunchedEffect(weekOpen) {
+        if (weekOpen) {
+            weekWasOpen = true
+        } else if (weekWasOpen) {
+            weekWasOpen = false
+            weekButtonFocus.requestWhenAttached()
+        }
+    }
+    // The activity handles Back before Compose does: while the weekly page is open, Back closes it.
+    androidx.compose.runtime.DisposableEffect(weekOpen) {
+        if (weekOpen) com.enigmacast.ui.remote.PanelBackGuard.register { weekOpen = false; true }
+        onDispose { if (weekOpen) com.enigmacast.ui.remote.PanelBackGuard.unregister() }
+    }
+    LaunchedEffect(weekDays == null) { if (weekDays == null) weekOpen = false }
     CompositionLocalProvider(LocalEdgeLeft provides menuFocus) {
+    Box(Modifier.fillMaxSize()) {
     Column(
         modifier
             .fillMaxSize()
@@ -181,52 +200,16 @@ fun MyItemsPanel(
             .trapVertical(),
     ) {
         PanelHeader(stringResource(R.string.nav_my_items))
-        viewModel.watchDiarySummary?.let { summary ->
-            Column(
-                Modifier
-                    .fillMaxWidth()
-                    .padding(bottom = 10.dp)
-                    .background(EnigmaColors.Selected, skinShape(10.dp))
-                    .border(1.dp, EnigmaColors.CardBorder, skinShape(10.dp))
-                    .padding(14.dp),
-            ) {
-                Text(stringResource(R.string.watch_diary_title), color = EnigmaColors.Cyan, fontSize = 14.sp, fontWeight = EnigmaType.Strong)
-                val hours = summary.weekSeconds / 3600.0
-                Text(
-                    stringResource(R.string.watch_diary_week_hours, String.format(java.util.Locale.getDefault(), "%.1f", hours)),
-                    color = EnigmaColors.Text,
-                    fontSize = 13.sp,
-                    modifier = Modifier.padding(top = 4.dp),
-                )
-                summary.topChannels.forEach { ch ->
-                    Text(
-                        stringResource(R.string.watch_diary_top, ch.name, ch.seconds / 60),
-                        color = EnigmaColors.Muted,
-                        fontSize = 12.sp,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-                val often = viewModel.oftenNow
-                if (often.isNotEmpty()) {
-                    Text(
-                        stringResource(R.string.often_now_title),
-                        color = EnigmaColors.Text,
-                        fontSize = 13.sp,
-                        fontWeight = EnigmaType.Strong,
-                        modifier = Modifier.padding(top = 8.dp),
-                    )
-                    often.forEach { ch ->
-                        Text(
-                            ch.name,
-                            color = EnigmaColors.Muted,
-                            fontSize = 12.sp,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                    }
-                }
-            }
+        if (weekDays != null) {
+            val summary = viewModel.watchDiarySummary
+            WeekStatsButton(
+                summarySeconds = summary?.weekSeconds ?: 0L,
+                topName = summary?.topChannels?.firstOrNull()?.name,
+                focusRequester = weekButtonFocus,
+                rowsFocusable = rowsFocusable && !weekOpen,
+                menuFocus = menuFocus,
+                onOpen = { weekOpen = true },
+            )
         }
         val notice = viewModel.notice.asString()
         if (notice.isNotBlank()) {
@@ -390,6 +373,16 @@ fun MyItemsPanel(
                 }
             }
         }
+    }
+    if (weekOpen && weekDays != null) {
+        val stats = remember(weekDays) { com.enigmacast.domain.diary.WeekStatsBuilder.build(weekDays, System.currentTimeMillis() / 1000) }
+        WeekStatsScreen(
+            stats = stats,
+            often = viewModel.oftenNow,
+            onClose = { weekOpen = false },
+            modifier = Modifier.fillMaxSize(),
+        )
+    }
     }
     }
     // Back from an IPTV or Torrent info page (or its player) opened here: its row and card on
