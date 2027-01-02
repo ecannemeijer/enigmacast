@@ -133,6 +133,7 @@ class TorrentViewModel @Inject constructor(
     private val subtitles: com.enigmacast.data.subsource.SubSourceClient,
     private val library: com.enigmacast.data.torrent.TorrentLibrary,
     private val titleSource: com.enigmacast.data.tmdb.VodTitleSource,
+    private val vodSignal: com.enigmacast.playback.VodPlaybackSignal,
     private val codecProbe: com.enigmacast.data.torrent.DeviceCodecProbe,
     private val streamHistory: com.enigmacast.data.torrent.StreamHistoryStore,
     agePins: com.enigmacast.data.profile.ProfileAgePin,
@@ -808,6 +809,34 @@ class TorrentViewModel @Inject constructor(
         loadOsdInfo(title)
         resumeKey = o.resumeKey
         resumeTarget = com.enigmacast.domain.torrent.TorrentLibraryRows.resumeRow(o.title, streamSeason, streamEpisode, streamEpisodeName, 0, 0, 0)
+        // Weekly viewing page: remember which film or series episode is open.
+        run {
+            val target = resumeTarget
+            val origin = if (stream.isTorrent) com.enigmacast.domain.diary.VodOrigin.TORRENT else com.enigmacast.domain.diary.VodOrigin.ADDON
+            if (target != null) {
+                vodSignal.setItem(
+                    if (target.kind == "e") {
+                        val sid = target.seriesId ?: o.title.id.toString()
+                        com.enigmacast.domain.diary.VodNow(
+                            key = com.enigmacast.domain.diary.VodDiary.seriesKey(target.source, sid),
+                            title = target.seriesTitle ?: o.title.title,
+                            kind = com.enigmacast.domain.diary.VodKind.SERIES,
+                            origin = origin,
+                            episodeId = target.id,
+                            poster = target.poster,
+                        )
+                    } else {
+                        com.enigmacast.domain.diary.VodNow(
+                            key = com.enigmacast.domain.diary.VodDiary.filmKey(target.source, target.id),
+                            title = o.title.title,
+                            kind = com.enigmacast.domain.diary.VodKind.FILM,
+                            origin = origin,
+                            poster = target.poster,
+                        )
+                    },
+                )
+            }
+        }
         val rememberKey = resumeTarget?.let { LastStream.key(it.kind, it.id) }
         // SubSource: TMDB title and year, season/episode, and the file name for the release.
         seriesKey = streamSeason?.let { com.enigmacast.domain.player.SeriesSubtitles.torrentKey("tv", o.title.id.toString()) }
@@ -1004,7 +1033,7 @@ class TorrentViewModel @Inject constructor(
                             EnigmaLog.smart("smart buffering at ${p.currentPosition / 1000}s")
                         }
                     }
-                    override fun onIsPlayingChanged(isPlaying: Boolean) { playerState = playerState.copy(playing = isPlaying) }
+                    override fun onIsPlayingChanged(isPlaying: Boolean) { playerState = playerState.copy(playing = isPlaying); vodSignal.setPlaying(isPlaying) }
                     override fun onVideoSizeChanged(size: androidx.media3.common.VideoSize) {
                         playerState = playerState.copy(videoWidth = size.width, videoHeight = size.height, pixelRatio = size.pixelWidthHeightRatio)
                     }
@@ -1736,6 +1765,7 @@ class TorrentViewModel @Inject constructor(
             player?.release()
             player = null
             playing = null
+            vodSignal.clear()
             owner.release(PlaybackOwner.Owner.TORRENT)
             return
         }
@@ -1868,6 +1898,7 @@ class TorrentViewModel @Inject constructor(
         clearExternalSubtitles()
         cues = emptyList()
         mediaUrl = ""
+        vodSignal.clear()
         owner.release(PlaybackOwner.Owner.TORRENT)
         engine.stop()
         TorrentStreamingService.stop(context)

@@ -10,6 +10,17 @@ data class WeekDayBar(
     val today: Boolean,
 )
 
+data class VodTitleStat(
+    val key: String,
+    val title: String,
+    val seconds: Long,
+    /** Distinct episodes watched this week (series only). */
+    val episodes: Int,
+    val poster: String?,
+    val origin: VodOrigin,
+    val approximated: Boolean,
+)
+
 data class WeekChannelStat(
     val key: String,
     val name: String,
@@ -35,9 +46,17 @@ data class WeekStats(
     val busiestDayEpochSec: Long?,
     val busiestDaySeconds: Long,
     val distinctChannels: Int,
+    /** Live TV this week (satellite and IPTV channels). */
+    val liveSeconds: Long = 0,
+    val filmSeconds: Long = 0,
+    val seriesSeconds: Long = 0,
+    val topSeries: List<VodTitleStat> = emptyList(),
+    val topFilms: List<VodTitleStat> = emptyList(),
+    /** Some film or series time this week was estimated from older history. */
+    val approximated: Boolean = false,
 ) {
     val hasThisWeek: Boolean get() = thisWeekSeconds > 0
-    val hasAnything: Boolean get() = thisWeekSeconds > 0 || lastWeekSeconds > 0
+    val hasAnything: Boolean get() = thisWeekSeconds > 0 || lastWeekSeconds > 0 || topSeries.isNotEmpty() || topFilms.isNotEmpty()
     val hasDayParts: Boolean get() = dayParts.any { it > 0 }
     /** Change against last week in percent, or null when last week has nothing. */
     val changePercent: Int?
@@ -61,10 +80,13 @@ object WeekStatsBuilder {
         else -> DayPart.EVENING
     }
 
-    fun build(days: List<WatchDiaryDay>, nowSec: Long, topLimit: Int = 5): WeekStats {
+    fun build(days: List<WatchDiaryDay>, nowSec: Long, topLimit: Int = 5, vod: List<VodWatchDay> = emptyList()): WeekStats {
         val today = WatchDiary.dayStart(nowSec)
         val byDay = days.associateBy { it.dayEpochSec }
-        fun secondsOf(day: Long): Long = byDay[day]?.channels?.sumOf { it.seconds } ?: 0L
+        val vodByDay = vod.associateBy { it.dayEpochSec }
+        fun liveOf(day: Long): Long = byDay[day]?.channels?.sumOf { it.seconds } ?: 0L
+        fun vodOf(day: Long): Long = vodByDay[day]?.items?.sumOf { it.seconds } ?: 0L
+        fun secondsOf(day: Long): Long = liveOf(day) + vodOf(day)
 
         val bars = (6 downTo 0).map { back ->
             val d = today - back * DAY
@@ -72,6 +94,7 @@ object WeekStatsBuilder {
         }
         val thisWeek = bars.sumOf { it.seconds }
         val lastWeek = (13 downTo 7).sumOf { back -> secondsOf(today - back * DAY) }
+        val liveWeek = (6 downTo 0).sumOf { back -> liveOf(today - back * DAY) }
 
         val totals = LinkedHashMap<String, WeekChannelStat>()
         val parts = LongArray(DayPart.entries.size)
@@ -96,6 +119,28 @@ object WeekStatsBuilder {
             }
         }
 
+        // Films and series this week, series aggregated by series, films by title.
+        class Acc(var title: String, var seconds: Long, val episodes: LinkedHashSet<String>, var poster: String?, var origin: VodOrigin, var approx: Boolean, val kind: VodKind)
+        val vodTotals = LinkedHashMap<String, Acc>()
+        for (bar in bars) {
+            val day = vodByDay[bar.dayEpochSec] ?: continue
+            for (it in day.items) {
+                if (it.seconds <= 0) continue
+                val acc = vodTotals.getOrPut(it.key) { Acc(it.title, 0L, LinkedHashSet(), it.poster, it.origin, false, it.kind) }
+                acc.seconds += it.seconds
+                if (it.title.isNotBlank()) acc.title = it.title
+                acc.episodes += it.episodes
+                if (acc.poster == null) acc.poster = it.poster
+                if (it.approximated) acc.approx = true
+                if (!it.approximated) acc.origin = it.origin
+            }
+        }
+        fun top(kind: VodKind) = vodTotals.entries.filter { it.value.kind == kind }.sortedByDescending { it.value.seconds }.take(topLimit).map { (k, a) ->
+            VodTitleStat(k, a.title.ifBlank { k }, a.seconds, a.episodes.size, a.poster, a.origin, a.approx)
+        }
+        val filmSeconds = vodTotals.values.filter { it.kind == VodKind.FILM }.sumOf { it.seconds }
+        val seriesSeconds = vodTotals.values.filter { it.kind == VodKind.SERIES }.sumOf { it.seconds }
+
         // Streak: days in a row with viewing, ending today, or yesterday when today has nothing yet.
         var streak = 0
         var cursor = if (secondsOf(today) > 0) today else today - DAY
@@ -118,6 +163,12 @@ object WeekStatsBuilder {
             busiestDayEpochSec = busiest?.dayEpochSec,
             busiestDaySeconds = busiest?.seconds ?: 0L,
             distinctChannels = totals.size,
+            liveSeconds = liveWeek,
+            filmSeconds = filmSeconds,
+            seriesSeconds = seriesSeconds,
+            topSeries = top(VodKind.SERIES),
+            topFilms = top(VodKind.FILM),
+            approximated = vodTotals.values.any { it.approx },
         )
     }
 }

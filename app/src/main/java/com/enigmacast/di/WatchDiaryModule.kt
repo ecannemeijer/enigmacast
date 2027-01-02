@@ -17,4 +17,9 @@ object WatchDiaryModule {
     @Singleton
     fun watchDiaryStorage(@ApplicationContext context: Context): WatchDiaryStorage =
         DataStoreWatchDiaryStorage(context)
+
+    @Provides
+    @Singleton
+    fun vodDiaryStorage(@ApplicationContext context: Context): com.enigmacast.data.diary.DataStoreVodDiaryStorage =
+        com.enigmacast.data.diary.DataStoreVodDiaryStorage(context)
 }

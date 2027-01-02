@@ -2439,4 +2439,15 @@
     <string name="week_stats_empty_body">Guarda la TV in diretta per un po\' e la tua settimana apparirà qui.</string>
     <string name="week_stats_back">Indietro torna a I miei contenuti</string>
     <string name="week_stats_today">Oggi</string>
+    <string name="week_stats_top_series">Top serie</string>
+    <string name="week_stats_top_films">Top film</string>
+    <string name="week_stats_mix">TV in diretta, film e serie</string>
+    <string name="week_stats_live">TV in diretta</string>
+    <string name="week_stats_films">Film</string>
+    <string name="week_stats_series">Serie</string>
+    <string name="week_stats_episodes">%1$d episodi</string>
+    <string name="week_stats_episode_one">1 episodio</string>
+    <string name="week_stats_no_series">Nessuna serie vista questa settimana</string>
+    <string name="week_stats_no_films">Nessun film visto questa settimana</string>
+    <string name="week_stats_approx">Film e serie precedenti a questo aggiornamento sono stimati dalla cronologia.</string>
 </resources>

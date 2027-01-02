@@ -2437,4 +2437,15 @@
     <string name="week_stats_empty_body">Bir süre canlı TV izleyin, haftanız burada görünsün.</string>
     <string name="week_stats_back">Geri, Öğelerim sayfasına döner</string>
     <string name="week_stats_today">Bugün</string>
+    <string name="week_stats_top_series">En çok izlenen diziler</string>
+    <string name="week_stats_top_films">En çok izlenen filmler</string>
+    <string name="week_stats_mix">Canlı TV, filmler ve diziler</string>
+    <string name="week_stats_live">Canlı TV</string>
+    <string name="week_stats_films">Filmler</string>
+    <string name="week_stats_series">Diziler</string>
+    <string name="week_stats_episodes">%1$d bölüm</string>
+    <string name="week_stats_episode_one">1 bölüm</string>
+    <string name="week_stats_no_series">Bu hafta dizi izlenmedi</string>
+    <string name="week_stats_no_films">Bu hafta film izlenmedi</string>
+    <string name="week_stats_approx">Bu güncellemeden önceki filmler ve diziler izleme geçmişinizden tahmin edilmiştir.</string>
 </resources>

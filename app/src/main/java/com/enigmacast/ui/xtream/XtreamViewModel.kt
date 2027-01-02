@@ -110,6 +110,7 @@ class XtreamViewModel @Inject constructor(
     private val recordings: com.enigmacast.live.RecordingBook,
     private val iptvAccounts: com.enigmacast.data.xtream.IptvAccountStore,
     private val channelLabel: com.enigmacast.playback.PlaybackChannelLabel,
+    private val vodSignal: com.enigmacast.playback.VodPlaybackSignal,
     private val downloads: com.enigmacast.data.download.VodDownloadManager,
     agePins: com.enigmacast.data.profile.ProfileAgePin,
 ) : ViewModel() {
@@ -2583,6 +2584,7 @@ class XtreamViewModel @Inject constructor(
 
                     override fun onIsPlayingChanged(isPlaying: Boolean) {
                         playerState = playerState.copy(playing = isPlaying)
+                        vodSignal.setPlaying(isPlaying)
                     }
 
                     override fun onVideoSizeChanged(size: androidx.media3.common.VideoSize) {
@@ -2804,6 +2806,35 @@ class XtreamViewModel @Inject constructor(
         playerState = com.enigmacast.domain.model.PlayerState(filePlayback = !live)
         if (live && !archive && what.item != null) {
             channelLabel.set(what.item.id, what.item.name)
+        }
+        // Weekly viewing page: remember which film or series episode is open.
+        val vodEpisode = what.episode
+        val vodItem = what.item
+        if (!live && resume != null && (vodItem != null || vodEpisode != null)) {
+            val vodSource = resume.substringBefore('/')
+            vodSignal.setItem(
+                if (vodEpisode != null) {
+                    val sid = vodItem?.id ?: vodEpisode.id
+                    com.enigmacast.domain.diary.VodNow(
+                        key = com.enigmacast.domain.diary.VodDiary.seriesKey(vodSource, sid),
+                        title = vodItem?.name ?: what.title,
+                        kind = com.enigmacast.domain.diary.VodKind.SERIES,
+                        origin = com.enigmacast.domain.diary.VodOrigin.IPTV,
+                        episodeId = vodEpisode.id,
+                        poster = vodItem?.let(::posterOf),
+                    )
+                } else {
+                    com.enigmacast.domain.diary.VodNow(
+                        key = com.enigmacast.domain.diary.VodDiary.filmKey(vodSource, vodItem!!.id),
+                        title = vodItem.name.ifBlank { what.title },
+                        kind = com.enigmacast.domain.diary.VodKind.FILM,
+                        origin = com.enigmacast.domain.diary.VodOrigin.IPTV,
+                        poster = posterOf(vodItem),
+                    )
+                },
+            )
+        } else {
+            vodSignal.clear()
         }
         val liveChannel = live && !archive
         livePreferenceApplied = false
@@ -3133,6 +3164,7 @@ class XtreamViewModel @Inject constructor(
         if (!keepIntro) resumeKey = null
         clearExternalSubtitles()
         cues = emptyList()
+        vodSignal.clear()
         playbackOwner.release(com.enigmacast.playback.PlaybackOwner.Owner.IPTV)
         player?.stop()
         player?.clearMediaItems()

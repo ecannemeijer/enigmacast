@@ -40,6 +40,7 @@ class MyItemsViewModel @Inject constructor(
     private val scraper: com.enigmacast.data.torrent.ScraperRepository,
     private val downloads: com.enigmacast.data.download.VodDownloadManager,
     private val watchDiary: com.enigmacast.live.WatchDiaryBook,
+    private val vodDiary: com.enigmacast.live.VodDiaryBook,
 ) : ViewModel() {
     var watchDiarySummary by mutableStateOf<com.enigmacast.domain.diary.WatchDiarySummary?>(null)
         private set
@@ -52,9 +53,14 @@ class MyItemsViewModel @Inject constructor(
     var weekDiaryDays by mutableStateOf<List<com.enigmacast.domain.diary.WatchDiaryDay>?>(null)
         private set
 
+    /** Films and series watch time behind the weekly page. */
+    var weekVodDays by mutableStateOf<List<com.enigmacast.domain.diary.VodWatchDay>>(emptyList())
+        private set
+
     init {
         viewModelScope.launch {
-            kotlinx.coroutines.flow.combine(settingsSource.settings, watchDiary.days) { settings, days ->
+            kotlinx.coroutines.flow.combine(settingsSource.settings, watchDiary.days, vodDiary.days) { settings, days, vod ->
+                weekVodDays = if (settings.watchDiaryEnabled) vod else emptyList()
                 weekDiaryDays = if (settings.watchDiaryEnabled) days else null
                 if (!settings.watchDiaryEnabled) {
                     null to emptyList()

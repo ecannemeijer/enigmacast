@@ -2435,4 +2435,15 @@
     <string name="week_stats_empty_body">Schau eine Weile live TV, dann erscheint deine Woche hier.</string>
     <string name="week_stats_back">Zurück führt zu Meine Inhalte</string>
     <string name="week_stats_today">Heute</string>
+    <string name="week_stats_top_series">Top-Serien</string>
+    <string name="week_stats_top_films">Top-Filme</string>
+    <string name="week_stats_mix">Live-TV, Filme und Serien</string>
+    <string name="week_stats_live">Live-TV</string>
+    <string name="week_stats_films">Filme</string>
+    <string name="week_stats_series">Serien</string>
+    <string name="week_stats_episodes">%1$d Folgen</string>
+    <string name="week_stats_episode_one">1 Folge</string>
+    <string name="week_stats_no_series">Diese Woche keine Serien gesehen</string>
+    <string name="week_stats_no_films">Diese Woche keine Filme gesehen</string>
+    <string name="week_stats_approx">Filme und Serien von vor diesem Update sind aus deinem Wiedergabeverlauf geschätzt.</string>
 </resources>

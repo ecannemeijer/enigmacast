@@ -20,6 +20,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.wrapContentWidth
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
@@ -62,6 +63,7 @@ import com.enigmacast.domain.diary.WeekStats
 import com.enigmacast.ui.theme.EnigmaColors
 import com.enigmacast.ui.theme.EnigmaType
 import com.enigmacast.ui.theme.TvButton
+import com.enigmacast.ui.theme.trackedFocusRequester
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
@@ -156,31 +158,46 @@ fun WeekStatsScreen(
             if (!stats.hasAnything) {
                 EmptyState()
             } else {
-                KpiRow(stats, progress.value)
-                Row(Modifier.fillMaxWidth().height(250.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Card(stringResource(R.string.week_stats_per_day), WeekPalette.Cyan, Modifier.weight(1.6f).fillMaxHeight()) {
-                        DayBars(stats, progress.value)
+                // Top lists first, so they are on screen without scrolling on 1080p.
+                Row(Modifier.fillMaxWidth().height(262.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Card(stringResource(R.string.week_stats_top_series), WeekPalette.Violet, Modifier.weight(1f).fillMaxHeight()) {
+                        TopTitles(stats.topSeries, WeekPalette.Violet, series = true, progress.value)
                     }
-                    Card(stringResource(R.string.week_stats_sources), WeekPalette.Pink, Modifier.weight(1f).fillMaxHeight()) {
-                        SourceDonut(stats, progress.value)
+                    Card(stringResource(R.string.week_stats_top_films), WeekPalette.Pink, Modifier.weight(1f).fillMaxHeight()) {
+                        TopTitles(stats.topFilms, WeekPalette.Pink, series = false, progress.value)
+                    }
+                    Card(stringResource(R.string.week_stats_top), WeekPalette.Amber, Modifier.weight(1f).fillMaxHeight()) {
+                        TopChannels(stats, progress.value)
                     }
                 }
-                Row(Modifier.fillMaxWidth().height(230.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
-                    Card(stringResource(R.string.week_stats_top), WeekPalette.Amber, Modifier.weight(1.6f).fillMaxHeight()) {
-                        TopChannels(stats, progress.value)
+                KpiRow(stats, progress.value)
+                Row(Modifier.fillMaxWidth().height(236.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Card(stringResource(R.string.week_stats_per_day), WeekPalette.Cyan, Modifier.weight(1.5f).fillMaxHeight()) {
+                        DayBars(stats, progress.value)
+                    }
+                    Card(stringResource(R.string.week_stats_mix), WeekPalette.Green, Modifier.weight(1f).fillMaxHeight()) {
+                        MixDonut(stats, progress.value)
+                    }
+                }
+                Row(Modifier.fillMaxWidth().height(210.dp), horizontalArrangement = Arrangement.spacedBy(14.dp)) {
+                    Card(stringResource(R.string.week_stats_sources), WeekPalette.Blue, Modifier.weight(1f).fillMaxHeight()) {
+                        SourceDonut(stats, progress.value)
                     }
                     Card(
                         stringResource(if (stats.hasDayParts) R.string.week_stats_daypart else R.string.often_now_title),
-                        WeekPalette.Green,
+                        WeekPalette.Orange,
                         Modifier.weight(1f).fillMaxHeight(),
                     ) {
                         if (stats.hasDayParts) DayParts(stats, progress.value) else OftenList(often)
                     }
-                }
-                if (stats.hasDayParts && often.isNotEmpty()) {
-                    Card(stringResource(R.string.often_now_title), WeekPalette.Violet, Modifier.fillMaxWidth()) {
-                        OftenList(often)
+                    if (stats.hasDayParts && often.isNotEmpty()) {
+                        Card(stringResource(R.string.often_now_title), WeekPalette.Violet, Modifier.weight(1f).fillMaxHeight()) {
+                            OftenList(often)
+                        }
                     }
+                }
+                if (stats.approximated) {
+                    Text(stringResource(R.string.week_stats_approx), color = Color(0xFFB8C0E0), fontSize = 13.sp)
                 }
             }
             Text(
@@ -356,6 +373,10 @@ private fun DayBars(stats: WeekStats, p: Float) {
                     fontSize = 13.sp,
                     fontWeight = EnigmaType.Strong,
                     maxLines = 1,
+                    softWrap = false,
+                    textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    // "Vandaag"/"Today" is wider than its bar column: let it use the gaps beside it.
+                    modifier = Modifier.wrapContentWidth(unbounded = true),
                 )
             }
         }
@@ -390,6 +411,120 @@ private fun SourceDonut(stats: WeekStats, p: Float) {
     }
 }
 
+@Composable
+private fun MixDonut(stats: WeekStats, p: Float) {
+    val live = stats.liveSeconds
+    val films = stats.filmSeconds
+    val series = stats.seriesSeconds
+    val total = live + films + series
+    Row(Modifier.fillMaxSize(), verticalAlignment = Alignment.CenterVertically) {
+        Box(Modifier.fillMaxHeight().weight(1f), contentAlignment = Alignment.Center) {
+            Canvas(Modifier.fillMaxSize().padding(6.dp)) {
+                val stroke = size.minDimension * 0.16f
+                val d = size.minDimension - stroke
+                val topLeft = Offset((size.width - d) / 2f, (size.height - d) / 2f)
+                drawArc(Color.White.copy(alpha = 0.08f), 0f, 360f, false, topLeft, Size(d, d), style = Stroke(stroke))
+                if (total > 0) {
+                    val a = 360f * live / total * p
+                    val b = 360f * films / total * p
+                    val c = 360f * series / total * p
+                    drawArc(WeekPalette.Cyan, -90f, a, false, topLeft, Size(d, d), style = Stroke(stroke, cap = StrokeCap.Butt))
+                    drawArc(WeekPalette.Pink, -90f + a, b, false, topLeft, Size(d, d), style = Stroke(stroke, cap = StrokeCap.Butt))
+                    drawArc(WeekPalette.Violet, -90f + a + b, c, false, topLeft, Size(d, d), style = Stroke(stroke, cap = StrokeCap.Butt))
+                }
+            }
+            Text(durationText(total), color = Color.White, fontSize = 18.sp, fontWeight = FontWeight.Bold)
+        }
+        Column(Modifier.weight(1.1f), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            Legend(WeekPalette.Cyan, stringResource(R.string.week_stats_live), live, total)
+            Legend(WeekPalette.Pink, stringResource(R.string.week_stats_films), films, total)
+            Legend(WeekPalette.Violet, stringResource(R.string.week_stats_series), series, total)
+        }
+    }
+}
+
+@Composable
+private fun TopTitles(list: List<com.enigmacast.domain.diary.VodTitleStat>, accent: Color, series: Boolean, p: Float) {
+    if (list.isEmpty()) {
+        Text(
+            stringResource(if (series) R.string.week_stats_no_series else R.string.week_stats_no_films),
+            color = Color(0xFFB8C0E0),
+            fontSize = 14.sp,
+        )
+        return
+    }
+    val max = list.maxOf { it.seconds }.coerceAtLeast(1L)
+    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(5.dp)) {
+        list.forEachIndexed { i, item ->
+            val color = WeekPalette.Bars[(i + if (series) 1 else 2) % WeekPalette.Bars.size]
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                PosterOrInitials(item.poster, item.title, color)
+                Spacer(Modifier.width(8.dp))
+                Column(Modifier.weight(1f)) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Text(
+                            item.title,
+                            color = Color.White,
+                            fontSize = 14.sp,
+                            fontWeight = EnigmaType.Strong,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        Text(durationText(item.seconds), color = Color(0xFFD0D6F0), fontSize = 12.sp, maxLines = 1, softWrap = false)
+                    }
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Canvas(Modifier.weight(1f).height(7.dp)) {
+                            drawRoundRect(Color.White.copy(alpha = 0.08f), cornerRadius = CornerRadius(size.height / 2f))
+                            val w = size.width * item.seconds.toFloat() / max * p
+                            if (w > 0f) drawRoundRect(color, size = Size(w, size.height), cornerRadius = CornerRadius(size.height / 2f))
+                        }
+                        if (series) {
+                            Spacer(Modifier.width(6.dp))
+                            Text(
+                                if (item.episodes == 1) stringResource(R.string.week_stats_episode_one) else stringResource(R.string.week_stats_episodes, item.episodes),
+                                color = Color(0xFFB8C0E0),
+                                fontSize = 11.sp,
+                                maxLines = 1,
+                                softWrap = false,
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+/** Poster only when it is already in the local image cache; otherwise coloured initials. */
+@Composable
+private fun PosterOrInitials(poster: String?, title: String, color: Color) {
+    var failed by remember(poster) { mutableStateOf(false) }
+    Box(
+        Modifier.size(width = 26.dp, height = 36.dp).clip(RoundedCornerShape(5.dp)).background(color.copy(alpha = 0.35f)),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(initials(title), color = Color.White, fontSize = 11.sp, fontWeight = FontWeight.Bold)
+        if (!poster.isNullOrBlank() && !failed) {
+            val context = androidx.compose.ui.platform.LocalContext.current
+            coil3.compose.AsyncImage(
+                model = coil3.request.ImageRequest.Builder(context)
+                    .data(poster)
+                    .networkCachePolicy(coil3.request.CachePolicy.DISABLED)
+                    .build(),
+                contentDescription = null,
+                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                onError = { failed = true },
+                modifier = Modifier.fillMaxSize(),
+            )
+        }
+    }
+}
+
+private fun initials(title: String): String =
+    title.split(' ', '.', '-', ':').filter { it.isNotBlank() && it[0].isLetterOrDigit() }.take(2)
+        .joinToString("") { it[0].uppercaseChar().toString() }.ifBlank { "?" }
 @Composable
 private fun Legend(color: Color, label: String, seconds: Long, total: Long) {
     val pct = if (total > 0) Math.round(seconds * 100.0 / total).toInt() else 0
@@ -534,7 +669,7 @@ fun WeekStatsButton(
             onClick = onOpen,
             compact = true,
             modifier = Modifier
-                .focusRequester(focusRequester)
+                .trackedFocusRequester(focusRequester)
                 .focusProperties {
                     canFocus = rowsFocusable
                     left = menuFocus

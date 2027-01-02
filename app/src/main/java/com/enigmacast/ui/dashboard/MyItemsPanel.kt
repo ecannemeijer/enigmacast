@@ -380,7 +380,7 @@ fun MyItemsPanel(
         }
     }
     if (weekOpen && weekDays != null) {
-        val stats = remember(weekDays) { com.enigmacast.domain.diary.WeekStatsBuilder.build(weekDays, System.currentTimeMillis() / 1000) }
+        val stats = remember(weekDays) { com.enigmacast.domain.diary.WeekStatsBuilder.build(weekDays, System.currentTimeMillis() / 1000, vod = viewModel.weekVodDays) }
         WeekStatsScreen(
             stats = stats,
             often = viewModel.oftenNow,

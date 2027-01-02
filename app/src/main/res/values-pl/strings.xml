@@ -2437,4 +2437,15 @@
     <string name="week_stats_empty_body">Pooglądaj przez chwilę telewizję na żywo, a Twój tydzień pojawi się tutaj.</string>
     <string name="week_stats_back">Wstecz wraca do Moje przedmioty</string>
     <string name="week_stats_today">Dziś</string>
+    <string name="week_stats_top_series">Najczęściej oglądane seriale</string>
+    <string name="week_stats_top_films">Najczęściej oglądane filmy</string>
+    <string name="week_stats_mix">Telewizja na żywo, filmy i seriale</string>
+    <string name="week_stats_live">Telewizja na żywo</string>
+    <string name="week_stats_films">Filmy</string>
+    <string name="week_stats_series">Seriale</string>
+    <string name="week_stats_episodes">%1$d odcinków</string>
+    <string name="week_stats_episode_one">1 odcinek</string>
+    <string name="week_stats_no_series">W tym tygodniu nie oglądano seriali</string>
+    <string name="week_stats_no_films">W tym tygodniu nie oglądano filmów</string>
+    <string name="week_stats_approx">Filmy i seriale sprzed tej aktualizacji są oszacowane na podstawie historii oglądania.</string>
 </resources>
