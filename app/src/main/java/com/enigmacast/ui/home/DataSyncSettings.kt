@@ -144,6 +144,7 @@ fun DataSyncSettingsCard(model: DataSyncViewModel = hiltViewModel()) {
 
     val perDay = SyncPolicy.CHOICES
     val perDayLabels = perDay.map { if (it == SyncPolicy.OFF) stringResource(R.string.sync_off) else stringResource(R.string.sync_times_per_day, it) }
+    SyncSourceSelector()
     SettingsCard(stringResource(R.string.settings_data_sync)) {
         ValueSetting(
             title = stringResource(R.string.sync_channels),

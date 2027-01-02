@@ -67,13 +67,40 @@ class EnigmaSyncEngine @Inject constructor(
     private val boost: com.enigmacast.data.player.AudioBoostStore,
     private val database: com.enigmacast.data.db.UserDatabase,
     private val torrentSync: TorrentSyncStore,
+    private val driveAuth: com.enigmacast.data.gdrive.GoogleDriveAuthStore,
+    private val syncTrigger: SyncTrigger,
 ) {
+    private fun receiverActive(): Boolean =
+        driveAuth.syncSource() == com.enigmacast.domain.gdrive.SyncSource.RECEIVER
+
+    private suspend fun <T> receiverOperation(skipped: () -> T, block: suspend () -> T): T = withContext(Dispatchers.IO) {
+        val outer = ReceiverSyncContext.current()
+        if (outer != null) {
+            outer.check()
+            return@withContext block()
+        }
+        val lease = driveAuth.beginReceiverSync() ?: return@withContext skipped()
+        try {
+            withContext(ReceiverSyncContext(driveAuth, lease)) { block() }
+        } catch (e: java.io.IOException) {
+            if (driveAuth.receiverLeaseValid(lease)) throw e
+            EnigmaLog.gdrive("receiver synchronization stopped because the sync source changed")
+            skipped()
+        } finally {
+            driveAuth.endReceiverSync(lease)
+        }
+    }
+
+
     /**
      * Copies server profiles onto this device so the picker can show them.
      * @param strict throw when the server cannot be read (pairing shows the error); otherwise quiet.
      * @return the number of server profiles, or -1 when nothing could be read.
      */
-    suspend fun importProfiles(strict: Boolean = false): Int = withContext(Dispatchers.IO) {
+    suspend fun importProfiles(strict: Boolean = false): Int =
+        receiverOperation({ if (strict) throw IllegalStateException("Receiver synchronization is not active") else -1 }) { importProfilesActive(strict) }
+
+    private suspend fun importProfilesActive(strict: Boolean = false): Int = withContext(Dispatchers.IO) {
         val config = client.config() ?: if (strict) error("not paired") else return@withContext -1
         val text = runCatching { client.request(config, "GET", "/api/v1/profiles") }
             .onFailure { if (strict) throw it }
@@ -81,6 +108,7 @@ class EnigmaSyncEngine @Inject constructor(
         val profilesJson = JSONObject(text).optJSONArray("profiles") ?: return@withContext 0
         var count = 0
         for (index in 0 until profilesJson.length()) {
+            ReceiverSyncContext.current()?.check()
             val profile = profilesJson.getJSONObject(index)
             val uuid = profile.optString("uuid")
             if (uuid.isBlank()) continue
@@ -171,6 +199,15 @@ class EnigmaSyncEngine @Inject constructor(
         join: Boolean = false,
         onlyIfProfilesChanged: Boolean = false,
     ) = withContext(Dispatchers.IO) {
+        receiverOperation({ Unit }) { syncActive(foreground, reason, join, onlyIfProfilesChanged) }
+    }
+
+    private suspend fun syncActive(
+        foreground: Boolean = false,
+        reason: String = "achtergrond",
+        join: Boolean = false,
+        onlyIfProfilesChanged: Boolean = false,
+    ) = withContext(Dispatchers.IO) {
         // A request right after a run started (pairing: the profile import already woke one) waits
         // for that run instead of starting a second full one afterwards.
         val joinable = join && com.enigmacast.domain.sync.SyncRunRules.canJoin(runStartedMs, runPulls, System.currentTimeMillis())
@@ -210,6 +247,7 @@ class EnigmaSyncEngine @Inject constructor(
     }
 
     private suspend fun syncOnce(pullAllowed: Boolean, reason: String) {
+        ReceiverSyncContext.current()?.check()
         val config = client.config() ?: return
         if (!pullAllowed) {
             // After incomplete runs only this TV's own changes go up until the pause is over.
@@ -280,6 +318,9 @@ class EnigmaSyncEngine @Inject constructor(
             .onFailure { otherFailed = true; EnigmaLog.service("sync: playlist mislukt: ${SyncPullPolicy.compactError(it)}") }
         runCatching { push(config) }
             .onFailure { otherFailed = true; EnigmaLog.service("sync: push mislukt: ${SyncPullPolicy.compactError(it)}") }
+        ReceiverSyncContext.current()?.let {
+            if (!it.store.receiverLeaseValid(it.lease)) return
+        }
         val health = SyncHealth(failedProfiles, uuids.size, otherFailed, System.currentTimeMillis())
         saveHealth(health)
         if (health.incomplete) {
@@ -475,6 +516,7 @@ class EnigmaSyncEngine @Inject constructor(
             } catch (cancelled: kotlinx.coroutines.CancellationException) {
                 throw cancelled
             } catch (error: Exception) {
+                ReceiverSyncContext.current()?.check()
                 pullFailures++
                 val reached = (error as? com.enigmacast.domain.sync.SyncPullStream.TruncatedPull)?.lastRev
                 if (reached != null && reached > cursor) {
@@ -528,6 +570,7 @@ class EnigmaSyncEngine @Inject constructor(
      * and stay outside a transaction.
      */
     private suspend fun applyPage(profileId: String, changes: List<JSONObject>) {
+        ReceiverSyncContext.current()?.check()
         com.enigmacast.domain.sync.SyncRunRules.groups(changes) { it.optString("entity") != "settings" }.forEach { (rows, group) ->
             if (rows) {
                 database.withTransaction { group.forEach { apply(profileId, it) } }
@@ -563,7 +606,9 @@ class EnigmaSyncEngine @Inject constructor(
      * The server login, without saving it. Null when there is nothing to offer, or the wizard
      * already declined this revision.
      */
-    suspend fun peekPlaylist(): RemoteIptvOffer? = withContext(Dispatchers.IO) {
+    suspend fun peekPlaylist(): RemoteIptvOffer? = receiverOperation({ null }) { peekPlaylistActive() }
+
+    private suspend fun peekPlaylistActive(): RemoteIptvOffer? = withContext(Dispatchers.IO) {
         val config = client.config() ?: return@withContext null
         val text = runCatching { client.request(config, "GET", "/api/v1/playlists") }.getOrNull() ?: return@withContext null
         val remote = JSONObject(text).optJSONObject("playlist") ?: return@withContext null
@@ -571,7 +616,9 @@ class EnigmaSyncEngine @Inject constructor(
     }
 
     /** Wizard said yes: store the login and fetch the channel list only after bouquets. */
-    suspend fun takePlaylist(offer: RemoteIptvOffer) = withContext(Dispatchers.IO) {
+    suspend fun takePlaylist(offer: RemoteIptvOffer) { receiverOperation({ Unit }) { takePlaylistActive(offer) } }
+
+    private suspend fun takePlaylistActive(offer: RemoteIptvOffer) = withContext(Dispatchers.IO) {
         playlist.clearDecline()
         applyPlaylist(
             JSONObject()
@@ -599,11 +646,21 @@ class EnigmaSyncEngine @Inject constructor(
      * A missing sync server leaves the login on this TV.
      */
     suspend fun publishPlaylist(login: IptvPlaylistLogin, kind: IptvPlaylistKind) = withContext(Dispatchers.IO) {
-        val config = client.config() ?: return@withContext
-        if (!login.configured(kind)) return@withContext
-        playlist.clearDecline()
-        val rev = playlist.markDirty()
-        runCatching { postPlaylist(config, login, kind, rev) }
+        if (!receiverActive()) {
+            if (login.configured(kind)) {
+                playlist.clearDecline()
+                playlist.markDirty()
+                syncTrigger.nudge()
+            }
+            return@withContext
+        }
+        receiverOperation({ Unit }) {
+            val config = client.config() ?: return@receiverOperation
+            if (!login.configured(kind)) return@receiverOperation
+            playlist.clearDecline()
+            val rev = playlist.markDirty()
+            runCatching { postPlaylist(config, login, kind, rev) }
+        }
     }
 
     /**
@@ -612,12 +669,20 @@ class EnigmaSyncEngine @Inject constructor(
      * deselect is not a delete.
      */
     suspend fun publishProviders(deletedIds: Set<String> = emptySet()) = withContext(Dispatchers.IO) {
-        val config = client.config() ?: return@withContext
-        val remote = runCatching { peekProviders() }.getOrDefault(emptyList())
-        val providers = mergeProvidersForPublish(playlist.providers.value, remote, deletedIds)
-        playlist.clearDecline()
-        val rev = playlist.markDirty()
-        runCatching { postProviders(config, providers, rev) }
+        if (!receiverActive()) {
+            playlist.clearDecline()
+            playlist.markDirty()
+            syncTrigger.nudge()
+            return@withContext
+        }
+        receiverOperation({ Unit }) {
+            val config = client.config() ?: return@receiverOperation
+            val remote = runCatching { peekProviders() }.getOrDefault(emptyList())
+            val providers = mergeProvidersForPublish(playlist.providers.value, remote, deletedIds)
+            playlist.clearDecline()
+            val rev = playlist.markDirty()
+            runCatching { postProviders(config, providers, rev) }
+        }
     }
 
     internal fun mergeProvidersForPublish(
@@ -729,7 +794,9 @@ class EnigmaSyncEngine @Inject constructor(
     }
 
     /** Providers waiting on the sync server, without applying them yet. */
-    suspend fun peekProviders(): List<IptvProvider> = withContext(Dispatchers.IO) {
+    suspend fun peekProviders(): List<IptvProvider> = receiverOperation({ emptyList() }) { peekProvidersActive() }
+
+    private suspend fun peekProvidersActive(): List<IptvProvider> = withContext(Dispatchers.IO) {
         val config = client.config() ?: return@withContext emptyList()
         val text = runCatching { client.request(config, "GET", "/api/v1/iptv/providers") }.getOrNull() ?: return@withContext emptyList()
         providersOf(JSONObject(text).optJSONArray("providers") ?: return@withContext emptyList())
@@ -757,6 +824,7 @@ class EnigmaSyncEngine @Inject constructor(
     }
 
     private suspend fun applyProviders(array: org.json.JSONArray) {
+        ReceiverSyncContext.current()?.check()
         val providers = providersOf(array)
         if (providers.isEmpty()) return
         playlist.applyingRemote = true
@@ -778,6 +846,7 @@ class EnigmaSyncEngine @Inject constructor(
     }
 
     private suspend fun applyPlaylist(remote: JSONObject) {
+        ReceiverSyncContext.current()?.check()
         val kind = runCatching { IptvPlaylistKind.valueOf(remote.optString("kind")) }.getOrDefault(IptvPlaylistKind.M3U)
         val incoming = IptvPlaylistLogin(
             remote.optString("m3uUrl"), remote.optString("server"), remote.optString("username"), remote.optString("password"),
@@ -800,6 +869,7 @@ class EnigmaSyncEngine @Inject constructor(
     }
 
     private suspend fun applySettings(profileUuid: String, change: JSONObject) {
+        ReceiverSyncContext.current()?.check()
         val updated = change.optLong("updated_ms")
         val changeId = change.optString("change_id")
         val rev = meta.revision(profileUuid)
@@ -843,6 +913,7 @@ class EnigmaSyncEngine @Inject constructor(
     }
 
     private suspend fun apply(profileId: String, change: JSONObject) {
+        ReceiverSyncContext.current()?.check()
         val entity = change.optString("entity")
         if (entity == "settings") {
             applySettings(profileId, change)

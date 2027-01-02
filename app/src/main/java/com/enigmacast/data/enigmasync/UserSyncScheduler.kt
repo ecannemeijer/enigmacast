@@ -101,6 +101,7 @@ class UserSyncScheduler @Inject constructor(
                     if (previous != null) {
                         meta.markDirty(previous)
                         engine.sync(reason = "instellingen")
+                        googleDrive.syncInBackground("instellingen")
                     }
                     return@collect
                 }
@@ -116,6 +117,7 @@ class UserSyncScheduler @Inject constructor(
                     meta.markDirty(uuid)
                     pendingUuid = null
                     engine.sync(reason = "instellingen")
+                    googleDrive.syncInBackground("instellingen")
                 }
             }
         }
@@ -139,6 +141,7 @@ class UserSyncScheduler @Inject constructor(
                     if (source == IptvSourceMode.PLAYLIST && login.configured(kind)) {
                         playlist.markDirty()
                         engine.sync(reason = "playlist")
+                        googleDrive.syncInBackground("playlist")
                     }
                 }
         }

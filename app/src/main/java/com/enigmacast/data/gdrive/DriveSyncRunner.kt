@@ -139,6 +139,8 @@ class DriveSyncRunner(
     private val workers = CoroutineScope(SupervisorJob() + dispatcher)
     @Volatile private var previous: Deferred<DriveSyncOutcome>? = null
 
+    fun workerRunning(): Boolean = previous?.isCompleted == false
+
     private fun now() = System.nanoTime() / 1_000_000L
 
     suspend fun run(

@@ -187,19 +187,73 @@ class GoogleDriveSyncViewModel @Inject constructor(
     private val _disconnectConfirmation = MutableStateFlow<DriveDisconnectOutcome.NeedsConfirmation?>(null)
     val disconnectConfirmation: StateFlow<DriveDisconnectOutcome.NeedsConfirmation?> = _disconnectConfirmation.asStateFlow()
 
-    fun disconnect(force: Boolean = false) {
-        if (disconnectJob?.isActive == true) return
-        _disconnectConfirmation.value = null
-        disconnectJob = viewModelScope.launch {
-            val outcome = engine.disconnect(force = force)
-            if (outcome is DriveDisconnectOutcome.NeedsConfirmation) {
-                _disconnectConfirmation.value = outcome
+    private var signOutRequested = false
+    private val _signOutConfirmation = MutableStateFlow(false)
+    val signOutConfirmation: StateFlow<Boolean> = _signOutConfirmation.asStateFlow()
+
+    private val _sourceError = MutableStateFlow<Int?>(null)
+    val sourceError: StateFlow<Int?> = _sourceError.asStateFlow()
+
+    private val _focusSelector = MutableStateFlow(0)
+    val focusSelector: StateFlow<Int> = _focusSelector.asStateFlow()
+
+    fun selectSource(target: com.enigmacast.domain.gdrive.SyncSource) {
+        _sourceError.value = null
+        val current = engine.state.value
+        val busy = current.switching || disconnectJob?.isActive == true ||
+            (current.syncing && target == com.enigmacast.domain.gdrive.SyncSource.GOOGLE_DRIVE)
+        when (com.enigmacast.domain.gdrive.SyncSourceMachine.select(current.source, target, engine.isConnected, busy)) {
+            com.enigmacast.domain.gdrive.SyncSourceAction.NONE -> Unit
+            com.enigmacast.domain.gdrive.SyncSourceAction.LINK_DRIVE -> {
+                if (engine.isConfigured) startSignIn()
+                else _sourceError.value = R.string.gdrive_not_configured_hint
             }
+            com.enigmacast.domain.gdrive.SyncSourceAction.ACTIVATE_DRIVE -> viewModelScope.launch {
+                _syncRequestError.value = null
+                val activated = withContext(Dispatchers.IO) { engine.activateDrive() }
+                if (!activated) _sourceError.value = R.string.sync_source_busy
+            }
+            com.enigmacast.domain.gdrive.SyncSourceAction.RETURN_TO_RECEIVER -> disconnect()
         }
     }
 
+    fun requestSignOut() {
+        if (disconnectJob?.isActive == true || engine.state.value.switching) return
+        _signOutConfirmation.value = true
+    }
+
+    fun cancelSignOut() {
+        _signOutConfirmation.value = false
+    }
+
+    fun confirmSignOut() {
+        _signOutConfirmation.value = false
+        disconnect(signOut = true)
+    }
+
+    fun disconnect(force: Boolean = false, signOut: Boolean = false) {
+        if (disconnectJob?.isActive == true) return
+        _disconnectConfirmation.value = null
+        _syncRequestError.value = null
+        _sourceError.value = null
+        signOutRequested = signOut
+        val before = engine.state.value.source
+        disconnectJob = viewModelScope.launch {
+            val outcome = engine.disconnect(force = force, signOut = signOut)
+            if (outcome is DriveDisconnectOutcome.NeedsConfirmation) {
+                _disconnectConfirmation.value = outcome
+            } else {
+                signOutRequested = false
+            }
+            if (engine.state.value.source != before) _focusSelector.value++
+        }
+    }
+
+    fun retryDisconnect(force: Boolean = false) = disconnect(force = force, signOut = signOutRequested)
+
     fun keepDriveLinked() {
         _disconnectConfirmation.value = null
+        signOutRequested = false
     }
 
     fun openKeyDialog() {
@@ -221,7 +275,9 @@ class GoogleDriveSyncViewModel @Inject constructor(
             _currentKey.value = newKey.trim()
             _keyDialogOpen.value = false
             if (engine.isConnected) {
-                engine.sync(foreground = true, reason = "sleutel")
+                if (engine.state.value.source == com.enigmacast.domain.gdrive.SyncSource.GOOGLE_DRIVE) {
+                    engine.sync(foreground = true, reason = "sleutel")
+                }
             }
         }
     }
@@ -244,7 +300,34 @@ fun GoogleDriveSyncCard(
     val currentKey by model.currentKey.collectAsState()
     val disconnectConfirmation by model.disconnectConfirmation.collectAsState()
 
-    SettingsCard(stringResource(R.string.gdrive_sync_title)) {
+    val signOutConfirmation by model.signOutConfirmation.collectAsState()
+
+    if (engineState.source != com.enigmacast.domain.gdrive.SyncSource.GOOGLE_DRIVE) {
+        InactiveSyncCard(
+            title = stringResource(R.string.gdrive_sync_title),
+            explanation = stringResource(
+                if (engineState.connected) R.string.sync_source_drive_saved
+                else R.string.sync_source_drive_inactive,
+            ),
+        ) {
+            if (engineState.syncing) {
+                Text(
+                    stringResource(R.string.gdrive_status_syncing),
+                    color = EnigmaColors.Muted,
+                    fontSize = EnigmaType.SettingsDescription,
+                )
+            }
+            if (engineState.connected || engineState.needsRelink) {
+                TvButton(
+                    compact = true,
+                    text = stringResource(R.string.sync_source_sign_out),
+                    onClick = { model.requestSignOut() },
+                    enabled = !engineState.syncing,
+                )
+            }
+        }
+    } else {
+    SettingsCard(stringResource(R.string.sync_source_active_title, stringResource(R.string.gdrive_sync_title))) {
         Column(
             Modifier.padding(horizontal = 6.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -273,7 +356,7 @@ fun GoogleDriveSyncCard(
                         else -> com.enigmacast.R.string.gdrive_status_syncing
                     },
                 )
-                state.connected -> stringResource(R.string.gdrive_status_connected)
+                state.connected -> stringResource(R.string.sync_source_active)
                 state.needsRelink -> stringResource(R.string.gdrive_status_relink)
                 else -> stringResource(R.string.gdrive_status_disconnected)
             }
@@ -385,13 +468,33 @@ fun GoogleDriveSyncCard(
                     )
                     TvButton(
                         compact = true,
-                        text = stringResource(if (state.receiverConfigured) R.string.gdrive_return_button else R.string.gdrive_disconnect),
-                        onClick = { model.disconnect() },
+                        text = stringResource(R.string.sync_source_sign_out),
+                        onClick = { model.requestSignOut() },
                         enabled = !state.syncing,
                     )
                 }
             }
         }
+    }
+
+    }
+
+    if (signOutConfirmation) {
+        com.enigmacast.ui.theme.TvConfirmDialog(
+            title = stringResource(R.string.sync_source_sign_out),
+            message = stringResource(
+                if (engineState.source == com.enigmacast.domain.gdrive.SyncSource.GOOGLE_DRIVE)
+                    R.string.sync_source_sign_out_active
+                else R.string.sync_source_sign_out_saved,
+            ),
+            confirmLabel = stringResource(R.string.sync_source_sign_out),
+            dismissLabel = stringResource(R.string.sync_source_cancel),
+            onConfirm = { model.confirmSignOut() },
+            onDismiss = { model.cancelSignOut() },
+            destructive = true,
+            focusConfirm = false,
+            settingsButtons = true,
+        )
     }
 
     if (signInState !is GoogleDriveSignInState.Closed) {
@@ -406,8 +509,8 @@ fun GoogleDriveSyncCard(
         GoogleDriveDisconnectDialog(
             confirmation = disconnectConfirmation!!,
             onKeepLinked = { model.keepDriveLinked() },
-            onRetry = { model.disconnect() },
-            onDisconnectAnyway = { model.disconnect(force = true) },
+            onRetry = { model.retryDisconnect() },
+            onDisconnectAnyway = { model.retryDisconnect(force = true) },
         )
     }
 

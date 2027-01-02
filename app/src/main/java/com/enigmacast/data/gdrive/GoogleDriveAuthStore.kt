@@ -89,6 +89,75 @@ class GoogleDriveAuthStore @Inject constructor(
             .apply()
     }
 
+    private val sourceLock = Any()
+    @Volatile private var cachedSource: com.enigmacast.domain.gdrive.SyncSource? = null
+    @Volatile private var sourceGeneration = 0L
+    private val receiverOperations = ArrayList<ReceiverLease>()
+
+    /** Resolved once on upgrade and persisted, so later changes cannot switch the source by themselves. */
+    fun syncSource(): com.enigmacast.domain.gdrive.SyncSource {
+        cachedSource?.let { return it }
+        synchronized(sourceLock) {
+            cachedSource?.let { return it }
+            val source = com.enigmacast.domain.gdrive.SyncSourceMachine.resolve(
+                prefs.getString("active_sync_source", null),
+                driveLinked = isConnected,
+                migrationDone = isMigrationDone(),
+            )
+            prefs.edit().putString("active_sync_source", source.name).commit()
+            cachedSource = source
+            return source
+        }
+    }
+
+    fun transitionSource(event: com.enigmacast.domain.gdrive.SyncSourceEvent) {
+        val calls: List<okhttp3.Call>
+        synchronized(sourceLock) {
+            val current = syncSource()
+            val next = com.enigmacast.domain.gdrive.SyncSourceMachine.next(current, event)
+            val editor = prefs.edit().putString("active_sync_source", next.name)
+            if (next != current) {
+                // Each switch between sources must transfer the latest data without loss.
+                editor.putBoolean(PREF_MIGRATION_DONE, false)
+                    .putBoolean(PREF_MIGRATION_OFFLINE, false)
+                    .remove(PREF_MIGRATION_COUNT)
+                sourceGeneration++
+            }
+            editor.commit()
+            cachedSource = next
+            calls = if (next != current) receiverOperations.flatMap { it.calls }.toList() else emptyList()
+        }
+        calls.forEach { runCatching { it.cancel() } }
+    }
+
+    class ReceiverLease internal constructor(internal val generation: Long) {
+        internal val calls = ArrayList<okhttp3.Call>()
+    }
+
+    fun beginReceiverSync(): ReceiverLease? = synchronized(sourceLock) {
+        if (syncSource() != com.enigmacast.domain.gdrive.SyncSource.RECEIVER) return null
+        val lease = ReceiverLease(sourceGeneration)
+        receiverOperations.add(lease)
+        lease
+    }
+
+    fun receiverLeaseValid(lease: ReceiverLease): Boolean =
+        cachedSource == com.enigmacast.domain.gdrive.SyncSource.RECEIVER && lease.generation == sourceGeneration
+
+    fun endReceiverSync(lease: ReceiverLease) {
+        synchronized(sourceLock) { receiverOperations.remove(lease) }
+    }
+
+    fun receiverSyncRunning(): Boolean = synchronized(sourceLock) { receiverOperations.isNotEmpty() }
+
+    fun trackReceiverCall(lease: ReceiverLease, call: okhttp3.Call) {
+        synchronized(sourceLock) {
+            if (!receiverLeaseValid(lease)) throw java.io.IOException("Receiver synchronization is not active")
+            lease.calls.clear()
+            lease.calls.add(call)
+        }
+    }
+
     fun isMigrationDone(): Boolean = prefs.getBoolean(PREF_MIGRATION_DONE, false)
     fun migrationItemCount(): Int = prefs.getInt(PREF_MIGRATION_COUNT, 0)
     fun isMigrationPendingOffline(): Boolean = prefs.getBoolean(PREF_MIGRATION_OFFLINE, false)

@@ -92,12 +92,14 @@ data class GoogleDriveUiState(
     val returnResult: String? = null,
     val returnedItems: Int = 0,
     val phase: String? = null,
+    val source: com.enigmacast.domain.gdrive.SyncSource = com.enigmacast.domain.gdrive.SyncSource.RECEIVER,
+    val switching: Boolean = false,
 )
 
 /**
  * Coordinates Google Drive synchronization and one-time Enigma2 receiver migration.
  * Works completely independently of the Enigma2 receiver (including when the receiver is powered off).
- * Can be enabled alongside receiver sync without conflict.
+ * Only the selected sync source (receiver or Google Drive) is active.
  */
 @Singleton
 class GoogleDriveSyncEngine @Inject constructor(
@@ -147,16 +149,61 @@ class GoogleDriveSyncEngine @Inject constructor(
 
     /** Called when OAuth device flow succeeds. Ensures a sync key exists and triggers first sync/migration. */
     fun onAuthorized(tokens: OAuthTokens) {
+        auth.syncSource()
         auth.saveAuthorization(tokens)
         auth.saveReturnResult(null)
         auth.ensureSyncKey()
-        publishState(syncing = false)
+        if (auth.syncSource() != com.enigmacast.domain.gdrive.SyncSource.GOOGLE_DRIVE) {
+            auth.transitionSource(com.enigmacast.domain.gdrive.SyncSourceEvent.DRIVE_ACTIVATED)
+        }
+        EnigmaLog.gdrive("sync source: Google Drive")
+        publishState(syncing = mutex.isLocked)
         syncInBackground("koppeling")
     }
 
-    /** Returns data to the receiver first when one is configured; only disconnects after that succeeds. */
-    suspend fun disconnect(force: Boolean = false): DriveDisconnectOutcome = withContext(Dispatchers.IO) {
+    /** Uses the saved Google account; switching accounts is only needed after fully signing out. */
+    fun activateDrive(): Boolean {
+        if (!config.isConfigured || !auth.isConnected) return false
+        if (switching || signOutRunning) return false
+        if (auth.syncSource() == com.enigmacast.domain.gdrive.SyncSource.GOOGLE_DRIVE) return true
+        if (!mutex.tryLock()) return false
+        try {
+            auth.saveReturnResult(null)
+            auth.saveSyncResult(auth.lastSyncMs(), error = null, wrongKey = auth.wrongKeyError())
+            auth.transitionSource(com.enigmacast.domain.gdrive.SyncSourceEvent.DRIVE_ACTIVATED)
+            EnigmaLog.gdrive("sync source: Google Drive")
+        } finally {
+            mutex.unlock()
+        }
+        publishStateSafely(syncing = false)
+        syncInBackground("overschakelen")
+        return true
+    }
+
+    @Volatile private var switching = false
+    @Volatile private var signOutRunning = false
+
+    /** Returns data to the receiver first. The Google account is kept unless [signOut] is requested. */
+    suspend fun disconnect(force: Boolean = false, signOut: Boolean = false): DriveDisconnectOutcome = withContext(Dispatchers.IO) {
         mutex.withLock {
+            if (syncRunner.workerRunning()) {
+                return@withLock DriveDisconnectOutcome.Failed(context.getString(com.enigmacast.R.string.gdrive_sync_previous_stopping))
+            }
+            if (signOut && auth.syncSource() == com.enigmacast.domain.gdrive.SyncSource.RECEIVER) {
+                publishStateSafely(syncing = true)
+                return@withLock try {
+                    revokeAndClear()
+                    DriveDisconnectOutcome.Disconnected()
+                } catch (e: Exception) {
+                    DriveDisconnectOutcome.Failed(e.message ?: "Disconnect failed")
+                } finally {
+                    publishStateSafely(syncing = false)
+                }
+            }
+            if (!signOut && auth.syncSource() == com.enigmacast.domain.gdrive.SyncSource.RECEIVER) {
+                return@withLock DriveDisconnectOutcome.Disconnected()
+            }
+            switching = true
             publishStateSafely(syncing = true)
             try {
               currentPhase = "switching back to receiver"
@@ -191,11 +238,11 @@ class GoogleDriveSyncEngine @Inject constructor(
                             }
                         },
                         applyLocal = { applyMergedSnapshot(it) },
-                        disconnect = { disconnectLocked() },
+                        disconnect = { disconnectLocked(signOut) },
                         force = force,
                     )
                 } else {
-                    disconnectLocked()
+                    disconnectLocked(signOut)
                     DriveDisconnectOutcome.Disconnected()
                 }
               }
@@ -216,13 +263,24 @@ class GoogleDriveSyncEngine @Inject constructor(
                 runCatching { auth.saveSyncResult(System.currentTimeMillis(), error = message, wrongKey = false) }
                 DriveDisconnectOutcome.Failed(message)
             } finally {
+                switching = false
                 currentPhase = null
                 publishStateSafely(syncing = false)
             }
         }
     }
 
-    private fun disconnectLocked() {
+    private fun disconnectLocked(signOut: Boolean) {
+        auth.transitionSource(
+            if (signOut) com.enigmacast.domain.gdrive.SyncSourceEvent.SIGNED_OUT
+            else com.enigmacast.domain.gdrive.SyncSourceEvent.RETURNED_TO_RECEIVER,
+        )
+        EnigmaLog.gdrive("sync source: receiver")
+        if (signOut) revokeAndClear()
+    }
+
+    private fun revokeAndClear() {
+        auth.syncSource()
         val tokenToRevoke = auth.refreshToken() ?: auth.accessToken()
         if (!tokenToRevoke.isNullOrBlank()) {
             runCatching { oauth.revokeToken(tokenToRevoke) }
@@ -234,8 +292,11 @@ class GoogleDriveSyncEngine @Inject constructor(
     private val backgroundLock = Any()
     private var backgroundQueued = false
 
+    private fun driveActive(): Boolean =
+        auth.syncSource() == com.enigmacast.domain.gdrive.SyncSource.GOOGLE_DRIVE
+
     fun syncInBackground(reason: String = "achtergrond") {
-        if (!config.isConfigured || !auth.isConnected) return
+        if (!config.isConfigured || !auth.isConnected || !driveActive()) return
         synchronized(backgroundLock) {
             if (backgroundQueued) return
             backgroundQueued = true
@@ -246,7 +307,7 @@ class GoogleDriveSyncEngine @Inject constructor(
                 mutex.withLock {
                     synchronized(backgroundLock) { backgroundQueued = false }
                     started = true
-                    if (config.isConfigured && auth.isConnected) syncLocked(reason = reason)
+                    if (config.isConfigured && auth.isConnected && driveActive()) syncLocked(reason = reason)
                 }
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
@@ -274,7 +335,11 @@ class GoogleDriveSyncEngine @Inject constructor(
                     EnigmaLog.gdrive("timeout waiting for another sync")
                     return@withContext DriveSyncOutcome.Failed(message)
                 }
-                syncLocked(reason = reason)
+                if (!driveActive()) {
+                    DriveSyncOutcome.Failed(context.getString(com.enigmacast.R.string.sync_source_drive_inactive))
+                } else {
+                    syncLocked(reason = reason)
+                }
             } finally {
                 if (mutex.holdsLock(owner)) mutex.unlock(owner)
             }
@@ -297,6 +362,17 @@ class GoogleDriveSyncEngine @Inject constructor(
             record = { outcome -> recordOutcome(reason, outcome) },
             keepSyncing = returningToReceiver,
         ) {
+                // Wait until the previous receiver synchronization has stopped before Drive touches data.
+                if (auth.receiverSyncRunning()) {
+                    val stopped = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
+                        while (auth.receiverSyncRunning()) kotlinx.coroutines.delay(100L)
+                        true
+                    } ?: false
+                    if (!stopped) return@run DriveSyncOutcome.Failed(
+                        context.getString(com.enigmacast.R.string.gdrive_sync_timeout, "receiver"),
+                    )
+                }
+                DriveSyncControl.checkpoint()
                 val syncKey = auth.ensureSyncKey()
                 val transport = GoogleDriveFolderTransport(
                     driveApi,
@@ -801,6 +877,8 @@ class GoogleDriveSyncEngine @Inject constructor(
         returnResult = auth.returnResult(),
         returnedItems = auth.returnedItems(),
         phase = if (syncing) currentPhase else null,
+        source = auth.syncSource(),
+        switching = switching,
     )
 
     private fun publishState(syncing: Boolean) {

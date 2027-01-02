@@ -529,8 +529,17 @@ class SyncServerViewModel @Inject constructor(
 fun SyncServerCard(
     model: SyncServerViewModel = hiltViewModel(),
     updates: SyncServerUpdateViewModel = hiltViewModel(),
+    driveModel: GoogleDriveSyncViewModel = hiltViewModel(),
 ) {
-    SettingsCard(stringResource(R.string.sync_server_title)) {
+    val drive by driveModel.state.collectAsState()
+    if (drive.source != com.enigmacast.domain.gdrive.SyncSource.RECEIVER) {
+        InactiveSyncCard(
+            title = stringResource(R.string.sync_server_title),
+            explanation = stringResource(R.string.sync_source_receiver_inactive),
+        )
+        return
+    }
+    SettingsCard(stringResource(R.string.sync_source_active_title, stringResource(R.string.sync_server_title))) {
         Column(Modifier.padding(horizontal = 6.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
             model.freshRecovery?.let { InfoRow(stringResource(R.string.sync_server_status), stringResource(R.string.sync_server_claimed, it)) }
             if (model.status.isNotBlank()) InfoRow(stringResource(R.string.sync_server_status), model.status)

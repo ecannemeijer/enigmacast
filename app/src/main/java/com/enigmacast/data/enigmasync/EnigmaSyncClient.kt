@@ -91,6 +91,7 @@ class EnigmaSyncClient @Inject constructor(
         val driveControl = com.enigmacast.data.gdrive.DriveSyncControl.current()
         val call = client.newCall(request)
         driveControl?.track(call)
+        ReceiverSyncContext.current()?.let { it.store.trackReceiverCall(it.lease, call) }
         val response = try {
             call.execute()
         } catch (e: Throwable) {
