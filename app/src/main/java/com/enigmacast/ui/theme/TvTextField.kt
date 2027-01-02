@@ -103,6 +103,7 @@ fun TvTextField(
     startEditing: Boolean = false,
     /** OK / Done ended the typing (not Back): e.g. Search moves on to its first result. */
     onDone: (() -> Unit)? = null,
+    shareWithCompanion: Boolean = true,
 ) {
     var editing by remember { mutableStateOf(startEditing) }
     // Whether the text input really had focus during this edit: only losing it after that ends
@@ -122,7 +123,7 @@ fun TvTextField(
     // Zolang dit veld wordt bewerkt, kan de telefoon meetypen. De host stuurt elke
     // wijziging naar de Companion-app en past de telefoontekst hier weer toe.
     LaunchedEffect(editing) {
-        if (editing) {
+        if (editing && shareWithCompanion) {
             formId = CompanionFormHub.host?.open(
                 label = label,
                 type = when (kind) {

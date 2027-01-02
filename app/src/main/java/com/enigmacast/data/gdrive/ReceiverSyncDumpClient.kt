@@ -69,7 +69,15 @@ class EnigmaReceiverSyncDumpSource @Inject constructor(
     override fun isConfigured(): Boolean = client.config() != null
 
     override suspend fun pullFullSnapshot(): GoogleDriveSnapshot = withContext(Dispatchers.IO) {
-        receiverCall { pullFullSnapshotInternal() }
+        try {
+            pullFullSnapshotInternal()
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: IOException) {
+            throw e
+        } catch (e: Exception) {
+            throw IOException(e.message ?: "Receiver sync server is unreachable", e)
+        }
     }
 
     private suspend fun pullFullSnapshotInternal(): GoogleDriveSnapshot {
@@ -108,10 +116,10 @@ class EnigmaReceiverSyncDumpSource @Inject constructor(
         val resumeTombs = LinkedHashMap<String, SyncedTombstone>()
         val profileTimes = LinkedHashMap<String, Long>()
 
-        val streamsToPull = uuids + TorrentSync.SHARED_PROFILE
-        for (profileId in streamsToPull) {
-            val changes = pullAllPages(config, profileId)
-            for (change in changes) {
+        val streamsToPull = (uuids + TorrentSync.SHARED_PROFILE).distinct()
+        for ((streamIndex, profileId) in streamsToPull.withIndex()) {
+            com.enigmacast.util.EnigmaLog.gdrive("receiver stream ${streamIndex + 1}/${streamsToPull.size}")
+            pullAllPages(config, profileId) handler@ { change ->
                 val entity = change.optString("entity")
                 val op = change.optString("op")
                 val updatedMs = change.optLong("updated_ms", 0L)
@@ -138,7 +146,7 @@ class EnigmaReceiverSyncDumpSource @Inject constructor(
                     }
                     AudioBoostSync.ENTITY -> {
                         if (op == "upsert" && recordKey.isNotBlank()) {
-                            val parsedBoost = AudioBoostSync.parse(recordKey, payload) ?: continue
+                            val parsedBoost = AudioBoostSync.parse(recordKey, payload) ?: return@handler
                             val key = "$profileId|${parsedBoost.channelKey}"
                             val prev = boostsMap[key]
                             if (prev == null || updatedMs >= prev.updatedMs) {
@@ -147,7 +155,7 @@ class EnigmaReceiverSyncDumpSource @Inject constructor(
                         }
                     }
                     LibrarySync.FAVORITE -> {
-                        val key = LibrarySync.keyOfChange(recordKey, payload) ?: continue
+                        val key = LibrarySync.keyOfChange(recordKey, payload) ?: return@handler
                         val mapKey = "$profileId|${key.first}|${key.second}|${key.third}"
                         if (op == "delete") {
                             favoritesMap.remove(mapKey)
@@ -172,7 +180,7 @@ class EnigmaReceiverSyncDumpSource @Inject constructor(
                         }
                     }
                     LibrarySync.PROGRESS -> {
-                        val key = LibrarySync.keyOfChange(recordKey, payload) ?: continue
+                        val key = LibrarySync.keyOfChange(recordKey, payload) ?: return@handler
                         val mapKey = "$profileId|${key.first}|${key.second}|${key.third}"
                         if (op == "delete") {
                             resumesMap.remove(mapKey)
@@ -202,8 +210,8 @@ class EnigmaReceiverSyncDumpSource @Inject constructor(
                     }
                     LibrarySync.HISTORY -> {
                         if (op == "upsert") {
-                            val key = LibrarySync.keyOfChange(recordKey, payload) ?: continue
-                            val row = LibrarySync.historyFrom(profileId, key, payload, updatedMs) ?: continue
+                            val key = LibrarySync.keyOfChange(recordKey, payload) ?: return@handler
+                            val row = LibrarySync.historyFrom(profileId, key, payload, updatedMs) ?: return@handler
                             val mapKey = "$profileId|${row.source}|${row.kind}|${row.id}"
                             val prev = historiesMap[mapKey]
                             historiesMap[mapKey] = if (prev == null) {
@@ -280,6 +288,7 @@ class EnigmaReceiverSyncDumpSource @Inject constructor(
             )
         }.getOrNull()
 
+        DriveSyncControl.checkpointNow()
         return GoogleDriveSnapshot(
             schemaVersion = GoogleDriveSnapshot.CURRENT_SCHEMA,
             updatedMs = now,
@@ -297,27 +306,17 @@ class EnigmaReceiverSyncDumpSource @Inject constructor(
         ).normalized().copy(updatedMs = now)
     }
 
-    private suspend fun pullAllPages(config: SyncServerConfig, profileId: String): List<JSONObject> {
-        val encoded = URLEncoder.encode(profileId, "UTF-8")
-        val all = ArrayList<JSONObject>()
-        var cursor = 0
-        val limit = 200
-        while (true) {
-            val pageChanges = ArrayList<JSONObject>()
-            val page = client.openStream(config, "/api/v1/sync/pull?profileId=$encoded&cursor=$cursor&limit=$limit").use { reader ->
-                SyncPullStream.read(reader) { raw -> pageChanges += JSONObject(raw) }
-            }
-            all += pageChanges
-            val next = page.cursor ?: page.lastRev ?: cursor
-            val done = when (page.more) {
-                false -> true
-                true -> next <= cursor
-                null -> pageChanges.size < limit || next <= cursor
-            }
-            cursor = next
-            if (done) break
-        }
-        return all
+    private suspend fun pullAllPages(
+        config: SyncServerConfig,
+        profileId: String,
+        onChange: suspend (JSONObject) -> Unit,
+    ) {
+        ReceiverDumpPaging.read(
+            profileId = profileId,
+            open = { path -> client.openStream(config, path) },
+            log = { com.enigmacast.util.EnigmaLog.gdrive(it) },
+            onChange = { raw -> onChange(JSONObject(raw)) },
+        )
     }
 
     private fun payloadText(change: JSONObject): String {

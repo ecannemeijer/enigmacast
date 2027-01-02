@@ -58,7 +58,11 @@ class GoogleDriveApiClient(
             "appProperties has { key='$MARKER_KEY' and value='$MARKER_VALUE' } and trashed=false"
         val out = ArrayList<DriveFileMeta>()
         var page: String? = null
+        val seenPages = HashSet<String>()
+        var pageCount = 0
         do {
+            DriveSyncControl.checkpoint()
+            if (++pageCount > 100) throw IOException("Google Drive returned too many search pages")
             var url = "$api/files?spaces=drive&q=${enc(q)}&fields=${enc("nextPageToken,files(id,name,modifiedTime,size,parents,trashed)")}" +
                 "&orderBy=${enc("modifiedTime desc")}&pageSize=100"
             if (!page.isNullOrBlank()) url += "&pageToken=${enc(page)}"
@@ -68,6 +72,9 @@ class GoogleDriveApiClient(
                 val result = json.decodeFromString<DriveFileListResponse>(response.body.string())
                 out += result.files.filter { !it.trashed }
                 result.nextPageToken
+            }
+            page?.takeIf { it.isNotBlank() }?.let {
+                if (!seenPages.add(it)) throw IOException("Google Drive returned a repeated search page")
             }
         } while (!page.isNullOrBlank())
         return out.distinctBy { it.id }.sortedWith(
@@ -215,6 +222,8 @@ class GoogleDriveApiClient(
             .connectTimeout(15, TimeUnit.SECONDS)
             .readTimeout(30, TimeUnit.SECONDS)
             .writeTimeout(30, TimeUnit.SECONDS)
+            .callTimeout(60, TimeUnit.SECONDS)
+            .addInterceptor(DriveSyncControl.interceptor)
             .build()
     }
 }

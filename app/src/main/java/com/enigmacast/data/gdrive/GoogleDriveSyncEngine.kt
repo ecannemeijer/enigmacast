@@ -1,5 +1,7 @@
 package com.enigmacast.data.gdrive
 
+import kotlinx.coroutines.flow.update
+
 import android.content.Context
 import androidx.room.withTransaction
 import com.enigmacast.data.db.AudioBoostDao
@@ -89,6 +91,7 @@ data class GoogleDriveUiState(
     val receiverConfigured: Boolean = false,
     val returnResult: String? = null,
     val returnedItems: Int = 0,
+    val phase: String? = null,
 )
 
 /**
@@ -123,6 +126,7 @@ class GoogleDriveSyncEngine @Inject constructor(
     private val driveApi by lazy { GoogleDriveApiClient(config.endpoints) }
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private val mutex = Mutex()
+    @Volatile private var currentPhase: String? = null
 
     private val _state = MutableStateFlow(readUiState(syncing = false))
     val state: StateFlow<GoogleDriveUiState> = _state.asStateFlow()
@@ -153,15 +157,22 @@ class GoogleDriveSyncEngine @Inject constructor(
     /** Returns data to the receiver first when one is configured; only disconnects after that succeeds. */
     suspend fun disconnect(force: Boolean = false): DriveDisconnectOutcome = withContext(Dispatchers.IO) {
         mutex.withLock {
-            publishState(syncing = true)
+            publishStateSafely(syncing = true)
             try {
-                val outcome = if (receiverDump.isConfigured()) {
+              currentPhase = "switching back to receiver"
+              _state.update { it.copy(phase = currentPhase) }
+              EnigmaLog.gdrive("start switching back to receiver")
+              val outcome = kotlinx.coroutines.withTimeout(5 * 60_000L) {
+                if (receiverDump.isConfigured()) {
                     val target = receiverDump as ReceiverReturnSource
                     GoogleDriveReturnSync.run(
                         receiver = target,
                         finalDriveSync = {
                             if (config.isConfigured && auth.isConnected) {
-                                syncLocked(reason = "ontkoppelen", returningToReceiver = true)
+                                syncLocked(reason = "ontkoppelen", returningToReceiver = true).also {
+                                    currentPhase = "switching back to receiver"
+                                    _state.update { state -> state.copy(phase = currentPhase) }
+                                }
                             } else {
                                 // Older permission: the user must confirm disconnecting without a final Drive sync.
                                 DriveSyncOutcome.Failed("Google Drive must be connected again")
@@ -187,17 +198,26 @@ class GoogleDriveSyncEngine @Inject constructor(
                     disconnectLocked()
                     DriveDisconnectOutcome.Disconnected()
                 }
+              }
                 auth.saveReturnResult(outcome)
                 if (outcome is DriveDisconnectOutcome.Disconnected && receiverDump.isConfigured()) {
                     syncTrigger.nudge()
                 }
                 outcome
+            } catch (e: kotlinx.coroutines.TimeoutCancellationException) {
+                val message = context.getString(com.enigmacast.R.string.gdrive_sync_timeout, "switching back to receiver")
+                EnigmaLog.gdrive("timeout while switching back to receiver")
+                auth.saveSyncResult(System.currentTimeMillis(), error = message, wrongKey = false)
+                DriveDisconnectOutcome.Failed(message)
             } catch (e: kotlinx.coroutines.CancellationException) {
                 throw e
             } catch (e: Exception) {
-                DriveDisconnectOutcome.Failed(e.message ?: "Disconnect failed")
+                val message = e.message ?: "Disconnect failed"
+                runCatching { auth.saveSyncResult(System.currentTimeMillis(), error = message, wrongKey = false) }
+                DriveDisconnectOutcome.Failed(message)
             } finally {
-                publishState(syncing = false)
+                currentPhase = null
+                publishStateSafely(syncing = false)
             }
         }
     }
@@ -211,10 +231,30 @@ class GoogleDriveSyncEngine @Inject constructor(
         EnigmaLog.service("gdrive: ontkoppeld")
     }
 
+    private val backgroundLock = Any()
+    private var backgroundQueued = false
+
     fun syncInBackground(reason: String = "achtergrond") {
         if (!config.isConfigured || !auth.isConnected) return
+        synchronized(backgroundLock) {
+            if (backgroundQueued) return
+            backgroundQueued = true
+        }
         scope.launch {
-            runCatching { sync(foreground = false, reason = reason) }
+            var started = false
+            try {
+                mutex.withLock {
+                    synchronized(backgroundLock) { backgroundQueued = false }
+                    started = true
+                    if (config.isConfigured && auth.isConnected) syncLocked(reason = reason)
+                }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Throwable) {
+                EnigmaLog.gdrive("background sync failed: " + e.javaClass.simpleName)
+            } finally {
+                if (!started) synchronized(backgroundLock) { backgroundQueued = false }
+            }
         }
     }
 
@@ -223,11 +263,40 @@ class GoogleDriveSyncEngine @Inject constructor(
             if (!config.isConfigured || !auth.isConnected) {
                 return@withContext DriveSyncOutcome.Failed("Google Drive is not connected")
             }
-            mutex.withLock { syncLocked(reason = reason) }
+            val owner = Any()
+            try {
+                val locked = kotlinx.coroutines.withTimeoutOrNull(60_000L) {
+                    mutex.lock(owner)
+                    true
+                } ?: false
+                if (!locked) {
+                    val message = context.getString(com.enigmacast.R.string.gdrive_sync_timeout, "waiting for another sync")
+                    EnigmaLog.gdrive("timeout waiting for another sync")
+                    return@withContext DriveSyncOutcome.Failed(message)
+                }
+                syncLocked(reason = reason)
+            } finally {
+                if (mutex.holdsLock(owner)) mutex.unlock(owner)
+            }
         }
 
+    private val syncRunner = DriveSyncRunner(
+        log = { EnigmaLog.gdrive(it) },
+        timeoutMessage = { phase -> context.getString(com.enigmacast.R.string.gdrive_sync_timeout, phase) },
+        busyMessage = { context.getString(com.enigmacast.R.string.gdrive_sync_previous_stopping) },
+        onPhase = { phase ->
+            currentPhase = phase
+            _state.update { if (it.syncing) it.copy(phase = phase) else it }
+        },
+    )
+
     private suspend fun syncLocked(reason: String, returningToReceiver: Boolean = false): DriveSyncOutcome {
-                publishState(syncing = true)
+        EnigmaLog.gdrive("start ($reason)")
+        return syncRunner.run(
+            setSyncing = { publishStateSafely(it) },
+            record = { outcome -> recordOutcome(reason, outcome) },
+            keepSyncing = returningToReceiver,
+        ) {
                 val syncKey = auth.ensureSyncKey()
                 val transport = GoogleDriveFolderTransport(
                     driveApi,
@@ -242,7 +311,10 @@ class GoogleDriveSyncEngine @Inject constructor(
 
                 val migrationState = object : MigrationStateStore {
                     override fun isMigrationDone(): Boolean = auth.isMigrationDone()
-                    override fun markMigrationDone(itemCount: Int, atMs: Long) = auth.markMigrationDone(itemCount, atMs)
+                    override fun markMigrationDone(itemCount: Int, atMs: Long) {
+                        DriveSyncControl.checkpoint()
+                        auth.markMigrationDone(itemCount, atMs)
+                    }
                     override fun markMigrationPendingOffline() = auth.markMigrationPendingOffline()
                 }
 
@@ -254,8 +326,7 @@ class GoogleDriveSyncEngine @Inject constructor(
                     }
                 }
 
-                val outcome = try {
-                    GoogleDriveSyncCoordinator.runSync(
+                GoogleDriveSyncCoordinator.runSync(
                         syncKey = syncKey,
                         transport = transport,
                         receiver = receiver,
@@ -263,11 +334,12 @@ class GoogleDriveSyncEngine @Inject constructor(
                         backupSink = backupSink,
                         readLocal = { buildLocalSnapshot() },
                         applyMergedToLocal = { applyMergedSnapshot(it) },
+                        phase = { DriveSyncControl.phaseNow(it) },
                     )
-                } catch (e: Exception) {
-                    DriveSyncOutcome.Failed(e.message ?: e.javaClass.simpleName)
-                }
+        }
+    }
 
+    private fun recordOutcome(reason: String, outcome: DriveSyncOutcome) {
                 val now = System.currentTimeMillis()
                 when (outcome) {
                     is DriveSyncOutcome.Success -> {
@@ -291,8 +363,18 @@ class GoogleDriveSyncEngine @Inject constructor(
                         EnigmaLog.service("gdrive: sync mislukt ($reason): ${outcome.message}")
                     }
                 }
-                publishState(syncing = returningToReceiver)
-                return outcome
+    }
+
+    private fun publishStateSafely(syncing: Boolean) {
+        try {
+            publishState(syncing)
+        } catch (e: Throwable) {
+            EnigmaLog.gdrive("could not publish state: " + e.javaClass.simpleName)
+            _state.value = _state.value.copy(
+                syncing = syncing,
+                lastError = "Could not read Google Drive sync status: " + e.javaClass.simpleName,
+            )
+        }
     }
 
     /** Ensures a valid access token (refreshing proactively if within 60 s of expiry or on 401). */
@@ -499,6 +581,7 @@ class GoogleDriveSyncEngine @Inject constructor(
     }
 
     private suspend fun applyMergedSnapshot(merged: GoogleDriveSnapshot) {
+        DriveSyncControl.checkpointNow()
         // 1. Profiles
         merged.profiles.filter { !it.deleted && it.uuid.isNotBlank() }.forEach { p ->
             profiles.importRemote(p.uuid, p.name, p.avatar)
@@ -509,12 +592,14 @@ class GoogleDriveSyncEngine @Inject constructor(
             val favByKey = merged.favorites.associateBy { "${it.profileId}|${DriveLibraryKeys.canonical(it.recordKey())}" }
             val existingFavs = library.favorites().first()
             for (row in existingFavs) {
+                DriveSyncControl.checkpoint()
                 val k = "${row.profileId}|${LibrarySync.recordKey(row.source, row.kind, row.id)}"
                 if (k !in favByKey) {
                     library.deleteFavorite(row.profileId, row.source, row.kind, row.id)
                 }
             }
             for (fav in merged.favorites) {
+                DriveSyncControl.checkpoint()
                 library.putFavorite(
                     IptvLibraryRow(
                         source = fav.source,
@@ -534,12 +619,14 @@ class GoogleDriveSyncEngine @Inject constructor(
                 tombstones.clear(fav.profileId, LibrarySync.FAVORITE, DriveLibraryKeys.canonical(fav.recordKey()))
             }
             for (t in merged.favoriteTombstones) {
+                DriveSyncControl.checkpoint()
                 tombstones.put(t.profileId, LibrarySync.FAVORITE, DriveLibraryKeys.canonical(t.recordKey), t.deletedMs)
             }
 
             val resByKey = merged.resumes.associateBy { "${it.profileId}|${DriveLibraryKeys.canonical(it.recordKey())}" }
             val existingRes = library.resumes().first()
             for (row in existingRes) {
+                DriveSyncControl.checkpoint()
                 val k = "${row.profileId}|${LibrarySync.recordKey(row.source, row.kind, row.id)}"
                 if (k !in resByKey) {
                     library.deleteResume(row.profileId, row.source, row.kind, row.id)
@@ -547,6 +634,7 @@ class GoogleDriveSyncEngine @Inject constructor(
                 }
             }
             for (r in merged.resumes) {
+                DriveSyncControl.checkpoint()
                 library.putResume(
                     IptvResumeRow(
                         source = r.source,
@@ -570,10 +658,12 @@ class GoogleDriveSyncEngine @Inject constructor(
                 tombstones.clear(r.profileId, LibrarySync.PROGRESS, DriveLibraryKeys.canonical(r.recordKey()))
             }
             for (t in merged.resumeTombstones) {
+                DriveSyncControl.checkpoint()
                 tombstones.put(t.profileId, LibrarySync.PROGRESS, DriveLibraryKeys.canonical(t.recordKey), t.deletedMs)
             }
 
             for (h in merged.histories) {
+                DriveSyncControl.checkpoint()
                 library.putHistory(
                     EpisodeHistoryRow(
                         source = h.source,
@@ -590,6 +680,7 @@ class GoogleDriveSyncEngine @Inject constructor(
             }
 
             for (b in merged.audioBoosts) {
+                DriveSyncControl.checkpoint()
                 audioBoostDao.put(
                     AudioBoostRow(
                         profileId = b.profileId,
@@ -709,6 +800,7 @@ class GoogleDriveSyncEngine @Inject constructor(
         receiverConfigured = receiverDump.isConfigured(),
         returnResult = auth.returnResult(),
         returnedItems = auth.returnedItems(),
+        phase = if (syncing) currentPhase else null,
     )
 
     private fun publishState(syncing: Boolean) {

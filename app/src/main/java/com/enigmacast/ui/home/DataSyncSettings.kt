@@ -204,9 +204,9 @@ fun DataSyncSettingsCard(model: DataSyncViewModel = hiltViewModel()) {
         InfoRow(stringResource(R.string.sync_last_films), last(SyncKind.FILMS))
         InfoRow(stringResource(R.string.sync_db_size), Formatter.formatShortFileSize(context, bytes))
         progress?.let { InfoRow(stringResource(R.string.sync_running), stringResource(R.string.sync_preparing, it.percent) + "  " + it.step.asString()) }
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp), modifier = Modifier.padding(horizontal = 6.dp, vertical = 6.dp)) {
-            TvButton(stringResource(R.string.sync_refresh_now), { model.refreshNow() })
-            TvButton(stringResource(R.string.sync_clear_cache), { model.clearCache { refreshKey++ } })
+        Row(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = androidx.compose.ui.Alignment.CenterVertically, modifier = Modifier.padding(horizontal = 6.dp)) {
+            TvButton(stringResource(R.string.sync_refresh_now), { model.refreshNow() }, compact = true)
+            TvButton(stringResource(R.string.sync_clear_cache), { model.clearCache { refreshKey++ } }, compact = true)
         }
     }
     SyncServerCard()

@@ -88,7 +88,15 @@ class EnigmaSyncClient @Inject constructor(
             .header("X-Signature", signature)
             .header("Connection", "close")
         val request = if (method == "GET") builder.get().build() else builder.post(body.toRequestBody(JSON)).build()
-        val response = client.newCall(request).execute()
+        val driveControl = com.enigmacast.data.gdrive.DriveSyncControl.current()
+        val call = client.newCall(request)
+        driveControl?.track(call)
+        val response = try {
+            call.execute()
+        } catch (e: Throwable) {
+            driveControl?.untrack(call)
+            throw e
+        }
         try {
             noteCipher(config.host, response)
             if (!response.isSuccessful) error("sync ${response.code}")

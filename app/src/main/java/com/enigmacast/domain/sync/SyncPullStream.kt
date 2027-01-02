@@ -83,6 +83,8 @@ object SyncPullStream {
     private val REV = Regex(""""rev"\s*:\s*(-?\d+)""")
 
     /** `rev` is a top-level number in every change the server sends (all versions). */
+    fun revision(raw: String): Int? = revOf(raw)
+
     internal fun revOf(raw: String): Int? = REV.find(raw)?.groupValues?.get(1)?.toIntOrNull()
 
     private class Scanner(private val input: Reader) {

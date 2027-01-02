@@ -680,6 +680,7 @@ fun TvConfirmDialog(
     busy: Boolean = false,
     focusConfirm: Boolean = !destructive,
     compact: Boolean = false,
+    settingsButtons: Boolean = false,
 ) {
     Dialog(
         onDismissRequest = { if (!busy) onDismiss() },
@@ -702,22 +703,39 @@ fun TvConfirmDialog(
             Text(title, color = EnigmaColors.Text, fontSize = if (compact) 15.sp else 18.sp, fontWeight = EnigmaType.Strong)
             Text(message, color = EnigmaColors.Muted, fontSize = if (compact) 12.sp else 14.sp, lineHeight = if (compact) 16.sp else 19.sp)
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = if (compact) 2.dp else 6.dp)) {
-                DialogButton(
-                    label = confirmLabel,
-                    onClick = onConfirm,
-                    destructive = destructive,
-                    enabled = !busy,
-                    compact = compact,
-                    modifier = Modifier.focusRequester(confirmFocus),
-                )
-                DialogButton(
-                    label = dismissLabel,
-                    onClick = onDismiss,
-                    destructive = false,
-                    enabled = !busy,
-                    compact = compact,
-                    modifier = Modifier.focusRequester(dismissFocus),
-                )
+                if (settingsButtons) {
+                    TvButton(
+                        text = confirmLabel,
+                        onClick = onConfirm,
+                        enabled = !busy,
+                        compact = true,
+                        modifier = Modifier.focusRequester(confirmFocus),
+                    )
+                    TvButton(
+                        text = dismissLabel,
+                        onClick = onDismiss,
+                        enabled = !busy,
+                        compact = true,
+                        modifier = Modifier.focusRequester(dismissFocus),
+                    )
+                } else {
+                    DialogButton(
+                        label = confirmLabel,
+                        onClick = onConfirm,
+                        destructive = destructive,
+                        enabled = !busy,
+                        compact = compact,
+                        modifier = Modifier.focusRequester(confirmFocus),
+                    )
+                    DialogButton(
+                        label = dismissLabel,
+                        onClick = onDismiss,
+                        destructive = false,
+                        enabled = !busy,
+                        compact = compact,
+                        modifier = Modifier.focusRequester(dismissFocus),
+                    )
+                }
             }
         }
     }

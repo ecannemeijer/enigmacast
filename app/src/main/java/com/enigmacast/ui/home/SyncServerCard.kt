@@ -677,6 +677,7 @@ private fun NotPairedSection(model: SyncServerViewModel, updates: SyncServerUpda
     if (model.tvBackupOpen) SyncTvBackupSection(model)
     if (confirmReinstall && server != null) {
         TvConfirmDialog(
+            settingsButtons = true,
             title = stringResource(R.string.sync_server_reinstall_title),
             message = stringResource(R.string.sync_server_reinstall_message, server.host),
             confirmLabel = stringResource(R.string.sync_server_reinstall_confirm),
@@ -727,6 +728,7 @@ private fun SyncManageSection(model: SyncServerViewModel) {
     }
     confirmRestore?.let { folder ->
         TvConfirmDialog(
+            settingsButtons = true,
             title = stringResource(R.string.sync_manage_restore),
             message = stringResource(R.string.sync_manage_restore_message, folder.substringAfterLast('/')),
             confirmLabel = stringResource(R.string.sync_manage_restore),
@@ -787,6 +789,7 @@ private fun SyncTvBackupSection(model: SyncServerViewModel) {
     }
     confirmRestore?.let { file ->
         TvConfirmDialog(
+            settingsButtons = true,
             title = stringResource(R.string.sync_tv_backup_restore),
             message = stringResource(R.string.sync_tv_restore_message, file.name),
             confirmLabel = stringResource(R.string.sync_tv_backup_restore),

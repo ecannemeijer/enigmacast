@@ -51,6 +51,11 @@ object EnigmaLog {
         runCatching { android.util.Log.i("EcSatEpg", message) }
     }
 
+    /** Google Drive sync phases; always on, including release builds. Never pass keys, tokens or user data. */
+    fun gdrive(message: String) {
+        runCatching { android.util.Log.i("EcGoogleDrive", message) }
+    }
+
     fun service(message: String) {
         Timber.tag("EnigmaService").i(message)
     }

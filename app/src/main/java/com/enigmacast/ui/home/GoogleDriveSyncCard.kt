@@ -1,14 +1,15 @@
+@file:OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+
 package com.enigmacast.ui.home
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.material3.OutlinedTextField
-import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -50,7 +51,7 @@ import com.enigmacast.domain.gdrive.DriveDisconnectReason
 import com.enigmacast.domain.gdrive.GoogleDriveCrypto
 import com.enigmacast.domain.profile.photo.QrCode
 import com.enigmacast.ui.profile.QrImage
-import com.enigmacast.ui.theme.DialogButton
+import com.enigmacast.ui.theme.TvTextField
 import com.enigmacast.ui.theme.EnigmaColors
 import com.enigmacast.ui.theme.EnigmaType
 import com.enigmacast.ui.theme.InfoRow
@@ -170,9 +171,16 @@ class GoogleDriveSyncViewModel @Inject constructor(
         _signIn.value = GoogleDriveSignInState.Closed
     }
 
+    private val _syncRequestError = MutableStateFlow<String?>(null)
+    val syncRequestError: StateFlow<String?> = _syncRequestError.asStateFlow()
+
     fun syncNow() {
+        _syncRequestError.value = null
         viewModelScope.launch {
-            engine.sync(foreground = true, reason = "handmatig")
+            when (val outcome = engine.sync(foreground = true, reason = "handmatig")) {
+                is com.enigmacast.domain.gdrive.DriveSyncOutcome.Failed -> _syncRequestError.value = outcome.message
+                else -> Unit
+            }
         }
     }
 
@@ -228,7 +236,9 @@ class GoogleDriveSyncViewModel @Inject constructor(
 fun GoogleDriveSyncCard(
     model: GoogleDriveSyncViewModel = hiltViewModel(),
 ) {
-    val state by model.state.collectAsState()
+    val engineState by model.state.collectAsState()
+    val syncRequestError by model.syncRequestError.collectAsState()
+    val state = if (syncRequestError != null && !engineState.syncing) engineState.copy(lastError = syncRequestError) else engineState
     val signInState by model.signIn.collectAsState()
     val keyDialogOpen by model.keyDialogOpen.collectAsState()
     val currentKey by model.currentKey.collectAsState()
@@ -243,11 +253,26 @@ fun GoogleDriveSyncCard(
                 text = stringResource(R.string.gdrive_sync_desc),
                 color = EnigmaColors.Muted,
                 fontSize = EnigmaType.SettingsDescription,
+                lineHeight = EnigmaType.SettingsDescriptionLine,
             )
 
             val statusText = when {
                 !state.configured -> stringResource(R.string.gdrive_status_not_configured)
-                state.syncing -> stringResource(R.string.gdrive_status_syncing)
+                state.syncing -> stringResource(
+                    when (state.phase) {
+                        "reading local data" -> com.enigmacast.R.string.gdrive_phase_local
+                        "reading Google Drive", "decrypting Google Drive data" -> com.enigmacast.R.string.gdrive_phase_read
+                        "reading receiver data" -> com.enigmacast.R.string.gdrive_phase_receiver
+                        "merging receiver data", "merging data" -> com.enigmacast.R.string.gdrive_phase_merge
+                        "saving pre-migration backup" -> com.enigmacast.R.string.gdrive_phase_backup
+                        "encrypting data" -> com.enigmacast.R.string.gdrive_phase_encrypt
+                        "uploading to Google Drive" -> com.enigmacast.R.string.gdrive_phase_upload
+                        "applying merged data" -> com.enigmacast.R.string.gdrive_phase_apply
+                        "finishing migration", "finishing sync" -> com.enigmacast.R.string.gdrive_phase_finish
+                        "switching back to receiver" -> com.enigmacast.R.string.gdrive_phase_return
+                        else -> com.enigmacast.R.string.gdrive_status_syncing
+                    },
+                )
                 state.connected -> stringResource(R.string.gdrive_status_connected)
                 state.needsRelink -> stringResource(R.string.gdrive_status_relink)
                 else -> stringResource(R.string.gdrive_status_disconnected)
@@ -261,12 +286,14 @@ fun GoogleDriveSyncCard(
                     text = stringResource(R.string.gdrive_not_configured_hint),
                     color = EnigmaColors.Muted,
                     fontSize = EnigmaType.SettingsDescription,
+                    lineHeight = EnigmaType.SettingsDescriptionLine,
                 )
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(vertical = 4.dp),
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     TvButton(
+                        compact = true,
                         text = stringResource(R.string.gdrive_sign_in),
                         onClick = {},
                         enabled = false,
@@ -275,6 +302,7 @@ fun GoogleDriveSyncCard(
             } else if (!state.connected) {
                 if (state.needsRelink && state.receiverConfigured) {
                     TvButton(
+                        compact = true,
                         text = stringResource(R.string.gdrive_return_button),
                         onClick = { model.disconnect() },
                         enabled = !state.syncing,
@@ -285,17 +313,20 @@ fun GoogleDriveSyncCard(
                         text = stringResource(R.string.gdrive_relink_hint),
                         color = EnigmaColors.Muted,
                         fontSize = EnigmaType.SettingsDescription,
+                        lineHeight = EnigmaType.SettingsDescriptionLine,
                     )
                 }
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(vertical = 4.dp),
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     TvButton(
+                        compact = true,
                         text = stringResource(R.string.gdrive_sign_in),
                         onClick = { model.startSignIn() },
                     )
                     TvButton(
+                        compact = true,
                         text = stringResource(R.string.gdrive_sync_key_button),
                         onClick = { model.openKeyDialog() },
                     )
@@ -325,30 +356,35 @@ fun GoogleDriveSyncCard(
                         text = stringResource(R.string.gdrive_wrong_key_error),
                         color = EnigmaColors.Danger,
                         fontSize = EnigmaType.SettingsDescription,
+                        lineHeight = EnigmaType.SettingsDescriptionLine,
                     )
                 } else if (!state.lastError.isNullOrBlank()) {
                     Text(
                         text = stringResource(R.string.gdrive_sync_error, state.lastError.orEmpty()),
                         color = EnigmaColors.Danger,
                         fontSize = EnigmaType.SettingsDescription,
+                        lineHeight = EnigmaType.SettingsDescriptionLine,
                     )
                 }
 
-                Row(
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                    modifier = Modifier.padding(vertical = 4.dp),
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     TvButton(
+                        compact = true,
                         text = stringResource(R.string.gdrive_sync_now),
                         onClick = { model.syncNow() },
                         enabled = !state.syncing,
                     )
                     TvButton(
+                        compact = true,
                         text = stringResource(R.string.gdrive_sync_key_button),
                         onClick = { model.openKeyDialog() },
                         enabled = !state.syncing,
                     )
                     TvButton(
+                        compact = true,
                         text = stringResource(if (state.receiverConfigured) R.string.gdrive_return_button else R.string.gdrive_disconnect),
                         onClick = { model.disconnect() },
                         enabled = !state.syncing,
@@ -410,11 +446,11 @@ private fun GoogleDriveSignInDialog(
 
         Column(
             modifier = Modifier
-                .width(560.dp)
+                .width(520.dp)
                 .skinSurface(EnigmaColors.Selected, skinShape(14.dp))
-                .padding(24.dp),
+                .padding(16.dp),
             horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = stringResource(R.string.gdrive_qr_title),
@@ -431,6 +467,7 @@ private fun GoogleDriveSignInDialog(
                         text = stringResource(R.string.gdrive_qr_requesting),
                         color = EnigmaColors.Muted,
                         fontSize = EnigmaType.SettingsDescription,
+                        lineHeight = EnigmaType.SettingsDescriptionLine,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -439,6 +476,7 @@ private fun GoogleDriveSignInDialog(
                         text = stringResource(R.string.gdrive_qr_instructions),
                         color = EnigmaColors.Muted,
                         fontSize = EnigmaType.SettingsDescription,
+                        lineHeight = EnigmaType.SettingsDescriptionLine,
                         textAlign = TextAlign.Center,
                     )
                     QrImage(qr = state.qr, modifier = Modifier.size(180.dp))
@@ -488,6 +526,7 @@ private fun GoogleDriveSignInDialog(
                         text = stringResource(R.string.gdrive_relink_hint),
                         color = EnigmaColors.Danger,
                         fontSize = EnigmaType.SettingsDescription,
+                        lineHeight = EnigmaType.SettingsDescriptionLine,
                         textAlign = TextAlign.Center,
                     )
                 }
@@ -496,30 +535,29 @@ private fun GoogleDriveSignInDialog(
                         text = stringResource(R.string.gdrive_sync_error, state.message),
                         color = EnigmaColors.Danger,
                         fontSize = EnigmaType.SettingsDescription,
+                        lineHeight = EnigmaType.SettingsDescriptionLine,
                         textAlign = TextAlign.Center,
                     )
                 }
             }
 
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                 if (state is GoogleDriveSignInState.Denied ||
                     state is GoogleDriveSignInState.InsufficientScope ||
                     state is GoogleDriveSignInState.Expired ||
                     state is GoogleDriveSignInState.Error
                 ) {
-                    DialogButton(
-                        label = stringResource(R.string.gdrive_qr_retry),
+                    TvButton(
+                        text = stringResource(R.string.gdrive_qr_retry),
                         onClick = onRetry,
-                        destructive = false,
                         enabled = true,
                         compact = true,
                         modifier = Modifier.focusRequester(primaryFocus),
                     )
                 }
-                DialogButton(
-                    label = stringResource(R.string.close),
+                TvButton(
+                    text = stringResource(R.string.close),
                     onClick = onClose,
-                    destructive = false,
                     enabled = true,
                     compact = true,
                     modifier = Modifier.focusRequester(closeFocus),
@@ -543,6 +581,7 @@ private fun GoogleDriveCountdown(expiresAtMs: Long) {
         text = stringResource(R.string.profile_photo_qr_expires, left / 60, left % 60),
         color = EnigmaColors.Muted,
         fontSize = EnigmaType.SettingsDescription,
+        lineHeight = EnigmaType.SettingsDescriptionLine,
     )
 }
 
@@ -560,6 +599,7 @@ private fun GoogleDriveReturnStatus(state: GoogleDriveUiState) {
             text = text,
             color = EnigmaColors.Text,
             fontSize = EnigmaType.SettingsDescription,
+            lineHeight = EnigmaType.SettingsDescriptionLine,
         )
     }
 }
@@ -580,10 +620,10 @@ private fun GoogleDriveDisconnectDialog(
         LaunchedEffect(Unit) { keepFocus.requestWhenReady() }
         Column(
             modifier = Modifier
-                .width(620.dp)
+                .width(520.dp)
                 .skinSurface(EnigmaColors.Selected, skinShape(14.dp))
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             val receiver = confirmation.reason == DriveDisconnectReason.ReceiverUnavailable
             Text(
@@ -596,35 +636,34 @@ private fun GoogleDriveDisconnectDialog(
                 text = stringResource(if (receiver) R.string.gdrive_return_receiver_message else R.string.gdrive_return_drive_message),
                 color = EnigmaColors.Muted,
                 fontSize = EnigmaType.SettingsDescription,
+                lineHeight = EnigmaType.SettingsDescriptionLine,
             )
             if (confirmation.detail.isNotBlank()) {
                 Text(
                     text = confirmation.detail,
                     color = EnigmaColors.Muted,
                     fontSize = EnigmaType.SettingsDescription,
+                    lineHeight = EnigmaType.SettingsDescriptionLine,
                 )
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                DialogButton(
-                    label = stringResource(R.string.gdrive_return_keep),
+                TvButton(
+                    text = stringResource(R.string.gdrive_return_keep),
                     onClick = onKeepLinked,
-                    destructive = false,
                     enabled = true,
                     compact = true,
                     modifier = Modifier.fillMaxWidth().focusRequester(keepFocus),
                 )
-                DialogButton(
-                    label = stringResource(R.string.gdrive_return_retry),
+                TvButton(
+                    text = stringResource(R.string.gdrive_return_retry),
                     onClick = onRetry,
-                    destructive = false,
                     enabled = true,
                     compact = true,
                     modifier = Modifier.fillMaxWidth(),
                 )
-                DialogButton(
-                    label = stringResource(R.string.gdrive_return_anyway),
+                TvButton(
+                    text = stringResource(R.string.gdrive_return_anyway),
                     onClick = onDisconnectAnyway,
-                    destructive = true,
                     enabled = true,
                     compact = true,
                     modifier = Modifier.fillMaxWidth(),
@@ -655,10 +694,10 @@ private fun GoogleDriveKeyDialog(
 
         Column(
             modifier = Modifier
-                .width(540.dp)
+                .width(520.dp)
                 .skinSurface(EnigmaColors.Selected, skinShape(14.dp))
-                .padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp),
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
         ) {
             Text(
                 text = stringResource(R.string.gdrive_sync_key_title),
@@ -670,12 +709,14 @@ private fun GoogleDriveKeyDialog(
                 text = stringResource(R.string.gdrive_sync_key_desc),
                 color = EnigmaColors.Muted,
                 fontSize = EnigmaType.SettingsDescription,
+                lineHeight = EnigmaType.SettingsDescriptionLine,
             )
             if (currentKey.isNotBlank()) {
                 Text(
                     text = currentKey,
                     color = EnigmaColors.Text,
-                    fontSize = 22.sp,
+                    fontSize = EnigmaType.Label,
+                    lineHeight = 18.sp,
                     fontWeight = FontWeight.Bold,
                     fontFamily = FontFamily.Monospace,
                     letterSpacing = 2.sp,
@@ -683,22 +724,15 @@ private fun GoogleDriveKeyDialog(
                     textAlign = TextAlign.Center,
                 )
             }
-            OutlinedTextField(
+            TvTextField(
+                label = stringResource(R.string.gdrive_sync_key_input_label),
                 value = input,
                 onValueChange = { input = it },
-                singleLine = true,
-                label = { Text(stringResource(R.string.gdrive_sync_key_input_label)) },
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedTextColor = EnigmaColors.Text,
-                    unfocusedTextColor = EnigmaColors.Text,
-                    focusedBorderColor = EnigmaColors.Accent,
-                    unfocusedBorderColor = EnigmaColors.Muted,
-                    focusedLabelColor = EnigmaColors.Accent,
-                    unfocusedLabelColor = EnigmaColors.Muted,
-                ),
+                monospace = true,
+                fieldFocus = fieldFocus,
+                shareWithCompanion = false,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .focusRequester(fieldFocus)
                     .onPreviewKeyEvent { event ->
                         if (event.key == Key.DirectionDown || event.key == Key.DirectionLeft) {
                             if (event.type == KeyEventType.KeyDown) {
@@ -713,21 +747,19 @@ private fun GoogleDriveKeyDialog(
                         }
                     },
             )
-            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-                DialogButton(
-                    label = stringResource(R.string.gdrive_sync_key_save),
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
+                TvButton(
+                    text = stringResource(R.string.gdrive_sync_key_save),
                     onClick = { onSave(input) },
-                    destructive = false,
                     enabled = valid,
                     compact = true,
                     modifier = Modifier
                         .focusRequester(saveFocus)
                         .focusProperties { up = fieldFocus },
                 )
-                DialogButton(
-                    label = stringResource(R.string.close),
+                TvButton(
+                    text = stringResource(R.string.close),
                     onClick = onClose,
-                    destructive = false,
                     enabled = true,
                     compact = true,
                     modifier = Modifier

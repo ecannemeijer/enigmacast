@@ -33,7 +33,7 @@ import com.enigmacast.data.enigmasync.SyncServerUpdater.State
 import com.enigmacast.data.enigmasync.UpdateFailure
 import com.enigmacast.data.enigmasync.UpdateStep
 import com.enigmacast.domain.sync.SyncServerVersions
-import com.enigmacast.ui.theme.DialogButton
+import com.enigmacast.ui.theme.TvButton
 import com.enigmacast.ui.theme.EnigmaColors
 import com.enigmacast.ui.theme.EnigmaType
 import com.enigmacast.ui.theme.NavigationSoundsForWindow
@@ -136,6 +136,7 @@ fun SyncServerUpdatePrompt(allowed: Boolean, model: SyncServerUpdateViewModel = 
     val prompt = model.prompt
     if (allowed && prompt != null && !model.hotelMode) {
         TvConfirmDialog(
+            settingsButtons = true,
             title = stringResource(R.string.sync_update_title),
             message = availableMessage(prompt),
             confirmLabel = stringResource(R.string.sync_update_now),
@@ -263,21 +264,19 @@ fun SyncServerUpdateDialog(model: SyncServerUpdateViewModel) {
             }
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.padding(top = 6.dp)) {
                 if (!finished) {
-                    DialogButton(
-                        label = stringResource(R.string.sync_update_now),
+                    TvButton(
+                        text = stringResource(R.string.sync_update_now),
                         onClick = { model.update() },
-                        destructive = false,
                         enabled = !running && model.password.isNotBlank(),
-                        compact = false,
+                        compact = true,
                         modifier = Modifier,
                     )
                 }
-                DialogButton(
-                    label = stringResource(if (finished) R.string.close else R.string.cancel),
+                TvButton(
+                    text = stringResource(if (finished) R.string.close else R.string.cancel),
                     onClick = { model.closeDialog() },
-                    destructive = false,
                     enabled = !running,
-                    compact = false,
+                    compact = true,
                     modifier = Modifier.focusRequester(closeFocus),
                 )
             }
