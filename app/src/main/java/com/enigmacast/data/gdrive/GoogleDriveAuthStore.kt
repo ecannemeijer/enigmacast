@@ -1,0 +1,124 @@
+package com.enigmacast.data.gdrive
+
+import android.content.Context
+import com.enigmacast.data.security.SecretStore
+import com.enigmacast.domain.gdrive.GoogleDriveCrypto
+import dagger.hilt.android.qualifiers.ApplicationContext
+import javax.inject.Inject
+import javax.inject.Singleton
+
+/**
+ * Stores Google Drive OAuth tokens and the E2E sync key in [SecretStore] (Android Keystore
+ * AES-256-GCM), and non-sensitive sync/migration status in private SharedPreferences.
+ */
+@Singleton
+class GoogleDriveAuthStore @Inject constructor(
+    @ApplicationContext context: Context,
+    private val secrets: SecretStore,
+) {
+    private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    val isConnected: Boolean
+        get() = !secrets.read(KEY_REFRESH_TOKEN).isNullOrBlank() || !secrets.read(KEY_ACCESS_TOKEN).isNullOrBlank()
+
+    fun accessToken(): String? = secrets.read(KEY_ACCESS_TOKEN)
+    fun refreshToken(): String? = secrets.read(KEY_REFRESH_TOKEN)
+    fun expiresAtMs(): Long = prefs.getLong(PREF_EXPIRES_AT, 0L)
+
+    fun saveTokens(tokens: OAuthTokens, nowMs: Long = System.currentTimeMillis()) {
+        secrets.write(KEY_ACCESS_TOKEN, tokens.accessToken)
+        if (!tokens.refreshToken.isNullOrBlank()) {
+            secrets.write(KEY_REFRESH_TOKEN, tokens.refreshToken)
+        }
+        val expiresAt = nowMs + tokens.expiresInSec * 1000L
+        prefs.edit().putLong(PREF_EXPIRES_AT, expiresAt).apply()
+    }
+
+    fun syncKey(): String? = secrets.read(KEY_SYNC_KEY)?.takeIf { it.isNotBlank() }
+
+    /** Returns the existing sync key or generates and saves a fresh 16-char Crockford key. */
+    fun ensureSyncKey(): String {
+        syncKey()?.let { return it }
+        val generated = GoogleDriveCrypto.generateSyncKey()
+        secrets.write(KEY_SYNC_KEY, generated)
+        return generated
+    }
+
+    fun saveSyncKey(key: String) {
+        secrets.write(KEY_SYNC_KEY, key.trim())
+    }
+
+    fun remoteFileId(): String? = prefs.getString(PREF_FILE_ID, null)?.takeIf { it.isNotBlank() }
+
+    fun saveRemoteFileId(fileId: String?) {
+        prefs.edit().apply {
+            if (fileId.isNullOrBlank()) remove(PREF_FILE_ID) else putString(PREF_FILE_ID, fileId)
+        }.apply()
+    }
+
+    fun lastSyncMs(): Long = prefs.getLong(PREF_LAST_SYNC_MS, 0L)
+    fun lastSyncError(): String? = prefs.getString(PREF_LAST_ERROR, null)?.takeIf { it.isNotBlank() }
+    fun wrongKeyError(): Boolean = prefs.getBoolean(PREF_WRONG_KEY, false)
+
+    fun saveSyncResult(atMs: Long, error: String? = null, wrongKey: Boolean = false) {
+        prefs.edit()
+            .apply {
+                if (error == null) putLong(PREF_LAST_SYNC_MS, atMs)
+                if (error.isNullOrBlank()) remove(PREF_LAST_ERROR) else putString(PREF_LAST_ERROR, error)
+                putBoolean(PREF_WRONG_KEY, wrongKey)
+            }
+            .apply()
+    }
+
+    fun isMigrationDone(): Boolean = prefs.getBoolean(PREF_MIGRATION_DONE, false)
+    fun migrationItemCount(): Int = prefs.getInt(PREF_MIGRATION_COUNT, 0)
+    fun isMigrationPendingOffline(): Boolean = prefs.getBoolean(PREF_MIGRATION_OFFLINE, false)
+
+    fun markMigrationDone(itemCount: Int, atMs: Long = System.currentTimeMillis()) {
+        prefs.edit()
+            .putBoolean(PREF_MIGRATION_DONE, true)
+            .putInt(PREF_MIGRATION_COUNT, itemCount)
+            .putLong(PREF_MIGRATION_AT, atMs)
+            .putBoolean(PREF_MIGRATION_OFFLINE, false)
+            .apply()
+    }
+
+    fun markMigrationPendingOffline() {
+        prefs.edit()
+            .putBoolean(PREF_MIGRATION_DONE, false)
+            .putBoolean(PREF_MIGRATION_OFFLINE, true)
+            .apply()
+    }
+
+    fun clearConnection() {
+        secrets.write(KEY_ACCESS_TOKEN, null)
+        secrets.write(KEY_REFRESH_TOKEN, null)
+        prefs.edit()
+            .remove(PREF_EXPIRES_AT)
+            .remove(PREF_FILE_ID)
+            .remove(PREF_LAST_ERROR)
+            .remove(PREF_WRONG_KEY)
+            .remove(PREF_MIGRATION_DONE)
+            .remove(PREF_MIGRATION_COUNT)
+            .remove(PREF_MIGRATION_AT)
+            .remove(PREF_MIGRATION_OFFLINE)
+            .apply()
+    }
+
+    private companion object {
+        const val PREFS = "gdrive_sync"
+        const val KEY_ACCESS_TOKEN = "gdrive:access_token"
+        const val KEY_REFRESH_TOKEN = "gdrive:refresh_token"
+        const val KEY_SYNC_KEY = "gdrive:sync_key"
+
+        const val PREF_EXPIRES_AT = "expires_at_ms"
+        const val PREF_FILE_ID = "remote_file_id"
+        const val PREF_LAST_SYNC_MS = "last_sync_ms"
+        const val PREF_LAST_ERROR = "last_sync_error"
+        const val PREF_WRONG_KEY = "wrong_key"
+        const val PREF_MIGRATION_DONE = "migration_done"
+        const val PREF_MIGRATION_COUNT = "migration_count"
+        const val PREF_MIGRATION_AT = "migration_at_ms"
+        const val PREF_MIGRATION_OFFLINE = "migration_pending_offline"
+    }
+}

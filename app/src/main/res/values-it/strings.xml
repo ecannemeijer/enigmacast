@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tuner_loading_channels">Caricamento canali…</string>
     <string name="load_bouquets">Caricamento bouquet…</string>
@@ -2335,4 +2335,32 @@
     <string name="diag_underruns">Interruzioni audio</string>
     <string name="back_opens_menu">Indietro apre il menu</string>
     <string name="back_opens_menu_desc">Nella TV in diretta (satellite e IPTV), Indietro apre il menu a sinistra sopra il canale invece della guida TV</string>
+    <string name="gdrive_sync_title">Sincronizzazione Google Drive</string>
+    <string name="gdrive_sync_desc">Sincronizza profili, impostazioni, preferiti e avanzamento visione con crittografia end-to-end nella cartella app di Google Drive. Funziona anche a ricevitore spento.</string>
+    <string name="gdrive_status_not_configured">Non configurato</string>
+    <string name="gdrive_status_disconnected">Non connesso</string>
+    <string name="gdrive_status_connected">Connesso</string>
+    <string name="gdrive_status_syncing">Sincronizzazione…</string>
+    <string name="gdrive_not_configured_hint">Aggiungi GOOGLE_TV_CLIENT_ID e GOOGLE_TV_CLIENT_SECRET in local.properties per attivare Google Drive.</string>
+    <string name="gdrive_sign_in">Connetti Google Drive</string>
+    <string name="gdrive_sync_now">Sincronizza ora</string>
+    <string name="gdrive_disconnect">Disconnetti</string>
+    <string name="gdrive_last_sync">Ultima sync</string>
+    <string name="gdrive_migration_label">Migrazione</string>
+    <string name="gdrive_migration_receiver_offline">Ricevitore non raggiungibile, il trasferimento avverrà più tardi</string>
+    <string name="gdrive_migration_done">Trasferiti dal ricevitore: %1$d elementi</string>
+    <string name="gdrive_wrong_key_error">Chiave di sincronizzazione errata — inserisci la chiave dell\'altro televisore.</string>
+    <string name="gdrive_sync_error">Sincronizzazione non riuscita: %1$s</string>
+    <string name="gdrive_qr_title">Accedi a Google Drive</string>
+    <string name="gdrive_qr_requesting">Richiesta codice…</string>
+    <string name="gdrive_qr_instructions">Scansiona il codice QR con il telefono o apri l\'indirizzo qui sotto e inserisci questo codice:</string>
+    <string name="gdrive_qr_success">Connesso a Google Drive. Sincronizzazione avviata…</string>
+    <string name="gdrive_qr_denied">Accesso negato.</string>
+    <string name="gdrive_qr_expired">Il codice è scaduto.</string>
+    <string name="gdrive_qr_retry">Nuovo codice</string>
+    <string name="gdrive_sync_key_button">Chiave</string>
+    <string name="gdrive_sync_key_title">Chiave di crittografia</string>
+    <string name="gdrive_sync_key_desc">Il backup su Drive è crittografato con questa chiave. Inserisci la stessa chiave su un altro televisore per condividere i dati.</string>
+    <string name="gdrive_sync_key_input_label">Chiave o password (min. 6 caratteri)</string>
+    <string name="gdrive_sync_key_save">Salva chiave</string>
 </resources>

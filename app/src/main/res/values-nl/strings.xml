@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="tuner_loading_channels">Zenders laden…</string>
     <string name="load_bouquets">Boeketten laden…</string>
@@ -2326,4 +2326,32 @@
     <string name="diag_underruns">Audio-onderbrekingen</string>
     <string name="back_opens_menu">Terugknop opent menu</string>
     <string name="back_opens_menu_desc">Terug tijdens live tv (satelliet en IPTV) opent het linkermenu over de zender in plaats van de tv-gids</string>
+    <string name="gdrive_sync_title">Google Drive-synchronisatie</string>
+    <string name="gdrive_sync_desc">Synchroniseer profielen, instellingen, favorieten en kijkvoortgang versleuteld via je verborgen Google Drive-appmap. Werkt ook als de ontvanger uitstaat.</string>
+    <string name="gdrive_status_not_configured">Niet ingesteld</string>
+    <string name="gdrive_status_disconnected">Niet gekoppeld</string>
+    <string name="gdrive_status_connected">Gekoppeld</string>
+    <string name="gdrive_status_syncing">Bezig met synchroniseren…</string>
+    <string name="gdrive_not_configured_hint">Vul GOOGLE_TV_CLIENT_ID en GOOGLE_TV_CLIENT_SECRET in local.properties in om Google Drive-synchronisatie te activeren.</string>
+    <string name="gdrive_sign_in">Koppelen met Google Drive</string>
+    <string name="gdrive_sync_now">Nu synchroniseren</string>
+    <string name="gdrive_disconnect">Ontkoppelen</string>
+    <string name="gdrive_last_sync">Laatste sync</string>
+    <string name="gdrive_migration_label">Overzetten</string>
+    <string name="gdrive_migration_receiver_offline">Ontvanger niet bereikbaar, overzetten volgt later</string>
+    <string name="gdrive_migration_done">Overgezet van ontvanger: %1$d items</string>
+    <string name="gdrive_wrong_key_error">Onjuiste synchronisatiesleutel — voer de sleutel van je andere tv in.</string>
+    <string name="gdrive_sync_error">Synchroniseren mislukt: %1$s</string>
+    <string name="gdrive_qr_title">Inloggen bij Google Drive</string>
+    <string name="gdrive_qr_requesting">Code ophalen…</string>
+    <string name="gdrive_qr_instructions">Scan de QR-code met je telefoon of open het adres hieronder en vul deze code in:</string>
+    <string name="gdrive_qr_success">Gekoppeld met Google Drive. Synchronisatie start…</string>
+    <string name="gdrive_qr_denied">Toegang geweigerd.</string>
+    <string name="gdrive_qr_expired">De code is verlopen.</string>
+    <string name="gdrive_qr_retry">Nieuwe code</string>
+    <string name="gdrive_sync_key_button">Sleutel</string>
+    <string name="gdrive_sync_key_title">Versleutelingssleutel</string>
+    <string name="gdrive_sync_key_desc">Je Google Drive-back-up is versleuteld met deze sleutel. Vul dezelfde sleutel op een andere tv in om je gegevens te delen.</string>
+    <string name="gdrive_sync_key_input_label">Synchronisatiesleutel of wachtwoord (min. 6 tekens)</string>
+    <string name="gdrive_sync_key_save">Sleutel opslaan</string>
 </resources>

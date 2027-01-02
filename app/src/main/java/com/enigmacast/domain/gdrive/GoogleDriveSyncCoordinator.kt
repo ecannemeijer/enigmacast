@@ -1,0 +1,142 @@
+package com.enigmacast.domain.gdrive
+
+import java.io.IOException
+
+sealed interface DriveSyncOutcome {
+    data class Success(
+        val appliedRemoteItems: Int,
+        val uploaded: Boolean,
+        val migratedFromReceiver: Boolean = false,
+        val migratedItemCount: Int = 0,
+    ) : DriveSyncOutcome
+
+    data object MigrationPendingReceiverOffline : DriveSyncOutcome
+    data object WrongSyncKey : DriveSyncOutcome
+    data class Failed(val message: String) : DriveSyncOutcome
+}
+
+interface DriveBlobTransport {
+    @Throws(IOException::class)
+    fun downloadEncryptedBlob(): ByteArray?
+
+    @Throws(IOException::class)
+    fun uploadEncryptedBlob(blob: ByteArray)
+}
+
+interface MigrationBackupSink {
+    fun savePreMigrationBackup(snapshot: GoogleDriveSnapshot)
+}
+
+interface MigrationStateStore {
+    fun isMigrationDone(): Boolean
+    fun markMigrationDone(itemCount: Int, atMs: Long)
+    fun markMigrationPendingOffline()
+}
+
+interface ReceiverDumpProvider {
+    fun isConfigured(): Boolean
+
+    @Throws(IOException::class)
+    suspend fun pullFullSnapshot(): GoogleDriveSnapshot
+}
+
+/**
+ * Pure, unit-testable orchestrator for Google Drive sync and one-time (idempotent)
+ * Enigma2 receiver -> Google Drive migration.
+ */
+object GoogleDriveSyncCoordinator {
+
+    suspend fun runSync(
+        syncKey: String,
+        transport: DriveBlobTransport,
+        receiver: ReceiverDumpProvider,
+        migrationState: MigrationStateStore,
+        backupSink: MigrationBackupSink,
+        readLocal: suspend () -> GoogleDriveSnapshot,
+        applyMergedToLocal: suspend (GoogleDriveSnapshot) -> Unit,
+        nowMs: () -> Long = { System.currentTimeMillis() },
+    ): DriveSyncOutcome {
+        val local = readLocal()
+
+        // Step 1: Read and decrypt any existing Drive file first (never overwrite on wrong key).
+        val remoteBlob = try {
+            transport.downloadEncryptedBlob()
+        } catch (e: IOException) {
+            return DriveSyncOutcome.Failed(e.message ?: "Google Drive download failed")
+        }
+
+        val remoteSnapshot: GoogleDriveSnapshot? = if (remoteBlob != null) {
+            try {
+                val plain = GoogleDriveCrypto.decrypt(remoteBlob, syncKey)
+                GoogleDriveSnapshot.decode(String(plain, Charsets.UTF_8))
+            } catch (_: WrongSyncKeyException) {
+                return DriveSyncOutcome.WrongSyncKey
+            } catch (e: Exception) {
+                return DriveSyncOutcome.Failed(e.message ?: "Corrupt Google Drive sync archive")
+            }
+        } else {
+            null
+        }
+
+        // Step 2: If receiver sync is configured and migration hasn't completed yet, migrate first.
+        if (receiver.isConfigured() && !migrationState.isMigrationDone()) {
+            runCatching { backupSink.savePreMigrationBackup(local) }
+            val receiverSnapshot = try {
+                receiver.pullFullSnapshot()
+            } catch (_: IOException) {
+                migrationState.markMigrationPendingOffline()
+                return DriveSyncOutcome.MigrationPendingReceiverOffline
+            }
+
+            val merge = GoogleDriveMerge.mergeForMigration(
+                local = local,
+                receiver = receiverSnapshot,
+                remoteDrive = remoteSnapshot,
+                nowMs = nowMs(),
+            )
+            val encrypted = GoogleDriveCrypto.encrypt(
+                GoogleDriveSnapshot.encode(merge.merged).toByteArray(Charsets.UTF_8),
+                syncKey,
+            )
+            try {
+                transport.uploadEncryptedBlob(encrypted)
+            } catch (e: IOException) {
+                return DriveSyncOutcome.Failed(e.message ?: "Google Drive upload failed")
+            }
+            if (merge.localNeedsApply) {
+                applyMergedToLocal(merge.merged)
+            }
+            val count = receiverSnapshot.itemCount()
+            migrationState.markMigrationDone(count, nowMs())
+            return DriveSyncOutcome.Success(
+                appliedRemoteItems = merge.remoteAppliedCount,
+                uploaded = true,
+                migratedFromReceiver = true,
+                migratedItemCount = count,
+            )
+        }
+
+        // Step 3: Regular bidirectional LWW merge with Google Drive.
+        val merge = GoogleDriveMerge.merge(local, remoteSnapshot, nowMs())
+        if (merge.localNeedsApply) {
+            applyMergedToLocal(merge.merged)
+        }
+        var uploaded = false
+        if (merge.remoteNeedsUpload) {
+            val encrypted = GoogleDriveCrypto.encrypt(
+                GoogleDriveSnapshot.encode(merge.merged).toByteArray(Charsets.UTF_8),
+                syncKey,
+            )
+            try {
+                transport.uploadEncryptedBlob(encrypted)
+                uploaded = true
+            } catch (e: IOException) {
+                return DriveSyncOutcome.Failed(e.message ?: "Google Drive upload failed")
+            }
+        }
+        return DriveSyncOutcome.Success(
+            appliedRemoteItems = merge.remoteAppliedCount,
+            uploaded = uploaded,
+        )
+    }
+}

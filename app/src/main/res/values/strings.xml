@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">EnigmaCast</string>
     <string name="bullet_item" translatable="false">• %s</string>
@@ -2334,4 +2334,32 @@
     <string name="diag_underruns">Audio underruns</string>
     <string name="back_opens_menu">Back opens menu</string>
     <string name="back_opens_menu_desc">Back on live TV (satellite and IPTV) opens the left menu over the playing channel instead of the TV guide</string>
+    <string name="gdrive_sync_title">Google Drive sync</string>
+    <string name="gdrive_sync_desc">Sync profiles, settings, favourites, and watch progress end-to-end encrypted in your Google Drive app folder. Works even when your receiver is off.</string>
+    <string name="gdrive_status_not_configured">Not configured</string>
+    <string name="gdrive_status_disconnected">Not connected</string>
+    <string name="gdrive_status_connected">Connected</string>
+    <string name="gdrive_status_syncing">Syncing…</string>
+    <string name="gdrive_not_configured_hint">Add GOOGLE_TV_CLIENT_ID and GOOGLE_TV_CLIENT_SECRET in local.properties to enable Google Drive sync.</string>
+    <string name="gdrive_sign_in">Connect Google Drive</string>
+    <string name="gdrive_sync_now">Sync now</string>
+    <string name="gdrive_disconnect">Disconnect</string>
+    <string name="gdrive_last_sync">Last sync</string>
+    <string name="gdrive_migration_label">Migration</string>
+    <string name="gdrive_migration_receiver_offline">Receiver unreachable, transfer will follow later</string>
+    <string name="gdrive_migration_done">Transferred from receiver: %1$d items</string>
+    <string name="gdrive_wrong_key_error">Wrong sync key — enter the sync key from your other TV.</string>
+    <string name="gdrive_sync_error">Sync failed: %1$s</string>
+    <string name="gdrive_qr_title">Sign in to Google Drive</string>
+    <string name="gdrive_qr_requesting">Requesting code…</string>
+    <string name="gdrive_qr_instructions">Scan the QR code with your phone or open the address below and enter this code:</string>
+    <string name="gdrive_qr_success">Connected to Google Drive. Sync is starting…</string>
+    <string name="gdrive_qr_denied">Access was denied.</string>
+    <string name="gdrive_qr_expired">The code expired.</string>
+    <string name="gdrive_qr_retry">New code</string>
+    <string name="gdrive_sync_key_button">Sync key</string>
+    <string name="gdrive_sync_key_title">Encryption sync key</string>
+    <string name="gdrive_sync_key_desc">Your Drive backup is encrypted with this key. Enter the same key on another TV to share your data.</string>
+    <string name="gdrive_sync_key_input_label">Sync key or passphrase (min. 6 chars)</string>
+    <string name="gdrive_sync_key_save">Save key</string>
 </resources>

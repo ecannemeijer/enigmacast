@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="utf-8"?>
+<?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name" translatable="false">EnigmaCast</string>
     <string name="bullet_item" translatable="false">• %s</string>
@@ -2333,4 +2333,32 @@
     <string name="diag_underruns">Ses kesintileri</string>
     <string name="back_opens_menu">Geri tuşu menüyü açar</string>
     <string name="back_opens_menu_desc">Canlı TV\'de (uydu ve IPTV) Geri tuşu, TV rehberi yerine oynatılan kanalın üzerinde sol menüyü açar</string>
+    <string name="gdrive_sync_title">Google Drive eşitlemesi</string>
+    <string name="gdrive_sync_desc">Profilleri, ayarları, favorileri ve izleme ilerlemesini Google Drive uygulama klasöründe uçtan uca şifreli eşitler. Alıcı kapalıyken de çalışır.</string>
+    <string name="gdrive_status_not_configured">Ayarlanmadı</string>
+    <string name="gdrive_status_disconnected">Bağlı değil</string>
+    <string name="gdrive_status_connected">Bağlı</string>
+    <string name="gdrive_status_syncing">Eşitleniyor…</string>
+    <string name="gdrive_not_configured_hint">Google Drive eşitlemesini etkinleştirmek için local.properties dosyasına GOOGLE_TV_CLIENT_ID ve GOOGLE_TV_CLIENT_SECRET ekleyin.</string>
+    <string name="gdrive_sign_in">Google Drive\'a bağlan</string>
+    <string name="gdrive_sync_now">Şimdi eşitle</string>
+    <string name="gdrive_disconnect">Bağlantıyı kes</string>
+    <string name="gdrive_last_sync">Son eşitleme</string>
+    <string name="gdrive_migration_label">Aktarım</string>
+    <string name="gdrive_migration_receiver_offline">Alıcıya ulaşılamıyor, aktarım daha sonra yapılacak</string>
+    <string name="gdrive_migration_done">Alıcıdan aktarıldı: %1$d öğe</string>
+    <string name="gdrive_wrong_key_error">Yanlış eşitleme anahtarı — diğer TV\'deki anahtarı girin.</string>
+    <string name="gdrive_sync_error">Eşitleme başarısız: %1$s</string>
+    <string name="gdrive_qr_title">Google Drive\'da oturum aç</string>
+    <string name="gdrive_qr_requesting">Kod alınıyor…</string>
+    <string name="gdrive_qr_instructions">Telefonunuzla QR kodu tarayın veya aşağıdaki adresi açıp bu kodu girin:</string>
+    <string name="gdrive_qr_success">Google Drive\'a bağlandı. Eşitleme başlıyor…</string>
+    <string name="gdrive_qr_denied">Erişim reddedildi.</string>
+    <string name="gdrive_qr_expired">Kodun süresi doldu.</string>
+    <string name="gdrive_qr_retry">Yeni kod</string>
+    <string name="gdrive_sync_key_button">Anahtar</string>
+    <string name="gdrive_sync_key_title">Şifreleme anahtarı</string>
+    <string name="gdrive_sync_key_desc">Drive yedeğiniz bu anahtarla şifrelenir. Verilerinizi paylaşmak için başka bir TV\'de aynı anahtarı girin.</string>
+    <string name="gdrive_sync_key_input_label">Eşitleme anahtarı veya parola (en az 6 karakter)</string>
+    <string name="gdrive_sync_key_save">Anahtarı kaydet</string>
 </resources>

@@ -210,6 +210,7 @@ fun DataSyncSettingsCard(model: DataSyncViewModel = hiltViewModel()) {
         }
     }
     SyncServerCard()
+    GoogleDriveSyncCard()
 }
 
 

@@ -20,6 +20,8 @@ android {
         buildConfigField("String", "FOOTBALL_DATA_API_KEY", "\"${localProperty("FOOTBALL_DATA_API_KEY")}\"")
         buildConfigField("String", "PITCH_API_KEY", "\"${localProperty("PITCH_API_KEY")}\"")
         buildConfigField("String", "SUBSOURCE_API_KEY", "\"${localProperty("SUBSOURCE_API_KEY")}\"")
+        buildConfigField("String", "GOOGLE_TV_CLIENT_ID", "\"${localProperty("GOOGLE_TV_CLIENT_ID")}\"")
+        buildConfigField("String", "GOOGLE_TV_CLIENT_SECRET", "\"${localProperty("GOOGLE_TV_CLIENT_SECRET")}\"")
         // EnigmaCast accounts (VelixaTV API server). Not a secret.
         buildConfigField("String", "ACCOUNT_API_URL", "\"https://api.velixatv.com/\"")
         // The phone bridge (Companion). Remove or set false to build EnigmaCast without it.

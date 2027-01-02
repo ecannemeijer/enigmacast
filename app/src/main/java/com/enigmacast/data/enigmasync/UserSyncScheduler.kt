@@ -29,6 +29,7 @@ class SyncTrigger @Inject constructor() {
 @Singleton
 class UserSyncScheduler @Inject constructor(
     private val engine: EnigmaSyncEngine,
+    private val googleDrive: com.enigmacast.data.gdrive.GoogleDriveSyncEngine,
     private val profiles: com.enigmacast.data.profile.ProfileStore,
     private val trigger: SyncTrigger,
     private val settings: SettingsRepository,
@@ -44,28 +45,28 @@ class UserSyncScheduler @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     fun start() {
-        trigger.run = { scope.launch { engine.sync(reason = "wijziging") } }
-        scope.launch { profiles.entered.collect { engine.sync(reason = "profiel gekozen") } }
+        trigger.run = { scope.launch { engine.sync(reason = "wijziging") }; googleDrive.syncInBackground("wijziging") }
+        scope.launch { profiles.entered.collect { engine.sync(reason = "profiel gekozen"); googleDrive.syncInBackground("profiel gekozen") } }
         scope.launch {
             // The first value is the startup state (the startup run below covers it). Later changes
             // that the last run made itself (imported or applied profiles) do not start another run.
             profiles.state.map { state -> engine.profileSignature(state) }
                 .distinctUntilChanged()
                 .drop(1)
-                .collect { engine.sync(reason = "profielen", onlyIfProfilesChanged = true) }
+                .collect { engine.sync(reason = "profielen", onlyIfProfilesChanged = true); googleDrive.syncInBackground("profielen") }
         }
         watchSettings()
         watchPlaylist()
         watchTorrent()
         scope.launch {
             runCatching { engine.importProfiles() }
-            engine.sync(reason = "start")
+            engine.sync(reason = "start"); googleDrive.syncInBackground("start")
         }
         // Favorites and Continue watching changed on another TV arrive without a restart.
         scope.launch {
             while (true) {
                 delay(PULL_EVERY_MS)
-                runCatching { engine.sync(reason = "interval") }
+                runCatching { engine.sync(reason = "interval") }; googleDrive.syncInBackground("interval")
             }
         }
     }

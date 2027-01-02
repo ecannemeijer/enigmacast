@@ -1,0 +1,562 @@
+package com.enigmacast.ui.home
+
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
+import androidx.hilt.lifecycle.viewmodel.compose.hiltViewModel
+import androidx.lifecycle.ViewModel
+import androidx.lifecycle.viewModelScope
+import com.enigmacast.R
+import com.enigmacast.data.gdrive.DeviceCodeResponse
+import com.enigmacast.data.gdrive.GoogleDriveSyncEngine
+import com.enigmacast.data.gdrive.GoogleDriveUiState
+import com.enigmacast.data.gdrive.TokenPollResult
+import com.enigmacast.domain.gdrive.GoogleDriveCrypto
+import com.enigmacast.domain.profile.photo.QrCode
+import com.enigmacast.ui.profile.QrImage
+import com.enigmacast.ui.theme.DialogButton
+import com.enigmacast.ui.theme.EnigmaColors
+import com.enigmacast.ui.theme.EnigmaType
+import com.enigmacast.ui.theme.InfoRow
+import com.enigmacast.ui.theme.NavigationSoundsForWindow
+import com.enigmacast.ui.theme.SettingsCard
+import com.enigmacast.ui.theme.TvButton
+import com.enigmacast.ui.theme.requestWhenReady
+import com.enigmacast.ui.theme.skinShape
+import com.enigmacast.ui.theme.skinSurface
+import dagger.hilt.android.lifecycle.HiltViewModel
+import java.text.DateFormat
+import java.util.Date
+import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+
+sealed interface GoogleDriveSignInState {
+    data object Closed : GoogleDriveSignInState
+    data object RequestingCode : GoogleDriveSignInState
+    data class WaitingForUser(
+        val response: DeviceCodeResponse,
+        val qr: QrCode,
+        val expiresAtMs: Long,
+    ) : GoogleDriveSignInState
+    data object Success : GoogleDriveSignInState
+    data object Denied : GoogleDriveSignInState
+    data object Expired : GoogleDriveSignInState
+    data class Error(val message: String) : GoogleDriveSignInState
+}
+
+@HiltViewModel
+class GoogleDriveSyncViewModel @Inject constructor(
+    private val engine: GoogleDriveSyncEngine,
+) : ViewModel() {
+
+    val state: StateFlow<GoogleDriveUiState> = engine.state
+
+    private val _signIn = MutableStateFlow<GoogleDriveSignInState>(GoogleDriveSignInState.Closed)
+    val signIn: StateFlow<GoogleDriveSignInState> = _signIn.asStateFlow()
+
+    private val _keyDialogOpen = MutableStateFlow(false)
+    val keyDialogOpen: StateFlow<Boolean> = _keyDialogOpen.asStateFlow()
+
+    private val _currentKey = MutableStateFlow("")
+    val currentKey: StateFlow<String> = _currentKey.asStateFlow()
+
+    private var signInJob: Job? = null
+
+    fun startSignIn() {
+        if (!engine.isConfigured) return
+        signInJob?.cancel()
+        _signIn.value = GoogleDriveSignInState.RequestingCode
+        signInJob = viewModelScope.launch {
+            val client = engine.oauthClient()
+            val code = try {
+                withContext(Dispatchers.IO) { client.requestDeviceCode() }
+            } catch (e: Exception) {
+                _signIn.value = GoogleDriveSignInState.Error(e.message ?: "Network error")
+                return@launch
+            }
+            val qr = try {
+                QrCode.encode(code.verificationUrl)
+            } catch (e: Exception) {
+                _signIn.value = GoogleDriveSignInState.Error(e.message ?: "QR error")
+                return@launch
+            }
+            val expiresAtMs = System.currentTimeMillis() + code.expiresInSec * 1000L
+            _signIn.value = GoogleDriveSignInState.WaitingForUser(code, qr, expiresAtMs)
+
+            val result = try {
+                withContext(Dispatchers.IO) {
+                    client.pollUntilComplete(
+                        deviceCode = code.deviceCode,
+                        initialIntervalSec = code.intervalSec,
+                        expiresAtMs = expiresAtMs,
+                    )
+                }
+            } catch (e: Exception) {
+                _signIn.value = GoogleDriveSignInState.Error(e.message ?: "Network error")
+                return@launch
+            }
+
+            when (result) {
+                is TokenPollResult.Authorized -> {
+                    engine.onAuthorized(result.tokens)
+                    _signIn.value = GoogleDriveSignInState.Success
+                }
+                TokenPollResult.AccessDenied -> _signIn.value = GoogleDriveSignInState.Denied
+                TokenPollResult.Expired -> _signIn.value = GoogleDriveSignInState.Expired
+                is TokenPollResult.Error -> _signIn.value = GoogleDriveSignInState.Error(
+                    if (result.description.isNotBlank()) result.description else result.code,
+                )
+                TokenPollResult.Pending, TokenPollResult.SlowDown -> _signIn.value = GoogleDriveSignInState.Expired
+            }
+        }
+    }
+
+    fun closeSignIn() {
+        signInJob?.cancel()
+        signInJob = null
+        _signIn.value = GoogleDriveSignInState.Closed
+    }
+
+    fun syncNow() {
+        viewModelScope.launch {
+            engine.sync(foreground = true, reason = "handmatig")
+        }
+    }
+
+    fun disconnect() {
+        viewModelScope.launch {
+            engine.disconnect()
+        }
+    }
+
+    fun openKeyDialog() {
+        viewModelScope.launch {
+            val key = withContext(Dispatchers.IO) { engine.currentSyncKey() }
+            _currentKey.value = key
+            _keyDialogOpen.value = true
+        }
+    }
+
+    fun closeKeyDialog() {
+        _keyDialogOpen.value = false
+    }
+
+    fun saveKey(newKey: String) {
+        if (!GoogleDriveCrypto.isValidKey(newKey)) return
+        viewModelScope.launch {
+            withContext(Dispatchers.IO) { engine.saveSyncKey(newKey) }
+            _currentKey.value = newKey.trim()
+            _keyDialogOpen.value = false
+            if (engine.isConnected) {
+                engine.sync(foreground = true, reason = "sleutel")
+            }
+        }
+    }
+
+    override fun onCleared() {
+        signInJob?.cancel()
+        super.onCleared()
+    }
+}
+
+@Composable
+fun GoogleDriveSyncCard(
+    model: GoogleDriveSyncViewModel = hiltViewModel(),
+) {
+    val state by model.state.collectAsState()
+    val signInState by model.signIn.collectAsState()
+    val keyDialogOpen by model.keyDialogOpen.collectAsState()
+    val currentKey by model.currentKey.collectAsState()
+
+    SettingsCard(stringResource(R.string.gdrive_sync_title)) {
+        Column(
+            Modifier.padding(horizontal = 6.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.gdrive_sync_desc),
+                color = EnigmaColors.Muted,
+                fontSize = EnigmaType.SettingsDescription,
+            )
+
+            val statusText = when {
+                !state.configured -> stringResource(R.string.gdrive_status_not_configured)
+                state.syncing -> stringResource(R.string.gdrive_status_syncing)
+                state.connected -> stringResource(R.string.gdrive_status_connected)
+                else -> stringResource(R.string.gdrive_status_disconnected)
+            }
+            InfoRow(stringResource(R.string.sync_server_status), statusText)
+
+            if (!state.configured) {
+                Text(
+                    text = stringResource(R.string.gdrive_not_configured_hint),
+                    color = EnigmaColors.Muted,
+                    fontSize = EnigmaType.SettingsDescription,
+                )
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(vertical = 4.dp),
+                ) {
+                    TvButton(
+                        text = stringResource(R.string.gdrive_sign_in),
+                        onClick = {},
+                        enabled = false,
+                    )
+                }
+            } else if (!state.connected) {
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(vertical = 4.dp),
+                ) {
+                    TvButton(
+                        text = stringResource(R.string.gdrive_sign_in),
+                        onClick = { model.startSignIn() },
+                    )
+                    TvButton(
+                        text = stringResource(R.string.gdrive_sync_key_button),
+                        onClick = { model.openKeyDialog() },
+                    )
+                }
+            } else {
+                val lastSyncText = if (state.lastSyncMs > 0L) {
+                    DateFormat.getDateTimeInstance(DateFormat.SHORT, DateFormat.SHORT).format(Date(state.lastSyncMs))
+                } else {
+                    stringResource(R.string.sync_never)
+                }
+                InfoRow(stringResource(R.string.gdrive_last_sync), lastSyncText)
+
+                if (state.migrationPendingOffline) {
+                    InfoRow(
+                        stringResource(R.string.gdrive_migration_label),
+                        stringResource(R.string.gdrive_migration_receiver_offline),
+                    )
+                } else if (state.migrationDone && state.migrationItemCount > 0) {
+                    InfoRow(
+                        stringResource(R.string.gdrive_migration_label),
+                        stringResource(R.string.gdrive_migration_done, state.migrationItemCount),
+                    )
+                }
+
+                if (state.wrongKey) {
+                    Text(
+                        text = stringResource(R.string.gdrive_wrong_key_error),
+                        color = EnigmaColors.Danger,
+                        fontSize = EnigmaType.SettingsDescription,
+                    )
+                } else if (!state.lastError.isNullOrBlank()) {
+                    Text(
+                        text = stringResource(R.string.gdrive_sync_error, state.lastError.orEmpty()),
+                        color = EnigmaColors.Danger,
+                        fontSize = EnigmaType.SettingsDescription,
+                    )
+                }
+
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                    modifier = Modifier.padding(vertical = 4.dp),
+                ) {
+                    TvButton(
+                        text = stringResource(R.string.gdrive_sync_now),
+                        onClick = { model.syncNow() },
+                        enabled = !state.syncing,
+                    )
+                    TvButton(
+                        text = stringResource(R.string.gdrive_sync_key_button),
+                        onClick = { model.openKeyDialog() },
+                        enabled = !state.syncing,
+                    )
+                    TvButton(
+                        text = stringResource(R.string.gdrive_disconnect),
+                        onClick = { model.disconnect() },
+                        enabled = !state.syncing,
+                    )
+                }
+            }
+        }
+    }
+
+    if (signInState !is GoogleDriveSignInState.Closed) {
+        GoogleDriveSignInDialog(
+            state = signInState,
+            onRetry = { model.startSignIn() },
+            onClose = { model.closeSignIn() },
+        )
+    }
+
+    if (keyDialogOpen) {
+        GoogleDriveKeyDialog(
+            currentKey = currentKey,
+            onSave = { model.saveKey(it) },
+            onClose = { model.closeKeyDialog() },
+        )
+    }
+}
+
+@Composable
+private fun GoogleDriveSignInDialog(
+    state: GoogleDriveSignInState,
+    onRetry: () -> Unit,
+    onClose: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        NavigationSoundsForWindow()
+        val primaryFocus = remember { FocusRequester() }
+        val closeFocus = remember { FocusRequester() }
+        LaunchedEffect(state) {
+            when (state) {
+                is GoogleDriveSignInState.Denied,
+                is GoogleDriveSignInState.Expired,
+                is GoogleDriveSignInState.Error,
+                -> primaryFocus.requestWhenReady()
+                else -> closeFocus.requestWhenReady()
+            }
+        }
+
+        Column(
+            modifier = Modifier
+                .width(560.dp)
+                .skinSurface(EnigmaColors.Selected, skinShape(14.dp))
+                .padding(24.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.gdrive_qr_title),
+                color = EnigmaColors.Text,
+                fontSize = EnigmaType.SettingsTitle,
+                fontWeight = EnigmaType.Strong,
+                textAlign = TextAlign.Center,
+            )
+
+            when (state) {
+                GoogleDriveSignInState.Closed -> Unit
+                GoogleDriveSignInState.RequestingCode -> {
+                    Text(
+                        text = stringResource(R.string.gdrive_qr_requesting),
+                        color = EnigmaColors.Muted,
+                        fontSize = EnigmaType.SettingsDescription,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                is GoogleDriveSignInState.WaitingForUser -> {
+                    Text(
+                        text = stringResource(R.string.gdrive_qr_instructions),
+                        color = EnigmaColors.Muted,
+                        fontSize = EnigmaType.SettingsDescription,
+                        textAlign = TextAlign.Center,
+                    )
+                    QrImage(qr = state.qr, modifier = Modifier.size(180.dp))
+                    Text(
+                        text = state.response.userCode,
+                        color = EnigmaColors.Text,
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Bold,
+                        fontFamily = FontFamily.Monospace,
+                        letterSpacing = 4.sp,
+                        textAlign = TextAlign.Center,
+                    )
+                    Text(
+                        text = state.response.verificationUrl,
+                        color = EnigmaColors.Muted,
+                        fontSize = EnigmaType.SettingsTitle,
+                        textAlign = TextAlign.Center,
+                    )
+                    GoogleDriveCountdown(state.expiresAtMs)
+                }
+                GoogleDriveSignInState.Success -> {
+                    Text(
+                        text = stringResource(R.string.gdrive_qr_success),
+                        color = EnigmaColors.Text,
+                        fontSize = EnigmaType.SettingsTitle,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                GoogleDriveSignInState.Denied -> {
+                    Text(
+                        text = stringResource(R.string.gdrive_qr_denied),
+                        color = EnigmaColors.Danger,
+                        fontSize = EnigmaType.SettingsTitle,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                GoogleDriveSignInState.Expired -> {
+                    Text(
+                        text = stringResource(R.string.gdrive_qr_expired),
+                        color = EnigmaColors.Danger,
+                        fontSize = EnigmaType.SettingsTitle,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+                is GoogleDriveSignInState.Error -> {
+                    Text(
+                        text = stringResource(R.string.gdrive_sync_error, state.message),
+                        color = EnigmaColors.Danger,
+                        fontSize = EnigmaType.SettingsDescription,
+                        textAlign = TextAlign.Center,
+                    )
+                }
+            }
+
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                if (state is GoogleDriveSignInState.Denied ||
+                    state is GoogleDriveSignInState.Expired ||
+                    state is GoogleDriveSignInState.Error
+                ) {
+                    DialogButton(
+                        label = stringResource(R.string.gdrive_qr_retry),
+                        onClick = onRetry,
+                        destructive = false,
+                        enabled = true,
+                        compact = true,
+                        modifier = Modifier.focusRequester(primaryFocus),
+                    )
+                }
+                DialogButton(
+                    label = stringResource(R.string.close),
+                    onClick = onClose,
+                    destructive = false,
+                    enabled = true,
+                    compact = true,
+                    modifier = Modifier.focusRequester(closeFocus),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun GoogleDriveCountdown(expiresAtMs: Long) {
+    var now by remember { mutableLongStateOf(System.currentTimeMillis()) }
+    LaunchedEffect(expiresAtMs) {
+        while (true) {
+            now = System.currentTimeMillis()
+            delay(1_000L)
+        }
+    }
+    val left = ((expiresAtMs - now).coerceAtLeast(0L) / 1000L).toInt()
+    Text(
+        text = stringResource(R.string.profile_photo_qr_expires, left / 60, left % 60),
+        color = EnigmaColors.Muted,
+        fontSize = EnigmaType.SettingsDescription,
+    )
+}
+
+@Composable
+private fun GoogleDriveKeyDialog(
+    currentKey: String,
+    onSave: (String) -> Unit,
+    onClose: () -> Unit,
+) {
+    var input by remember(currentKey) { mutableStateOf(currentKey) }
+    val valid = GoogleDriveCrypto.isValidKey(input)
+
+    Dialog(
+        onDismissRequest = onClose,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        NavigationSoundsForWindow()
+        val closeFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { closeFocus.requestWhenReady() }
+
+        Column(
+            modifier = Modifier
+                .width(540.dp)
+                .skinSurface(EnigmaColors.Selected, skinShape(14.dp))
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.gdrive_sync_key_title),
+                color = EnigmaColors.Text,
+                fontSize = EnigmaType.SettingsTitle,
+                fontWeight = EnigmaType.Strong,
+            )
+            Text(
+                text = stringResource(R.string.gdrive_sync_key_desc),
+                color = EnigmaColors.Muted,
+                fontSize = EnigmaType.SettingsDescription,
+            )
+            if (currentKey.isNotBlank()) {
+                Text(
+                    text = currentKey,
+                    color = EnigmaColors.Text,
+                    fontSize = 22.sp,
+                    fontWeight = FontWeight.Bold,
+                    fontFamily = FontFamily.Monospace,
+                    letterSpacing = 2.sp,
+                    modifier = Modifier.fillMaxWidth(),
+                    textAlign = TextAlign.Center,
+                )
+            }
+            OutlinedTextField(
+                value = input,
+                onValueChange = { input = it },
+                singleLine = true,
+                label = { Text(stringResource(R.string.gdrive_sync_key_input_label)) },
+                colors = OutlinedTextFieldDefaults.colors(
+                    focusedTextColor = EnigmaColors.Text,
+                    unfocusedTextColor = EnigmaColors.Text,
+                    focusedBorderColor = EnigmaColors.Accent,
+                    unfocusedBorderColor = EnigmaColors.Muted,
+                    focusedLabelColor = EnigmaColors.Accent,
+                    unfocusedLabelColor = EnigmaColors.Muted,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                DialogButton(
+                    label = stringResource(R.string.gdrive_sync_key_save),
+                    onClick = { onSave(input) },
+                    destructive = false,
+                    enabled = valid,
+                    compact = true,
+                )
+                DialogButton(
+                    label = stringResource(R.string.close),
+                    onClick = onClose,
+                    destructive = false,
+                    enabled = true,
+                    compact = true,
+                    modifier = Modifier.focusRequester(closeFocus),
+                )
+            }
+        }
+    }
+}

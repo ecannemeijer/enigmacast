@@ -2505,6 +2505,7 @@ private fun ProfilesSettingsPanel(contentFocus: FocusRequester, model: com.enigm
 private fun SyncServerSettingsPanel(contentFocus: FocusRequester) {
     Column(Modifier.focusRequester(contentFocus).focusGroup(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
         com.enigmacast.ui.home.SyncServerCard()
+        com.enigmacast.ui.home.GoogleDriveSyncCard()
     }
 }
 

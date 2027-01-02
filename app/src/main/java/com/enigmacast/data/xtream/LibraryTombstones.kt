@@ -10,6 +10,8 @@ import javax.inject.Singleton
  * When a favorite or resume position was removed, per profile and record, so an older copy
  * from another device cannot bring it back ([LibraryMerge]). Called from IO only.
  */
+data class TombstoneEntry(val profileId: String, val entity: String, val recordKey: String, val deletedMs: Long)
+
 @Singleton
 class LibraryTombstones @Inject constructor(@ApplicationContext private val context: Context) {
     private val prefs by lazy {
@@ -36,6 +38,13 @@ class LibraryTombstones @Inject constructor(@ApplicationContext private val cont
     fun clearProfile(profileId: String) {
         val stale = prefs.all.keys.filter { it.startsWith("$profileId|") }
         if (stale.isNotEmpty()) prefs.edit().apply { stale.forEach { remove(it) } }.apply()
+    }
+
+    fun all(): List<TombstoneEntry> = prefs.all.mapNotNull { (k, v) ->
+        val ms = v as? Long ?: return@mapNotNull null
+        val parts = k.split("|", limit = 3)
+        if (parts.size != 3) return@mapNotNull null
+        TombstoneEntry(parts[0], parts[1], parts[2], ms)
     }
 
     private fun prune(p: android.content.SharedPreferences) {
