@@ -2332,9 +2332,11 @@
     <string name="back_opens_menu">Zurück öffnet Menü</string>
     <string name="back_opens_menu_desc">Zurück öffnet beim Live-TV (Satellit und IPTV) das linke Menü über dem laufenden Sender statt des TV-Programms</string>
     <string name="gdrive_sync_title">Google Drive-Synchronisierung</string>
-    <string name="gdrive_sync_desc">Synchronisiert Profile, Einstellungen, Favoriten und Wiedergabefortschritt Ende-zu-Ende-verschlüsselt im versteckten Google Drive-App-Ordner. Funktioniert auch bei ausgeschaltetem Receiver.</string>
+    <string name="gdrive_sync_desc">Synchronisiert Profile, Einstellungen, Favoriten und Wiedergabefortschritt Ende-zu-Ende-verschlüsselt im Ordner EnigmaCast in deinem Google Drive. Funktioniert auch bei ausgeschaltetem Receiver.</string>
     <string name="gdrive_status_not_configured">Nicht eingerichtet</string>
     <string name="gdrive_status_disconnected">Nicht verbunden</string>
+    <string name="gdrive_status_relink">Erneute Verbindung erforderlich</string>
+    <string name="gdrive_relink_hint">Google Drive benötigt die aktuelle Berechtigung. Verbinde Google Drive erneut und erlaube EnigmaCast den Zugriff auf die Dateien, die die App selbst erstellt.</string>
     <string name="gdrive_status_connected">Verbunden</string>
     <string name="gdrive_status_syncing">Synchronisiere…</string>
     <string name="gdrive_not_configured_hint">GOOGLE_TV_CLIENT_ID und GOOGLE_TV_CLIENT_SECRET in local.properties eintragen, um Google Drive zu aktivieren.</string>
@@ -2359,4 +2361,16 @@
     <string name="gdrive_sync_key_desc">Dein Drive-Backup ist mit diesem Schlüssel verschlüsselt. Gib denselben Schlüssel auf einem anderen Fernseher ein.</string>
     <string name="gdrive_sync_key_input_label">Schlüssel oder Passwort (mind. 6 Zeichen)</string>
     <string name="gdrive_sync_key_save">Schlüssel speichern</string>
+    <string name="gdrive_return_button">Zurück zur Receiver-Synchronisierung</string>
+    <string name="gdrive_return_done">Auf den Receiver übertragen: %1$d Elemente. Google Drive wurde getrennt.</string>
+    <string name="gdrive_return_forced">Google Drive wurde getrennt. Eine lokale Sicherung wurde gespeichert; die Daten wurden nicht auf den Receiver übertragen.</string>
+    <string name="gdrive_return_waiting">Google Drive ist weiterhin verbunden. Versuche die Umstellung erneut, wenn die Verbindung verfügbar ist.</string>
+    <string name="gdrive_return_failed">Die Umstellung ist fehlgeschlagen. Deine Daten bleiben auf diesem Fernseher; versuche es erneut.</string>
+    <string name="gdrive_return_receiver_title">Übertragung auf den Receiver fehlgeschlagen</string>
+    <string name="gdrive_return_drive_title">Letzte Google Drive-Synchronisierung fehlgeschlagen</string>
+    <string name="gdrive_return_receiver_message">Die Daten konnten nicht an den Sync-Server des Receivers übertragen werden. Lass Google Drive verbunden, bis der Receiver verfügbar ist, oder trenne die Verbindung trotzdem.</string>
+    <string name="gdrive_return_drive_message">Die letzte Synchronisierung mit Google Drive ist fehlgeschlagen. Lass Google Drive verbunden und versuche es später erneut, oder trenne die Verbindung trotzdem.</string>
+    <string name="gdrive_return_keep">Google Drive verbunden lassen</string>
+    <string name="gdrive_return_retry">Erneut versuchen</string>
+    <string name="gdrive_return_anyway">Trotzdem trennen</string>
 </resources>

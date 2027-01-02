@@ -3,6 +3,9 @@ package com.enigmacast.data.gdrive
 import com.enigmacast.data.enigmasync.EnigmaSyncClient
 import com.enigmacast.data.enigmasync.SyncServerConfig
 import com.enigmacast.domain.gdrive.GoogleDriveSnapshot
+import com.enigmacast.domain.gdrive.ReceiverReturnSource
+import com.enigmacast.domain.gdrive.ReceiverReturnWriter
+import com.enigmacast.domain.gdrive.SyncedTombstone
 import com.enigmacast.domain.gdrive.SyncedAudioBoost
 import com.enigmacast.domain.gdrive.SyncedDocument
 import com.enigmacast.domain.gdrive.SyncedFavorite
@@ -41,11 +44,35 @@ interface ReceiverSyncDumpSource {
 @Singleton
 class EnigmaReceiverSyncDumpSource @Inject constructor(
     private val client: EnigmaSyncClient,
-) : ReceiverSyncDumpSource {
+) : ReceiverSyncDumpSource, ReceiverReturnSource {
+
+    private inline fun <T> receiverCall(block: () -> T): T = try {
+        block()
+    } catch (e: kotlinx.coroutines.CancellationException) {
+        throw e
+    } catch (e: IOException) {
+        throw e
+    } catch (e: Exception) {
+        throw IOException(e.message ?: "Receiver sync server is unreachable", e)
+    }
+
+    override suspend fun pushMergedSnapshot(merged: GoogleDriveSnapshot, receiver: GoogleDriveSnapshot) =
+        withContext(Dispatchers.IO) {
+            receiverCall {
+                val config = client.config() ?: throw IOException("Receiver sync server is not configured")
+                ReceiverReturnWriter(post = { path, body ->
+                    client.request(config, "POST", path, body.toByteArray(Charsets.UTF_8))
+                }).write(merged, receiver)
+            }
+        }
 
     override fun isConfigured(): Boolean = client.config() != null
 
     override suspend fun pullFullSnapshot(): GoogleDriveSnapshot = withContext(Dispatchers.IO) {
+        receiverCall { pullFullSnapshotInternal() }
+    }
+
+    private suspend fun pullFullSnapshotInternal(): GoogleDriveSnapshot {
         val config = client.config() ?: throw IOException("Receiver sync server is not configured")
         val now = System.currentTimeMillis()
 
@@ -77,6 +104,9 @@ class EnigmaReceiverSyncDumpSource @Inject constructor(
         val historiesMap = LinkedHashMap<String, SyncedHistory>()
         val boostsMap = LinkedHashMap<String, SyncedAudioBoost>()
         var torrentDoc: SyncedDocument? = null
+        val favoriteTombs = LinkedHashMap<String, SyncedTombstone>()
+        val resumeTombs = LinkedHashMap<String, SyncedTombstone>()
+        val profileTimes = LinkedHashMap<String, Long>()
 
         val streamsToPull = uuids + TorrentSync.SHARED_PROFILE
         for (profileId in streamsToPull) {
@@ -90,6 +120,7 @@ class EnigmaReceiverSyncDumpSource @Inject constructor(
                 val payload = payloadText(change)
 
                 when (entity) {
+                    "profile" -> profileTimes[profileId] = maxOf(profileTimes[profileId] ?: 0L, updatedMs)
                     "settings" -> {
                         if (op == "upsert" && payload.isNotBlank()) {
                             val prev = settingsMap[profileId]
@@ -120,7 +151,9 @@ class EnigmaReceiverSyncDumpSource @Inject constructor(
                         val mapKey = "$profileId|${key.first}|${key.second}|${key.third}"
                         if (op == "delete") {
                             favoritesMap.remove(mapKey)
+                            favoriteTombs[mapKey] = SyncedTombstone(profileId, LibrarySync.recordKey(key.first, key.second, key.third), updatedMs)
                         } else if (op == "upsert") {
+                            favoriteTombs.remove(mapKey)
                             val row = LibrarySync.favoriteFrom(profileId, key, payload, updatedMs, null)
                             favoritesMap[mapKey] = SyncedFavorite(
                                 profileId = row.profileId,
@@ -143,7 +176,9 @@ class EnigmaReceiverSyncDumpSource @Inject constructor(
                         val mapKey = "$profileId|${key.first}|${key.second}|${key.third}"
                         if (op == "delete") {
                             resumesMap.remove(mapKey)
+                            resumeTombs[mapKey] = SyncedTombstone(profileId, LibrarySync.recordKey(key.first, key.second, key.third), updatedMs)
                         } else if (op == "upsert") {
+                            resumeTombs.remove(mapKey)
                             val row = LibrarySync.progressFrom(profileId, key, payload, updatedMs, null)
                             resumesMap[mapKey] = SyncedResume(
                                 profileId = row.profileId,
@@ -245,13 +280,15 @@ class EnigmaReceiverSyncDumpSource @Inject constructor(
             )
         }.getOrNull()
 
-        GoogleDriveSnapshot(
+        return GoogleDriveSnapshot(
             schemaVersion = GoogleDriveSnapshot.CURRENT_SCHEMA,
             updatedMs = now,
-            profiles = profiles,
+            profiles = profiles.map { p -> profileTimes[p.uuid]?.let { p.copy(updatedMs = it) } ?: p },
             settings = settingsMap,
             favorites = favoritesMap.values.toList(),
+            favoriteTombstones = favoriteTombs.values.toList(),
             resumes = resumesMap.values.toList(),
+            resumeTombstones = resumeTombs.values.toList(),
             histories = historiesMap.values.toList(),
             audioBoosts = boostsMap.values.toList(),
             playlist = playlist,
@@ -272,7 +309,11 @@ class EnigmaReceiverSyncDumpSource @Inject constructor(
             }
             all += pageChanges
             val next = page.cursor ?: page.lastRev ?: cursor
-            val done = page.more == false || pageChanges.size < limit || next <= cursor
+            val done = when (page.more) {
+                false -> true
+                true -> next <= cursor
+                null -> pageChanges.size < limit || next <= cursor
+            }
             cursor = next
             if (done) break
         }

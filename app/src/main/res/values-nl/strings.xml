@@ -2327,9 +2327,11 @@
     <string name="back_opens_menu">Terugknop opent menu</string>
     <string name="back_opens_menu_desc">Terug tijdens live tv (satelliet en IPTV) opent het linkermenu over de zender in plaats van de tv-gids</string>
     <string name="gdrive_sync_title">Google Drive-synchronisatie</string>
-    <string name="gdrive_sync_desc">Synchroniseer profielen, instellingen, favorieten en kijkvoortgang versleuteld via je verborgen Google Drive-appmap. Werkt ook als de ontvanger uitstaat.</string>
+    <string name="gdrive_sync_desc">Synchroniseer profielen, instellingen, favorieten en kijkvoortgang end-to-end versleuteld in de map EnigmaCast in je Google Drive. Werkt ook als de ontvanger uitstaat.</string>
     <string name="gdrive_status_not_configured">Niet ingesteld</string>
     <string name="gdrive_status_disconnected">Niet gekoppeld</string>
+    <string name="gdrive_status_relink">Opnieuw koppelen vereist</string>
+    <string name="gdrive_relink_hint">Google Drive heeft de huidige toestemming nodig. Koppel Google Drive opnieuw en geef EnigmaCast toegang tot de bestanden die de app zelf maakt.</string>
     <string name="gdrive_status_connected">Gekoppeld</string>
     <string name="gdrive_status_syncing">Bezig met synchroniseren…</string>
     <string name="gdrive_not_configured_hint">Vul GOOGLE_TV_CLIENT_ID en GOOGLE_TV_CLIENT_SECRET in local.properties in om Google Drive-synchronisatie te activeren.</string>
@@ -2354,4 +2356,16 @@
     <string name="gdrive_sync_key_desc">Je Google Drive-back-up is versleuteld met deze sleutel. Vul dezelfde sleutel op een andere tv in om je gegevens te delen.</string>
     <string name="gdrive_sync_key_input_label">Synchronisatiesleutel of wachtwoord (min. 6 tekens)</string>
     <string name="gdrive_sync_key_save">Sleutel opslaan</string>
+    <string name="gdrive_return_button">Terug naar ontvanger-synchronisatie</string>
+    <string name="gdrive_return_done">Teruggezet naar ontvanger: %1$d items. Google Drive is ontkoppeld.</string>
+    <string name="gdrive_return_forced">Google Drive is ontkoppeld. Er is een lokale back-up opgeslagen; de gegevens zijn niet naar de ontvanger overgezet.</string>
+    <string name="gdrive_return_waiting">Google Drive is nog gekoppeld. Probeer opnieuw terug te schakelen wanneer de verbinding beschikbaar is.</string>
+    <string name="gdrive_return_failed">Terugschakelen is mislukt. Je gegevens blijven op deze tv; probeer het opnieuw.</string>
+    <string name="gdrive_return_receiver_title">Overzetten naar ontvanger mislukt</string>
+    <string name="gdrive_return_drive_title">Laatste Google Drive-synchronisatie mislukt</string>
+    <string name="gdrive_return_receiver_message">De gegevens konden niet worden overgezet naar de syncserver van de ontvanger. Laat Google Drive gekoppeld totdat de ontvanger beschikbaar is, of ontkoppel toch.</string>
+    <string name="gdrive_return_drive_message">De laatste synchronisatie met Google Drive is mislukt. Laat Google Drive gekoppeld en probeer het later opnieuw, of ontkoppel toch.</string>
+    <string name="gdrive_return_keep">Google Drive gekoppeld houden</string>
+    <string name="gdrive_return_retry">Opnieuw proberen</string>
+    <string name="gdrive_return_anyway">Toch ontkoppelen</string>
 </resources>

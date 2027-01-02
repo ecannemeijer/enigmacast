@@ -19,6 +19,12 @@ interface DriveBlobTransport {
     @Throws(IOException::class)
     fun downloadEncryptedBlob(): ByteArray?
 
+    /** All copies, primary first. Duplicates are merged before uploading. */
+    @Throws(IOException::class)
+    fun downloadEncryptedBlobs(): List<ByteArray> = listOfNotNull(downloadEncryptedBlob())
+
+    val needsConsolidation: Boolean get() = false
+
     @Throws(IOException::class)
     fun uploadEncryptedBlob(blob: ByteArray)
 }
@@ -59,23 +65,26 @@ object GoogleDriveSyncCoordinator {
         val local = readLocal()
 
         // Step 1: Read and decrypt any existing Drive file first (never overwrite on wrong key).
-        val remoteBlob = try {
-            transport.downloadEncryptedBlob()
+        val remoteBlobs = try {
+            transport.downloadEncryptedBlobs()
         } catch (e: IOException) {
             return DriveSyncOutcome.Failed(e.message ?: "Google Drive download failed")
         }
+        val consolidate = transport.needsConsolidation || remoteBlobs.size > 1
 
-        val remoteSnapshot: GoogleDriveSnapshot? = if (remoteBlob != null) {
-            try {
+        var remoteSnapshot: GoogleDriveSnapshot? = null
+        try {
+            for (remoteBlob in remoteBlobs) {
                 val plain = GoogleDriveCrypto.decrypt(remoteBlob, syncKey)
-                GoogleDriveSnapshot.decode(String(plain, Charsets.UTF_8))
-            } catch (_: WrongSyncKeyException) {
-                return DriveSyncOutcome.WrongSyncKey
-            } catch (e: Exception) {
-                return DriveSyncOutcome.Failed(e.message ?: "Corrupt Google Drive sync archive")
+                val decoded = GoogleDriveSnapshot.decode(String(plain, Charsets.UTF_8))
+                val primary = remoteSnapshot
+                // Pass the newer primary as local so duplicate merging keeps the same conflict rules.
+                remoteSnapshot = if (primary == null) decoded else GoogleDriveMerge.merge(primary, decoded, nowMs()).merged
             }
-        } else {
-            null
+        } catch (_: WrongSyncKeyException) {
+            return DriveSyncOutcome.WrongSyncKey
+        } catch (e: Exception) {
+            return DriveSyncOutcome.Failed(e.message ?: "Corrupt Google Drive sync archive")
         }
 
         // Step 2: If receiver sync is configured and migration hasn't completed yet, migrate first.
@@ -122,7 +131,7 @@ object GoogleDriveSyncCoordinator {
             applyMergedToLocal(merge.merged)
         }
         var uploaded = false
-        if (merge.remoteNeedsUpload) {
+        if (merge.remoteNeedsUpload || consolidate) {
             val encrypted = GoogleDriveCrypto.encrypt(
                 GoogleDriveSnapshot.encode(merge.merged).toByteArray(Charsets.UTF_8),
                 syncKey,

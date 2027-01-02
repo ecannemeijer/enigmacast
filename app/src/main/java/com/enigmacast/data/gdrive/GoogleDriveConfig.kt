@@ -29,7 +29,7 @@ data class GoogleDriveEndpoints(
         const val DEFAULT_REVOKE_URL = "https://oauth2.googleapis.com/revoke"
         const val DEFAULT_DRIVE_API_BASE_URL = "https://www.googleapis.com/drive/v3"
         const val DEFAULT_DRIVE_UPLOAD_BASE_URL = "https://www.googleapis.com/upload/drive/v3"
-        const val DEFAULT_SCOPE = "https://www.googleapis.com/auth/drive.appdata"
+        const val DEFAULT_SCOPE = "https://www.googleapis.com/auth/drive.file"
         const val DEFAULT_SYNC_FILE_NAME = "enigmacast-sync-v1.enc"
     }
 }

@@ -2335,9 +2335,11 @@
     <string name="back_opens_menu">Back opens menu</string>
     <string name="back_opens_menu_desc">Back on live TV (satellite and IPTV) opens the left menu over the playing channel instead of the TV guide</string>
     <string name="gdrive_sync_title">Google Drive sync</string>
-    <string name="gdrive_sync_desc">Sync profiles, settings, favourites, and watch progress end-to-end encrypted in your Google Drive app folder. Works even when your receiver is off.</string>
+    <string name="gdrive_sync_desc">Sync profiles, settings, favourites, and watch progress end-to-end encrypted in the EnigmaCast folder in your Google Drive. Works even when your receiver is off.</string>
     <string name="gdrive_status_not_configured">Not configured</string>
     <string name="gdrive_status_disconnected">Not connected</string>
+    <string name="gdrive_status_relink">Reconnect required</string>
+    <string name="gdrive_relink_hint">Google Drive needs the current permission. Connect Google Drive again and allow EnigmaCast to access the files it creates.</string>
     <string name="gdrive_status_connected">Connected</string>
     <string name="gdrive_status_syncing">Syncing…</string>
     <string name="gdrive_not_configured_hint">Add GOOGLE_TV_CLIENT_ID and GOOGLE_TV_CLIENT_SECRET in local.properties to enable Google Drive sync.</string>
@@ -2362,4 +2364,16 @@
     <string name="gdrive_sync_key_desc">Your Drive backup is encrypted with this key. Enter the same key on another TV to share your data.</string>
     <string name="gdrive_sync_key_input_label">Sync key or passphrase (min. 6 chars)</string>
     <string name="gdrive_sync_key_save">Save key</string>
+    <string name="gdrive_return_button">Switch back to receiver sync</string>
+    <string name="gdrive_return_done">Restored to receiver: %1$d items. Google Drive is disconnected.</string>
+    <string name="gdrive_return_forced">Google Drive is disconnected. A local backup was saved; the data was not transferred to the receiver.</string>
+    <string name="gdrive_return_waiting">Google Drive is still connected. Try switching back again when the connection is available.</string>
+    <string name="gdrive_return_failed">Could not switch back. Your data remains on this TV; try again.</string>
+    <string name="gdrive_return_receiver_title">Receiver transfer failed</string>
+    <string name="gdrive_return_drive_title">Final Google Drive sync failed</string>
+    <string name="gdrive_return_receiver_message">The data could not be transferred to the receiver sync server. Keep Google Drive connected until the receiver is available, or disconnect anyway.</string>
+    <string name="gdrive_return_drive_message">The final synchronization with Google Drive failed. Keep Google Drive connected and try again later, or disconnect anyway.</string>
+    <string name="gdrive_return_keep">Keep Google Drive connected</string>
+    <string name="gdrive_return_retry">Try again</string>
+    <string name="gdrive_return_anyway">Disconnect anyway</string>
 </resources>

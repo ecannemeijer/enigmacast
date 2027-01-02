@@ -2336,9 +2336,11 @@
     <string name="back_opens_menu">Retour ouvre le menu</string>
     <string name="back_opens_menu_desc">En TV en direct (satellite et IPTV), Retour ouvre le menu de gauche sur la chaîne en cours au lieu du guide TV</string>
     <string name="gdrive_sync_title">Synchronisation Google Drive</string>
-    <string name="gdrive_sync_desc">Synchronise les profils, paramètres, favoris et reprises de lecture chiffrés de bout en bout dans le dossier d\'application Google Drive. Fonctionne même récepteur éteint.</string>
+    <string name="gdrive_sync_desc">Synchronise les profils, paramètres, favoris et reprises de lecture chiffrés de bout en bout dans le dossier EnigmaCast de votre Google Drive. Fonctionne même récepteur éteint.</string>
     <string name="gdrive_status_not_configured">Non configuré</string>
     <string name="gdrive_status_disconnected">Non connecté</string>
+    <string name="gdrive_status_relink">Nouvelle connexion requise</string>
+    <string name="gdrive_relink_hint">Google Drive nécessite l\'autorisation actuelle. Reconnectez Google Drive et autorisez EnigmaCast à accéder aux fichiers qu\'il crée.</string>
     <string name="gdrive_status_connected">Connecté</string>
     <string name="gdrive_status_syncing">Synchronisation…</string>
     <string name="gdrive_not_configured_hint">Ajoutez GOOGLE_TV_CLIENT_ID et GOOGLE_TV_CLIENT_SECRET dans local.properties pour activer Google Drive.</string>
@@ -2363,4 +2365,16 @@
     <string name="gdrive_sync_key_desc">Votre sauvegarde Drive est chiffrée avec cette clé. Saisissez la même clé sur un autre téléviseur pour partager vos données.</string>
     <string name="gdrive_sync_key_input_label">Clé ou mot de passe (min. 6 caractères)</string>
     <string name="gdrive_sync_key_save">Enregistrer la clé</string>
+    <string name="gdrive_return_button">Revenir à la synchronisation avec le récepteur</string>
+    <string name="gdrive_return_done">Transféré vers le récepteur : %1$d éléments. Google Drive est déconnecté.</string>
+    <string name="gdrive_return_forced">Google Drive est déconnecté. Une sauvegarde locale a été enregistrée ; les données n\'ont pas été transférées vers le récepteur.</string>
+    <string name="gdrive_return_waiting">Google Drive est toujours connecté. Réessayez lorsque la connexion sera disponible.</string>
+    <string name="gdrive_return_failed">Impossible de revenir au récepteur. Vos données restent sur ce téléviseur ; réessayez.</string>
+    <string name="gdrive_return_receiver_title">Échec du transfert vers le récepteur</string>
+    <string name="gdrive_return_drive_title">Échec de la dernière synchronisation Google Drive</string>
+    <string name="gdrive_return_receiver_message">Impossible de transférer les données vers le serveur de synchronisation du récepteur. Gardez Google Drive connecté jusqu\'à ce que le récepteur soit disponible, ou déconnectez quand même.</string>
+    <string name="gdrive_return_drive_message">La dernière synchronisation avec Google Drive a échoué. Gardez Google Drive connecté et réessayez plus tard, ou déconnectez quand même.</string>
+    <string name="gdrive_return_keep">Garder Google Drive connecté</string>
+    <string name="gdrive_return_retry">Réessayer</string>
+    <string name="gdrive_return_anyway">Déconnecter quand même</string>
 </resources>

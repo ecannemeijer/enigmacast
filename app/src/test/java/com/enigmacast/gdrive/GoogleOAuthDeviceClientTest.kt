@@ -70,7 +70,8 @@ class GoogleOAuthDeviceClientTest {
         assertEquals("dev-123", device.deviceCode)
         assertEquals("ABCD-EFGH", device.userCode)
         assertEquals("https://www.google.com/device", device.verificationUrl)
-        assertTrue(receivedScope.contains("drive.appdata"))
+        assertTrue(java.net.URLDecoder.decode(receivedScope, "UTF-8").split("&").contains("scope=https://www.googleapis.com/auth/drive.file"))
+        assertEquals(false, receivedScope.contains("drive.appdata"))
 
         val sleptMs = ArrayList<Long>()
         var fakeNow = 10_000L
@@ -117,5 +118,30 @@ class GoogleOAuthDeviceClientTest {
         val refreshed = client.refreshAccessToken("ref-keep")
         assertEquals("acc-new", refreshed.accessToken)
         assertEquals("ref-keep", refreshed.refreshToken)
+    }
+    @Test
+    fun grantedScopeIsRecordedAndOldOrMissingScopeRequiresRelink() {
+        var scope = "https://www.googleapis.com/auth/drive.appdata"
+        server.createContext("/token") { ex ->
+            val resp = "{\"access_token\":\"acc\",\"refresh_token\":\"ref\",\"expires_in\":3600,\"scope\":\"$scope\"}"
+            val bytes = resp.toByteArray()
+            ex.sendResponseHeaders(200, bytes.size.toLong())
+            ex.responseBody.use { it.write(bytes) }
+        }
+
+        val old = (client.pollToken("dev") as TokenPollResult.Authorized).tokens
+        assertEquals(scope, old.scope)
+        assertEquals(false, com.enigmacast.data.gdrive.GoogleDriveAuthStore.hasRequiredScope(old.scope))
+        assertEquals(false, com.enigmacast.data.gdrive.GoogleDriveAuthStore.hasRequiredScope(null))
+        assertEquals(false, com.enigmacast.data.gdrive.GoogleDriveAuthStore.hasRequiredScope(""))
+
+        scope = "openid https://www.googleapis.com/auth/drive.file"
+        val current = (client.pollToken("dev") as TokenPollResult.Authorized).tokens
+        assertEquals(scope, current.scope)
+        assertTrue(com.enigmacast.data.gdrive.GoogleDriveAuthStore.hasRequiredScope(current.scope))
+
+        scope = "https://www.googleapis.com/auth/drive.appdata"
+        val refreshed = client.refreshAccessToken("ref")
+        assertEquals(false, com.enigmacast.data.gdrive.GoogleDriveAuthStore.hasRequiredScope(refreshed.scope))
     }
 }

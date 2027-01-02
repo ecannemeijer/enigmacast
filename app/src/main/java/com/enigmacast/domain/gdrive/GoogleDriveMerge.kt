@@ -228,10 +228,10 @@ object GoogleDriveMerge {
         remoteTombs: List<SyncedTombstone>,
         allowDeletions: Boolean,
     ): Triple<List<SyncedFavorite>, List<SyncedTombstone>, Int> {
-        val localMap = localItems.associateBy { "${it.profileId}|${it.recordKey()}" }
-        val remoteMap = remoteItems.associateBy { "${it.profileId}|${it.recordKey()}" }
-        val localT = localTombs.associateBy { it.compositeKey() }
-        val remoteT = remoteTombs.associateBy { it.compositeKey() }
+        val localMap = localItems.associateBy { "${it.profileId}|${DriveLibraryKeys.canonical(it.recordKey())}" }
+        val remoteMap = remoteItems.associateBy { "${it.profileId}|${DriveLibraryKeys.canonical(it.recordKey())}" }
+        val localT = localTombs.map { DriveLibraryKeys.normalize(it) }.associateBy { it.compositeKey() }
+        val remoteT = remoteTombs.map { DriveLibraryKeys.normalize(it) }.associateBy { it.compositeKey() }
         val allKeys = (localMap.keys + remoteMap.keys + localT.keys + remoteT.keys).sorted()
 
         val outItems = ArrayList<SyncedFavorite>()
@@ -275,10 +275,10 @@ object GoogleDriveMerge {
         remoteTombs: List<SyncedTombstone>,
         allowDeletions: Boolean,
     ): Triple<List<SyncedResume>, List<SyncedTombstone>, Int> {
-        val localMap = localItems.associateBy { "${it.profileId}|${it.recordKey()}" }
-        val remoteMap = remoteItems.associateBy { "${it.profileId}|${it.recordKey()}" }
-        val localT = localTombs.associateBy { it.compositeKey() }
-        val remoteT = remoteTombs.associateBy { it.compositeKey() }
+        val localMap = localItems.associateBy { "${it.profileId}|${DriveLibraryKeys.canonical(it.recordKey())}" }
+        val remoteMap = remoteItems.associateBy { "${it.profileId}|${DriveLibraryKeys.canonical(it.recordKey())}" }
+        val localT = localTombs.map { DriveLibraryKeys.normalize(it) }.associateBy { it.compositeKey() }
+        val remoteT = remoteTombs.map { DriveLibraryKeys.normalize(it) }.associateBy { it.compositeKey() }
         val allKeys = (localMap.keys + remoteMap.keys + localT.keys + remoteT.keys).sorted()
 
         val outItems = ArrayList<SyncedResume>()

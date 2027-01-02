@@ -24,6 +24,11 @@ import com.enigmacast.data.xtream.IptvProvider
 import com.enigmacast.data.xtream.LibraryTombstones
 import com.enigmacast.data.xtream.WatchNextPublisher
 import com.enigmacast.domain.gdrive.DriveBlobTransport
+import com.enigmacast.domain.gdrive.DriveDisconnectOutcome
+import com.enigmacast.domain.gdrive.DriveLibraryKeys
+import com.enigmacast.domain.gdrive.GoogleDriveMerge
+import com.enigmacast.domain.gdrive.GoogleDriveReturnSync
+import com.enigmacast.domain.gdrive.ReceiverReturnSource
 import com.enigmacast.domain.gdrive.DriveSyncOutcome
 import com.enigmacast.domain.gdrive.GoogleDriveCrypto
 import com.enigmacast.domain.gdrive.GoogleDriveSnapshot
@@ -80,10 +85,14 @@ data class GoogleDriveUiState(
     val migrationItemCount: Int = 0,
     val migrationPendingOffline: Boolean = false,
     val hasSyncKey: Boolean = false,
+    val needsRelink: Boolean = false,
+    val receiverConfigured: Boolean = false,
+    val returnResult: String? = null,
+    val returnedItems: Int = 0,
 )
 
 /**
- * Coordinates Google Drive appDataFolder synchronization and one-time Enigma2 receiver migration.
+ * Coordinates Google Drive synchronization and one-time Enigma2 receiver migration.
  * Works completely independently of the Enigma2 receiver (including when the receiver is powered off).
  * Can be enabled alongside receiver sync without conflict.
  */
@@ -108,6 +117,7 @@ class GoogleDriveSyncEngine @Inject constructor(
     private val torrentSync: TorrentSyncStore,
     private val torrentMeta: TorrentSyncMeta,
     private val database: UserDatabase,
+    private val syncTrigger: com.enigmacast.data.enigmasync.SyncTrigger,
 ) {
     private val oauth by lazy { GoogleOAuthDeviceClient(config.endpoints) }
     private val driveApi by lazy { GoogleDriveApiClient(config.endpoints) }
@@ -119,6 +129,7 @@ class GoogleDriveSyncEngine @Inject constructor(
 
     val isConfigured: Boolean get() = config.isConfigured
     val isConnected: Boolean get() = auth.isConnected
+    val needsRelink: Boolean get() = auth.needsRelink
 
     fun oauthClient(): GoogleOAuthDeviceClient = oauth
 
@@ -132,23 +143,72 @@ class GoogleDriveSyncEngine @Inject constructor(
 
     /** Called when OAuth device flow succeeds. Ensures a sync key exists and triggers first sync/migration. */
     fun onAuthorized(tokens: OAuthTokens) {
-        auth.saveTokens(tokens)
+        auth.saveAuthorization(tokens)
+        auth.saveReturnResult(null)
         auth.ensureSyncKey()
         publishState(syncing = false)
         syncInBackground("koppeling")
     }
 
-    /** Signs out of Google Drive, revokes the token best-effort, and leaves local data untouched. */
-    suspend fun disconnect() = withContext(Dispatchers.IO) {
+    /** Returns data to the receiver first when one is configured; only disconnects after that succeeds. */
+    suspend fun disconnect(force: Boolean = false): DriveDisconnectOutcome = withContext(Dispatchers.IO) {
         mutex.withLock {
-            val tokenToRevoke = auth.refreshToken() ?: auth.accessToken()
-            if (!tokenToRevoke.isNullOrBlank()) {
-                runCatching { oauth.revokeToken(tokenToRevoke) }
+            publishState(syncing = true)
+            try {
+                val outcome = if (receiverDump.isConfigured()) {
+                    val target = receiverDump as ReceiverReturnSource
+                    GoogleDriveReturnSync.run(
+                        receiver = target,
+                        finalDriveSync = {
+                            if (config.isConfigured && auth.isConnected) {
+                                syncLocked(reason = "ontkoppelen", returningToReceiver = true)
+                            } else {
+                                // Older permission: the user must confirm disconnecting without a final Drive sync.
+                                DriveSyncOutcome.Failed("Google Drive must be connected again")
+                            }
+                        },
+                        readLocal = { buildLocalSnapshot() },
+                        saveBackup = { snapshot ->
+                            val backup = android.util.AtomicFile(File(context.filesDir, PRE_RETURN_BACKUP_FILE))
+                            val out = backup.startWrite()
+                            try {
+                                out.write(GoogleDriveSnapshot.encode(snapshot).toByteArray(Charsets.UTF_8))
+                                backup.finishWrite(out)
+                            } catch (e: Exception) {
+                                backup.failWrite(out)
+                                throw e
+                            }
+                        },
+                        applyLocal = { applyMergedSnapshot(it) },
+                        disconnect = { disconnectLocked() },
+                        force = force,
+                    )
+                } else {
+                    disconnectLocked()
+                    DriveDisconnectOutcome.Disconnected()
+                }
+                auth.saveReturnResult(outcome)
+                if (outcome is DriveDisconnectOutcome.Disconnected && receiverDump.isConfigured()) {
+                    syncTrigger.nudge()
+                }
+                outcome
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                DriveDisconnectOutcome.Failed(e.message ?: "Disconnect failed")
+            } finally {
+                publishState(syncing = false)
             }
-            auth.clearConnection()
-            publishState(syncing = false)
-            EnigmaLog.service("gdrive: ontkoppeld")
         }
+    }
+
+    private fun disconnectLocked() {
+        val tokenToRevoke = auth.refreshToken() ?: auth.accessToken()
+        if (!tokenToRevoke.isNullOrBlank()) {
+            runCatching { oauth.revokeToken(tokenToRevoke) }
+        }
+        auth.clearConnection()
+        EnigmaLog.service("gdrive: ontkoppeld")
     }
 
     fun syncInBackground(reason: String = "achtergrond") {
@@ -163,41 +223,20 @@ class GoogleDriveSyncEngine @Inject constructor(
             if (!config.isConfigured || !auth.isConnected) {
                 return@withContext DriveSyncOutcome.Failed("Google Drive is not connected")
             }
-            mutex.withLock {
+            mutex.withLock { syncLocked(reason = reason) }
+        }
+
+    private suspend fun syncLocked(reason: String, returningToReceiver: Boolean = false): DriveSyncOutcome {
                 publishState(syncing = true)
                 val syncKey = auth.ensureSyncKey()
-                val transport = object : DriveBlobTransport {
-                    override fun downloadEncryptedBlob(): ByteArray? = withValidToken { token ->
-                        val existingId = auth.remoteFileId()
-                        if (!existingId.isNullOrBlank()) {
-                            try {
-                                return@withValidToken driveApi.downloadFile(token, existingId)
-                            } catch (_: DriveNotFoundException) {
-                                auth.saveRemoteFileId(null)
-                            }
-                        }
-                        val meta = driveApi.findSyncFile(token) ?: return@withValidToken null
-                        auth.saveRemoteFileId(meta.id)
-                        driveApi.downloadFile(token, meta.id)
-                    }
-
-                    override fun uploadEncryptedBlob(blob: ByteArray) = withValidToken { token ->
-                        val existingId = auth.remoteFileId() ?: driveApi.findSyncFile(token)?.id
-                        val uploaded = if (!existingId.isNullOrBlank()) {
-                            try {
-                                driveApi.updateFile(token, existingId, blob)
-                            } catch (_: DriveNotFoundException) {
-                                driveApi.createFile(token, blob)
-                            }
-                        } else {
-                            driveApi.createFile(token, blob)
-                        }
-                        auth.saveRemoteFileId(uploaded.id)
-                    }
-                }
+                val transport = GoogleDriveFolderTransport(
+                    driveApi,
+                    DriveTokenRunner { block -> withValidToken { token -> block(token) } },
+                )
 
                 val receiver = object : ReceiverDumpProvider {
-                    override fun isConfigured(): Boolean = receiverDump.isConfigured()
+                    // When switching back, Drive is synchronized first even if the receiver is offline.
+                    override fun isConfigured(): Boolean = !returningToReceiver && receiverDump.isConfigured()
                     override suspend fun pullFullSnapshot(): GoogleDriveSnapshot = receiverDump.pullFullSnapshot()
                 }
 
@@ -252,10 +291,9 @@ class GoogleDriveSyncEngine @Inject constructor(
                         EnigmaLog.service("gdrive: sync mislukt ($reason): ${outcome.message}")
                     }
                 }
-                publishState(syncing = false)
-                outcome
-            }
-        }
+                publishState(syncing = returningToReceiver)
+                return outcome
+    }
 
     /** Ensures a valid access token (refreshing proactively if within 60 s of expiry or on 401). */
     private fun <T> withValidToken(block: (String) -> T): T {
@@ -269,6 +307,7 @@ class GoogleDriveSyncEngine @Inject constructor(
     }
 
     private fun ensureFreshAccessToken(forceRefresh: Boolean): String {
+        if (!auth.isConnected) throw IOException("Google Drive must be connected again")
         val now = System.currentTimeMillis()
         val current = auth.accessToken()
         val expiresAt = auth.expiresAtMs()
@@ -280,6 +319,10 @@ class GoogleDriveSyncEngine @Inject constructor(
             ?: throw IOException("No Google Drive refresh token available")
         val tokens = oauth.refreshAccessToken(refresh)
         auth.saveTokens(tokens, now)
+        if (!auth.isConnected) {
+            publishState(syncing = false)
+            throw IOException("Google Drive must be connected again")
+        }
         return tokens.accessToken
     }
 
@@ -463,7 +506,7 @@ class GoogleDriveSyncEngine @Inject constructor(
 
         // 2. Room entities (favorites, resumes, histories, audio boosts) in one transaction
         database.withTransaction {
-            val favByKey = merged.favorites.associateBy { "${it.profileId}|${it.recordKey()}" }
+            val favByKey = merged.favorites.associateBy { "${it.profileId}|${DriveLibraryKeys.canonical(it.recordKey())}" }
             val existingFavs = library.favorites().first()
             for (row in existingFavs) {
                 val k = "${row.profileId}|${LibrarySync.recordKey(row.source, row.kind, row.id)}"
@@ -488,13 +531,13 @@ class GoogleDriveSyncEngine @Inject constructor(
                         profileId = fav.profileId,
                     ),
                 )
-                tombstones.clear(fav.profileId, LibrarySync.FAVORITE, fav.recordKey())
+                tombstones.clear(fav.profileId, LibrarySync.FAVORITE, DriveLibraryKeys.canonical(fav.recordKey()))
             }
             for (t in merged.favoriteTombstones) {
-                tombstones.put(t.profileId, LibrarySync.FAVORITE, t.recordKey, t.deletedMs)
+                tombstones.put(t.profileId, LibrarySync.FAVORITE, DriveLibraryKeys.canonical(t.recordKey), t.deletedMs)
             }
 
-            val resByKey = merged.resumes.associateBy { "${it.profileId}|${it.recordKey()}" }
+            val resByKey = merged.resumes.associateBy { "${it.profileId}|${DriveLibraryKeys.canonical(it.recordKey())}" }
             val existingRes = library.resumes().first()
             for (row in existingRes) {
                 val k = "${row.profileId}|${LibrarySync.recordKey(row.source, row.kind, row.id)}"
@@ -524,10 +567,10 @@ class GoogleDriveSyncEngine @Inject constructor(
                         profileId = r.profileId,
                     ),
                 )
-                tombstones.clear(r.profileId, LibrarySync.PROGRESS, r.recordKey())
+                tombstones.clear(r.profileId, LibrarySync.PROGRESS, DriveLibraryKeys.canonical(r.recordKey()))
             }
             for (t in merged.resumeTombstones) {
-                tombstones.put(t.profileId, LibrarySync.PROGRESS, t.recordKey, t.deletedMs)
+                tombstones.put(t.profileId, LibrarySync.PROGRESS, DriveLibraryKeys.canonical(t.recordKey), t.deletedMs)
             }
 
             for (h in merged.histories) {
@@ -662,6 +705,10 @@ class GoogleDriveSyncEngine @Inject constructor(
         migrationItemCount = auth.migrationItemCount(),
         migrationPendingOffline = auth.isMigrationPendingOffline(),
         hasSyncKey = !auth.syncKey().isNullOrBlank(),
+        needsRelink = auth.needsRelink,
+        receiverConfigured = receiverDump.isConfigured(),
+        returnResult = auth.returnResult(),
+        returnedItems = auth.returnedItems(),
     )
 
     private fun publishState(syncing: Boolean) {
@@ -671,5 +718,6 @@ class GoogleDriveSyncEngine @Inject constructor(
     private companion object {
         const val TOKEN_REFRESH_MARGIN_MS = 60_000L
         const val PRE_MIGRATION_BACKUP_FILE = "gdrive-pre-migration-backup.json"
+        const val PRE_RETURN_BACKUP_FILE = "gdrive-pre-return-to-receiver.json"
     }
 }

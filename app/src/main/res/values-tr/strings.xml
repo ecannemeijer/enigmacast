@@ -2334,9 +2334,11 @@
     <string name="back_opens_menu">Geri tuşu menüyü açar</string>
     <string name="back_opens_menu_desc">Canlı TV\'de (uydu ve IPTV) Geri tuşu, TV rehberi yerine oynatılan kanalın üzerinde sol menüyü açar</string>
     <string name="gdrive_sync_title">Google Drive eşitlemesi</string>
-    <string name="gdrive_sync_desc">Profilleri, ayarları, favorileri ve izleme ilerlemesini Google Drive uygulama klasöründe uçtan uca şifreli eşitler. Alıcı kapalıyken de çalışır.</string>
+    <string name="gdrive_sync_desc">Profilleri, ayarları, favorileri ve izleme ilerlemesini Google Drive\'daki EnigmaCast klasöründe uçtan uca şifreli eşitler. Alıcı kapalıyken de çalışır.</string>
     <string name="gdrive_status_not_configured">Ayarlanmadı</string>
     <string name="gdrive_status_disconnected">Bağlı değil</string>
+    <string name="gdrive_status_relink">Yeniden bağlanma gerekli</string>
+    <string name="gdrive_relink_hint">Google Drive için güncel izin gerekiyor. Google Drive\'ı yeniden bağlayın ve EnigmaCast\'in kendi oluşturduğu dosyalara erişmesine izin verin.</string>
     <string name="gdrive_status_connected">Bağlı</string>
     <string name="gdrive_status_syncing">Eşitleniyor…</string>
     <string name="gdrive_not_configured_hint">Google Drive eşitlemesini etkinleştirmek için local.properties dosyasına GOOGLE_TV_CLIENT_ID ve GOOGLE_TV_CLIENT_SECRET ekleyin.</string>
@@ -2361,4 +2363,16 @@
     <string name="gdrive_sync_key_desc">Drive yedeğiniz bu anahtarla şifrelenir. Verilerinizi paylaşmak için başka bir TV\'de aynı anahtarı girin.</string>
     <string name="gdrive_sync_key_input_label">Eşitleme anahtarı veya parola (en az 6 karakter)</string>
     <string name="gdrive_sync_key_save">Anahtarı kaydet</string>
+    <string name="gdrive_return_button">Alıcı eşitlemesine geri dön</string>
+    <string name="gdrive_return_done">Alıcıya aktarılan öğe: %1$d. Google Drive bağlantısı kesildi.</string>
+    <string name="gdrive_return_forced">Google Drive bağlantısı kesildi. Yerel yedek kaydedildi; veriler alıcıya aktarılmadı.</string>
+    <string name="gdrive_return_waiting">Google Drive hâlâ bağlı. Bağlantı kullanılabilir olduğunda tekrar deneyin.</string>
+    <string name="gdrive_return_failed">Geri dönülemedi. Verileriniz bu televizyonda kalır; tekrar deneyin.</string>
+    <string name="gdrive_return_receiver_title">Alıcıya aktarım başarısız</string>
+    <string name="gdrive_return_drive_title">Son Google Drive eşitlemesi başarısız</string>
+    <string name="gdrive_return_receiver_message">Veriler alıcının eşitleme sunucusuna aktarılamadı. Alıcı kullanılabilir olana kadar Google Drive\'ı bağlı tutun veya yine de bağlantıyı kesin.</string>
+    <string name="gdrive_return_drive_message">Google Drive ile son eşitleme başarısız oldu. Google Drive\'ı bağlı tutup daha sonra tekrar deneyin veya yine de bağlantıyı kesin.</string>
+    <string name="gdrive_return_keep">Google Drive\'ı bağlı tut</string>
+    <string name="gdrive_return_retry">Tekrar dene</string>
+    <string name="gdrive_return_anyway">Yine de bağlantıyı kes</string>
 </resources>

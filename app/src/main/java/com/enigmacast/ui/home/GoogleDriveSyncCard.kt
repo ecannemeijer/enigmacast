@@ -21,7 +21,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusProperties
 import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.input.key.Key
+import androidx.compose.ui.input.key.KeyEventType
+import androidx.compose.ui.input.key.key
+import androidx.compose.ui.input.key.onPreviewKeyEvent
+import androidx.compose.ui.input.key.type
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -35,9 +41,12 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.enigmacast.R
 import com.enigmacast.data.gdrive.DeviceCodeResponse
+import com.enigmacast.data.gdrive.GoogleDriveAuthStore
 import com.enigmacast.data.gdrive.GoogleDriveSyncEngine
 import com.enigmacast.data.gdrive.GoogleDriveUiState
 import com.enigmacast.data.gdrive.TokenPollResult
+import com.enigmacast.domain.gdrive.DriveDisconnectOutcome
+import com.enigmacast.domain.gdrive.DriveDisconnectReason
 import com.enigmacast.domain.gdrive.GoogleDriveCrypto
 import com.enigmacast.domain.profile.photo.QrCode
 import com.enigmacast.ui.profile.QrImage
@@ -75,6 +84,7 @@ sealed interface GoogleDriveSignInState {
     data object Success : GoogleDriveSignInState
     data object Denied : GoogleDriveSignInState
     data object Expired : GoogleDriveSignInState
+    data object InsufficientScope : GoogleDriveSignInState
     data class Error(val message: String) : GoogleDriveSignInState
 }
 
@@ -95,6 +105,7 @@ class GoogleDriveSyncViewModel @Inject constructor(
     val currentKey: StateFlow<String> = _currentKey.asStateFlow()
 
     private var signInJob: Job? = null
+    private var disconnectJob: Job? = null
 
     fun startSignIn() {
         if (!engine.isConfigured) return
@@ -104,6 +115,8 @@ class GoogleDriveSyncViewModel @Inject constructor(
             val client = engine.oauthClient()
             val code = try {
                 withContext(Dispatchers.IO) { client.requestDeviceCode() }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _signIn.value = GoogleDriveSignInState.Error(e.message ?: "Network error")
                 return@launch
@@ -125,6 +138,8 @@ class GoogleDriveSyncViewModel @Inject constructor(
                         expiresAtMs = expiresAtMs,
                     )
                 }
+            } catch (e: kotlinx.coroutines.CancellationException) {
+                throw e
             } catch (e: Exception) {
                 _signIn.value = GoogleDriveSignInState.Error(e.message ?: "Network error")
                 return@launch
@@ -132,8 +147,12 @@ class GoogleDriveSyncViewModel @Inject constructor(
 
             when (result) {
                 is TokenPollResult.Authorized -> {
-                    engine.onAuthorized(result.tokens)
-                    _signIn.value = GoogleDriveSignInState.Success
+                    if (GoogleDriveAuthStore.hasRequiredScope(result.tokens.scope)) {
+                        engine.onAuthorized(result.tokens)
+                        _signIn.value = GoogleDriveSignInState.Success
+                    } else {
+                        _signIn.value = GoogleDriveSignInState.InsufficientScope
+                    }
                 }
                 TokenPollResult.AccessDenied -> _signIn.value = GoogleDriveSignInState.Denied
                 TokenPollResult.Expired -> _signIn.value = GoogleDriveSignInState.Expired
@@ -157,10 +176,22 @@ class GoogleDriveSyncViewModel @Inject constructor(
         }
     }
 
-    fun disconnect() {
-        viewModelScope.launch {
-            engine.disconnect()
+    private val _disconnectConfirmation = MutableStateFlow<DriveDisconnectOutcome.NeedsConfirmation?>(null)
+    val disconnectConfirmation: StateFlow<DriveDisconnectOutcome.NeedsConfirmation?> = _disconnectConfirmation.asStateFlow()
+
+    fun disconnect(force: Boolean = false) {
+        if (disconnectJob?.isActive == true) return
+        _disconnectConfirmation.value = null
+        disconnectJob = viewModelScope.launch {
+            val outcome = engine.disconnect(force = force)
+            if (outcome is DriveDisconnectOutcome.NeedsConfirmation) {
+                _disconnectConfirmation.value = outcome
+            }
         }
+    }
+
+    fun keepDriveLinked() {
+        _disconnectConfirmation.value = null
     }
 
     fun openKeyDialog() {
@@ -201,6 +232,7 @@ fun GoogleDriveSyncCard(
     val signInState by model.signIn.collectAsState()
     val keyDialogOpen by model.keyDialogOpen.collectAsState()
     val currentKey by model.currentKey.collectAsState()
+    val disconnectConfirmation by model.disconnectConfirmation.collectAsState()
 
     SettingsCard(stringResource(R.string.gdrive_sync_title)) {
         Column(
@@ -217,9 +249,12 @@ fun GoogleDriveSyncCard(
                 !state.configured -> stringResource(R.string.gdrive_status_not_configured)
                 state.syncing -> stringResource(R.string.gdrive_status_syncing)
                 state.connected -> stringResource(R.string.gdrive_status_connected)
+                state.needsRelink -> stringResource(R.string.gdrive_status_relink)
                 else -> stringResource(R.string.gdrive_status_disconnected)
             }
             InfoRow(stringResource(R.string.sync_server_status), statusText)
+
+            GoogleDriveReturnStatus(state)
 
             if (!state.configured) {
                 Text(
@@ -238,6 +273,20 @@ fun GoogleDriveSyncCard(
                     )
                 }
             } else if (!state.connected) {
+                if (state.needsRelink && state.receiverConfigured) {
+                    TvButton(
+                        text = stringResource(R.string.gdrive_return_button),
+                        onClick = { model.disconnect() },
+                        enabled = !state.syncing,
+                    )
+                }
+                if (state.needsRelink) {
+                    Text(
+                        text = stringResource(R.string.gdrive_relink_hint),
+                        color = EnigmaColors.Muted,
+                        fontSize = EnigmaType.SettingsDescription,
+                    )
+                }
                 Row(
                     horizontalArrangement = Arrangement.spacedBy(10.dp),
                     modifier = Modifier.padding(vertical = 4.dp),
@@ -300,7 +349,7 @@ fun GoogleDriveSyncCard(
                         enabled = !state.syncing,
                     )
                     TvButton(
-                        text = stringResource(R.string.gdrive_disconnect),
+                        text = stringResource(if (state.receiverConfigured) R.string.gdrive_return_button else R.string.gdrive_disconnect),
                         onClick = { model.disconnect() },
                         enabled = !state.syncing,
                     )
@@ -314,6 +363,15 @@ fun GoogleDriveSyncCard(
             state = signInState,
             onRetry = { model.startSignIn() },
             onClose = { model.closeSignIn() },
+        )
+    }
+
+    if (disconnectConfirmation != null) {
+        GoogleDriveDisconnectDialog(
+            confirmation = disconnectConfirmation!!,
+            onKeepLinked = { model.keepDriveLinked() },
+            onRetry = { model.disconnect() },
+            onDisconnectAnyway = { model.disconnect(force = true) },
         )
     }
 
@@ -342,6 +400,7 @@ private fun GoogleDriveSignInDialog(
         LaunchedEffect(state) {
             when (state) {
                 is GoogleDriveSignInState.Denied,
+                is GoogleDriveSignInState.InsufficientScope,
                 is GoogleDriveSignInState.Expired,
                 is GoogleDriveSignInState.Error,
                 -> primaryFocus.requestWhenReady()
@@ -424,6 +483,14 @@ private fun GoogleDriveSignInDialog(
                         textAlign = TextAlign.Center,
                     )
                 }
+                GoogleDriveSignInState.InsufficientScope -> {
+                    Text(
+                        text = stringResource(R.string.gdrive_relink_hint),
+                        color = EnigmaColors.Danger,
+                        fontSize = EnigmaType.SettingsDescription,
+                        textAlign = TextAlign.Center,
+                    )
+                }
                 is GoogleDriveSignInState.Error -> {
                     Text(
                         text = stringResource(R.string.gdrive_sync_error, state.message),
@@ -436,6 +503,7 @@ private fun GoogleDriveSignInDialog(
 
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 if (state is GoogleDriveSignInState.Denied ||
+                    state is GoogleDriveSignInState.InsufficientScope ||
                     state is GoogleDriveSignInState.Expired ||
                     state is GoogleDriveSignInState.Error
                 ) {
@@ -479,6 +547,94 @@ private fun GoogleDriveCountdown(expiresAtMs: Long) {
 }
 
 @Composable
+private fun GoogleDriveReturnStatus(state: GoogleDriveUiState) {
+    val text = when (state.returnResult) {
+        "returned" -> stringResource(R.string.gdrive_return_done, state.returnedItems)
+        "forced" -> stringResource(R.string.gdrive_return_forced)
+        "waiting" -> stringResource(R.string.gdrive_return_waiting)
+        "failed" -> stringResource(R.string.gdrive_return_failed)
+        else -> null
+    }
+    if (text != null) {
+        Text(
+            text = text,
+            color = EnigmaColors.Text,
+            fontSize = EnigmaType.SettingsDescription,
+        )
+    }
+}
+
+@Composable
+private fun GoogleDriveDisconnectDialog(
+    confirmation: DriveDisconnectOutcome.NeedsConfirmation,
+    onKeepLinked: () -> Unit,
+    onRetry: () -> Unit,
+    onDisconnectAnyway: () -> Unit,
+) {
+    Dialog(
+        onDismissRequest = onKeepLinked,
+        properties = DialogProperties(usePlatformDefaultWidth = false),
+    ) {
+        NavigationSoundsForWindow()
+        val keepFocus = remember { FocusRequester() }
+        LaunchedEffect(Unit) { keepFocus.requestWhenReady() }
+        Column(
+            modifier = Modifier
+                .width(620.dp)
+                .skinSurface(EnigmaColors.Selected, skinShape(14.dp))
+                .padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            val receiver = confirmation.reason == DriveDisconnectReason.ReceiverUnavailable
+            Text(
+                text = stringResource(if (receiver) R.string.gdrive_return_receiver_title else R.string.gdrive_return_drive_title),
+                color = EnigmaColors.Text,
+                fontSize = EnigmaType.SettingsTitle,
+                fontWeight = EnigmaType.Strong,
+            )
+            Text(
+                text = stringResource(if (receiver) R.string.gdrive_return_receiver_message else R.string.gdrive_return_drive_message),
+                color = EnigmaColors.Muted,
+                fontSize = EnigmaType.SettingsDescription,
+            )
+            if (confirmation.detail.isNotBlank()) {
+                Text(
+                    text = confirmation.detail,
+                    color = EnigmaColors.Muted,
+                    fontSize = EnigmaType.SettingsDescription,
+                )
+            }
+            Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                DialogButton(
+                    label = stringResource(R.string.gdrive_return_keep),
+                    onClick = onKeepLinked,
+                    destructive = false,
+                    enabled = true,
+                    compact = true,
+                    modifier = Modifier.fillMaxWidth().focusRequester(keepFocus),
+                )
+                DialogButton(
+                    label = stringResource(R.string.gdrive_return_retry),
+                    onClick = onRetry,
+                    destructive = false,
+                    enabled = true,
+                    compact = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                DialogButton(
+                    label = stringResource(R.string.gdrive_return_anyway),
+                    onClick = onDisconnectAnyway,
+                    destructive = true,
+                    enabled = true,
+                    compact = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        }
+    }
+}
+
+@Composable
 private fun GoogleDriveKeyDialog(
     currentKey: String,
     onSave: (String) -> Unit,
@@ -493,6 +649,8 @@ private fun GoogleDriveKeyDialog(
     ) {
         NavigationSoundsForWindow()
         val closeFocus = remember { FocusRequester() }
+        val saveFocus = remember { FocusRequester() }
+        val fieldFocus = remember { FocusRequester() }
         LaunchedEffect(Unit) { closeFocus.requestWhenReady() }
 
         Column(
@@ -538,7 +696,22 @@ private fun GoogleDriveKeyDialog(
                     focusedLabelColor = EnigmaColors.Accent,
                     unfocusedLabelColor = EnigmaColors.Muted,
                 ),
-                modifier = Modifier.fillMaxWidth(),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .focusRequester(fieldFocus)
+                    .onPreviewKeyEvent { event ->
+                        if (event.key == Key.DirectionDown || event.key == Key.DirectionLeft) {
+                            if (event.type == KeyEventType.KeyDown) {
+                                val target = if (valid) saveFocus else closeFocus
+                                if (runCatching { target.requestFocus() }.isFailure) {
+                                    runCatching { closeFocus.requestFocus() }
+                                }
+                            }
+                            true
+                        } else {
+                            false
+                        }
+                    },
             )
             Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                 DialogButton(
@@ -547,6 +720,9 @@ private fun GoogleDriveKeyDialog(
                     destructive = false,
                     enabled = valid,
                     compact = true,
+                    modifier = Modifier
+                        .focusRequester(saveFocus)
+                        .focusProperties { up = fieldFocus },
                 )
                 DialogButton(
                     label = stringResource(R.string.close),
@@ -554,7 +730,9 @@ private fun GoogleDriveKeyDialog(
                     destructive = false,
                     enabled = true,
                     compact = true,
-                    modifier = Modifier.focusRequester(closeFocus),
+                    modifier = Modifier
+                        .focusRequester(closeFocus)
+                        .focusProperties { up = fieldFocus },
                 )
             }
         }

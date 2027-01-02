@@ -24,6 +24,7 @@ data class OAuthTokens(
     val refreshToken: String?,
     val expiresInSec: Long,
     val tokenType: String = "Bearer",
+    val scope: String? = null,
 )
 
 sealed interface TokenPollResult {
@@ -41,6 +42,7 @@ private data class TokenWireResponse(
     @SerialName("refresh_token") val refreshToken: String? = null,
     @SerialName("expires_in") val expiresIn: Long? = null,
     @SerialName("token_type") val tokenType: String? = null,
+    @SerialName("scope") val scope: String? = null,
     @SerialName("error") val error: String? = null,
     @SerialName("error_description") val errorDescription: String? = null,
 )
@@ -98,6 +100,7 @@ class GoogleOAuthDeviceClient(
                         refreshToken = wire.refreshToken,
                         expiresInSec = wire.expiresIn ?: 3600L,
                         tokenType = wire.tokenType ?: "Bearer",
+                        scope = wire.scope ?: endpoints.scope,
                     ),
                 )
             }
@@ -167,6 +170,7 @@ class GoogleOAuthDeviceClient(
                 refreshToken = wire.refreshToken ?: refreshToken,
                 expiresInSec = wire.expiresIn ?: 3600L,
                 tokenType = wire.tokenType ?: "Bearer",
+                scope = wire.scope,
             )
         }
     }

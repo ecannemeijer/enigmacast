@@ -18,12 +18,29 @@ class GoogleDriveAuthStore @Inject constructor(
 ) {
     private val prefs = context.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
-    val isConnected: Boolean
+    private val hasTokens: Boolean
         get() = !secrets.read(KEY_REFRESH_TOKEN).isNullOrBlank() || !secrets.read(KEY_ACCESS_TOKEN).isNullOrBlank()
+
+    val isConnected: Boolean
+        get() = hasTokens && hasRequiredScope(prefs.getString(PREF_SCOPE, null))
+
+    /** Tokens from an older version, or a grant without drive.file, must be replaced by signing in again. */
+    val needsRelink: Boolean
+        get() = hasTokens && !hasRequiredScope(prefs.getString(PREF_SCOPE, null))
 
     fun accessToken(): String? = secrets.read(KEY_ACCESS_TOKEN)
     fun refreshToken(): String? = secrets.read(KEY_REFRESH_TOKEN)
     fun expiresAtMs(): Long = prefs.getLong(PREF_EXPIRES_AT, 0L)
+
+    fun saveAuthorization(tokens: OAuthTokens, nowMs: Long = System.currentTimeMillis()) {
+        require(hasRequiredScope(tokens.scope)) { "Google Drive permission was not granted" }
+        // A new sign-in must never reuse the refresh token or file id of an older grant.
+        // Keep the sync key and migration state: local data is uploaded again by the next sync.
+        secrets.write(KEY_REFRESH_TOKEN, null)
+        saveRemoteFileId(null)
+        prefs.edit().remove(PREF_LAST_ERROR).apply()
+        saveTokens(tokens, nowMs)
+    }
 
     fun saveTokens(tokens: OAuthTokens, nowMs: Long = System.currentTimeMillis()) {
         secrets.write(KEY_ACCESS_TOKEN, tokens.accessToken)
@@ -31,7 +48,9 @@ class GoogleDriveAuthStore @Inject constructor(
             secrets.write(KEY_REFRESH_TOKEN, tokens.refreshToken)
         }
         val expiresAt = nowMs + tokens.expiresInSec * 1000L
-        prefs.edit().putLong(PREF_EXPIRES_AT, expiresAt).apply()
+        val editor = prefs.edit().putLong(PREF_EXPIRES_AT, expiresAt)
+        if (tokens.scope != null) editor.putString(PREF_SCOPE, tokens.scope)
+        editor.apply()
     }
 
     fun syncKey(): String? = secrets.read(KEY_SYNC_KEY)?.takeIf { it.isNotBlank() }
@@ -90,10 +109,35 @@ class GoogleDriveAuthStore @Inject constructor(
             .apply()
     }
 
+    fun returnResult(): String? = prefs.getString("return_result", null)
+    fun returnedItems(): Int = prefs.getInt("return_items", 0)
+
+    fun saveReturnResult(outcome: com.enigmacast.domain.gdrive.DriveDisconnectOutcome?) {
+        val editor = prefs.edit()
+        when (outcome) {
+            is com.enigmacast.domain.gdrive.DriveDisconnectOutcome.Disconnected -> {
+                if (outcome.returnedItems != null) {
+                    editor.putString("return_result", "returned").putInt("return_items", outcome.returnedItems)
+                } else if (outcome.forced) {
+                    editor.putString("return_result", "forced")
+                } else {
+                    editor.remove("return_result").remove("return_items")
+                }
+            }
+            is com.enigmacast.domain.gdrive.DriveDisconnectOutcome.NeedsConfirmation ->
+                editor.putString("return_result", "waiting")
+            is com.enigmacast.domain.gdrive.DriveDisconnectOutcome.Failed ->
+                editor.putString("return_result", "failed")
+            null -> editor.remove("return_result").remove("return_items")
+        }
+        editor.apply()
+    }
+
     fun clearConnection() {
         secrets.write(KEY_ACCESS_TOKEN, null)
         secrets.write(KEY_REFRESH_TOKEN, null)
         prefs.edit()
+            .remove(PREF_SCOPE)
             .remove(PREF_EXPIRES_AT)
             .remove(PREF_FILE_ID)
             .remove(PREF_LAST_ERROR)
@@ -105,7 +149,12 @@ class GoogleDriveAuthStore @Inject constructor(
             .apply()
     }
 
-    private companion object {
+    internal companion object {
+        fun hasRequiredScope(scope: String?): Boolean =
+            scope.orEmpty().split(" ", "\t", "\n", "\r").contains(GoogleDriveEndpoints.DEFAULT_SCOPE)
+
+        private const val PREF_SCOPE = "oauth_scope"
+
         const val PREFS = "gdrive_sync"
         const val KEY_ACCESS_TOKEN = "gdrive:access_token"
         const val KEY_REFRESH_TOKEN = "gdrive:refresh_token"

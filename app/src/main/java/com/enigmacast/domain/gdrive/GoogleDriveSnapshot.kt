@@ -132,7 +132,7 @@ data class SyncedProviders(
 )
 
 /**
- * Complete user state mirrored to Google Drive appDataFolder (GZIP + AES-256-GCM encrypted).
+ * Complete user state mirrored to Google Drive (GZIP + AES-256-GCM encrypted).
  * Covers the exact same entities as the Enigma2 receiver sync server.
  */
 @Serializable
