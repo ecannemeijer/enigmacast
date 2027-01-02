@@ -372,6 +372,18 @@ class TorrentEngine @Inject constructor(@ApplicationContext private val context:
         if (durationMs > 0) bitrateBytesPerSec = f.size * 1000 / durationMs
     }
 
+    /** The same estimate in bits/s, for the player's buffer. 0 when no torrent is active or the duration is unknown. */
+    fun estimatedBitrateBps(durationMs: Long = 0L): Long {
+        if (active == null) return 0L
+        if (durationMs > 0) setDuration(durationMs)
+        val bytes = bitrateBytesPerSec
+        return when {
+            bytes <= 0 -> 0L
+            bytes > Long.MAX_VALUE / 8 -> Long.MAX_VALUE
+            else -> bytes * 8
+        }
+    }
+
     /** A new HTTP response from [start] (ExoPlayer opens one per seek): the window follows it at once. */
     internal fun openReader(start: Long): Int {
         val id = readerIds.incrementAndGet()

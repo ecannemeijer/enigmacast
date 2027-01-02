@@ -19,7 +19,7 @@ object PlayerBuffers {
      * Torrent films and series: 30–60 s of read-ahead, playback after 5 s and 10 s after a stall,
      * bytes capped to a larger share of the heap (the IPTV share on a low-RAM device).
      */
-    fun torrent(context: android.content.Context): DefaultLoadControl {
+    fun torrent(context: android.content.Context, estimatedBitrate: (durationMs: Long) -> Long = { 0L }): DefaultLoadControl {
         val lowRam = DeviceTier.resources(context).lowRam
         val d = BufferPolicy.TORRENT
         // Byte cap follows the bitrate (high-bitrate films keep more seconds), within memory limits.
@@ -32,6 +32,7 @@ object PlayerBuffers {
             },
             baseTargetBytes = BufferPolicy.torrentTargetBytes(Runtime.getRuntime().maxMemory(), lowRam),
             durations = d,
+            estimatedBitrate = estimatedBitrate,
         )
     }
 

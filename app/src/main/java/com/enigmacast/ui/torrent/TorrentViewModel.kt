@@ -740,7 +740,7 @@ class TorrentViewModel @Inject constructor(
     /** What is playing, for Continue watching: the title and its episode. */
     private var resumeTarget: com.enigmacast.data.db.IptvResumeRow? = null
     private var subtitleTarget: TorrentSubtitleTarget? = null
-    private var mediaUrl = ""
+    @Volatile private var mediaUrl = ""
     /** Playback setting at start: unknown-language text tracks are selected when this is on. */
     private var playbackSubtitles = true
     private var externalHits = emptyList<com.enigmacast.domain.subsource.SubSourceHit>()
@@ -966,7 +966,10 @@ class TorrentViewModel @Inject constructor(
         val softwareAudio = com.enigmacast.playback.SoftwareAudio("torrent")
         ExoPlayer.Builder(context)
             // Read-ahead capped to the heap: Media3's default (~144 MB) does not fit many TV boxes.
-            .setLoadControl(com.enigmacast.playback.PlayerBuffers.torrent(context))
+            .setLoadControl(com.enigmacast.playback.PlayerBuffers.torrent(context) { durationMs ->
+                // Direct links in the torrent screen have no torrent file size.
+                if (mediaUrl.startsWith("http://127.0.0.1:") ) engine.estimatedBitrateBps(durationMs) else 0L
+            })
             .setRenderersFactory(com.enigmacast.ui.xtream.IptvRenderersFactory(context, audioSync, subtitleSync, audio = softwareAudio, audioOutput = { audioOutput }) { hdmiPassthrough })
             .setTrackSelector(selector)
             .setMediaSourceFactory(DefaultMediaSourceFactory(DefaultDataSource.Factory(context, http)))
