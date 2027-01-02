@@ -1,8 +1,8 @@
 {
-  "versionCode": 161,
-  "versionName": "1.0.23",
+  "versionCode": 166,
+  "versionName": "1.0.28",
   "apkUrl": "https://github.com/ecannemeijer/enigmacast/releases/latest/download/enigmacast.apk",
-  "notes": "- Back button opens menu: a new optional setting (off by default). When it is on, Back during live TV, on both satellite channels and IPTV, opens the left menu over the playing video instead of the full TV guide. Use the D-pad to choose a menu item, or press Back or Right to return to live TV without stopping playback.\n- Audio output: choose Automatic, HDMI or Stereo in Settings, Playback and streaming. Automatic sends only the audio formats that your soundbar, receiver or TV supports unchanged, and decodes the rest.\n- Tunneled playback: an optional setting that lets the TV synchronize audio and video in hardware for films and series. It is off by default and switches off automatically if playback fails.\n- Larger audio buffer: decoded audio now uses a larger buffer for more stable sound.\n- Smarter torrent buffering: high-bitrate streams now buffer more before playback starts and after an interruption, reducing stuttering.\n- More playback information: the playback info panel shows additional details about audio output, tunneled playback and audio buffers.",
+  "notes": "- Smarter buffering for high-bitrate MKV torrents: EnigmaCast uses the estimated bitrate when the format does not report one, helping to reduce stuttering.\n- Optional encrypted Google Drive sync: sign in by scanning a QR code with your phone. Your data is encrypted on your TV and stored in an EnigmaCast folder in your own Google Drive.\n- Automatic migration: when you first connect Google Drive, EnigmaCast transfers your existing receiver sync data and keeps a backup on the TV.\n- Switch back to receiver sync: choose Switch back to receiver sync in Settings, Sync server. EnigmaCast combines your data without loss, saves a backup, and transfers it to the receiver before disconnecting Google Drive.",
   "companion": {
     "versionCode": 121,
     "versionName": "1.0.0",
